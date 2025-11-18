@@ -1,0 +1,690 @@
+import { useState, useEffect } from "react"
+import {
+  BarChart3,
+  PieChart as PieChartIcon,
+  Calendar,
+  Sun,
+  Moon,
+  Weight,
+} from "lucide-react"
+import { 
+  PieChart, 
+  Pie, 
+  Cell, 
+  ResponsiveContainer, 
+  Legend, 
+  Tooltip 
+} from "recharts"
+import { 
+  fetchDailyWeight, 
+  fetchWeeklyWeight,
+  fetchProcessDistribution,
+  fetchCustomerDistribution,
+  fetchMachineUtilization,
+  fetchShiftDistribution,
+  type ProcessDistribution,
+  type CustomerDistribution,
+  type MachineUtilization,
+  type ShiftDistribution
+} from "@/services/analytics"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Checkbox } from "@/components/ui/checkbox"
+
+// Color palette for pie chart
+const getPieColorForIndex = (index: number): string => {
+  const colors = [
+    '#3b82f6', // blue
+    '#10b981', // green
+    '#a855f7', // purple
+    '#f97316', // orange
+    '#ec4899', // pink
+    '#6366f1', // indigo
+    '#14b8a6', // teal
+    '#ef4444', // red
+    '#f59e0b', // amber
+    '#8b5cf6', // violet
+  ];
+  return colors[index % colors.length];
+}
+
+export function Dashboard() {
+  const [selectedDate, setSelectedDate] = useState(
+    new Date().toISOString().split('T')[0]
+  )
+  const [weekStartDate, setWeekStartDate] = useState(
+    new Date(new Date().setDate(new Date().getDate() - new Date().getDay())).toISOString().split('T')[0]
+  )
+  
+  const [weightStats, setWeightStats] = useState({
+    dayShift: 0,
+    nightShift: 0,
+    dailyTotal: 0,
+    weeklyTotal: 0,
+  })
+  
+  const [processDistribution, setProcessDistribution] = useState<ProcessDistribution[]>([])
+  const [customerDistribution, setCustomerDistribution] = useState<CustomerDistribution[]>([])
+  const [machineUtilization, setMachineUtilization] = useState<MachineUtilization[]>([])
+  const [shiftDistribution, setShiftDistribution] = useState<ShiftDistribution | null>(null)
+  const [selectedMonths, setSelectedMonths] = useState<string[]>([])
+  const [availableMonths, setAvailableMonths] = useState<string[]>([])
+  
+  const [loading, setLoading] = useState(false)
+  const [chartsLoading, setChartsLoading] = useState(false)
+  const [shiftLoading, setShiftLoading] = useState(false)
+
+  useEffect(() => {
+    loadWeightStats()
+    loadShiftDistribution()
+  }, [selectedDate, weekStartDate])
+
+  useEffect(() => {
+    loadAvailableMonths()
+    loadChartData()
+  }, [])
+
+  useEffect(() => {
+    loadChartData()
+  }, [selectedMonths])
+
+  const loadWeightStats = async () => {
+    try {
+      setLoading(true)
+      
+      // Fetch daily weight stats
+      const dailyData = await fetchDailyWeight(selectedDate)
+      
+      // Fetch weekly weight stats
+      const weeklyData = await fetchWeeklyWeight(weekStartDate)
+      
+      setWeightStats({
+        dayShift: parseFloat((dailyData.dayShiftWeight || 0).toFixed(2)),
+        nightShift: parseFloat((dailyData.nightShiftWeight || 0).toFixed(2)),
+        dailyTotal: parseFloat((dailyData.totalWeight || 0).toFixed(2)),
+        weeklyTotal: parseFloat((weeklyData.totalWeight || 0).toFixed(2)),
+      })
+    } catch (error) {
+      console.error('Error loading weight stats:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const loadAvailableMonths = async () => {
+    try {
+      // Fetch all entries to get available months
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/entries`)
+      const result = await response.json()
+      
+      if (result.success && result.data) {
+        const months = new Set<string>()
+        result.data.forEach((entry: any) => {
+          if (entry.date) {
+            const month = entry.date.substring(0, 7) // Extract YYYY-MM
+            months.add(month)
+          }
+        })
+        const sortedMonths = Array.from(months).sort().reverse()
+        setAvailableMonths(sortedMonths)
+      }
+    } catch (error) {
+      console.error('Error loading available months:', error)
+    }
+  }
+
+  const loadChartData = async () => {
+    try {
+      setChartsLoading(true)
+      
+      // Fetch process distribution with month filter
+      const processData = await fetchProcessDistribution(selectedMonths.length > 0 ? selectedMonths : undefined)
+      setProcessDistribution(processData)
+      
+      // Fetch customer distribution with month filter
+      const customerData = await fetchCustomerDistribution(selectedMonths.length > 0 ? selectedMonths : undefined)
+      setCustomerDistribution(customerData)
+      
+      // Fetch machine utilization
+      const machineData = await fetchMachineUtilization()
+      setMachineUtilization(machineData)
+    } catch (error) {
+      console.error('Error loading chart data:', error)
+    } finally {
+      setChartsLoading(false)
+    }
+  }
+
+  const handleMonthToggle = (month: string) => {
+    setSelectedMonths(prev => {
+      if (prev.includes(month)) {
+        return prev.filter(m => m !== month)
+      } else {
+        return [...prev, month]
+      }
+    })
+  }
+
+  const loadShiftDistribution = async () => {
+    try {
+      setShiftLoading(true)
+      const data = await fetchShiftDistribution(selectedDate)
+      setShiftDistribution(data)
+    } catch (error) {
+      console.error('Error loading shift distribution:', error)
+    } finally {
+      setShiftLoading(false)
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <div className="container mx-auto py-6 px-4">
+        {/* Header */}
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
+          <p className="text-gray-500 mt-1">
+            Overview of dyeing unit operations and statistics
+          </p>
+        </div>
+
+        {/* Date Selectors */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+          <div className="bg-white rounded-lg shadow p-6">
+            <Label htmlFor="selectedDate" className="flex items-center gap-2 mb-2">
+              <Calendar className="h-4 w-4" />
+              Daily Statistics Date
+            </Label>
+            <Input
+              id="selectedDate"
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="w-full"
+            />
+          </div>
+          
+          <div className="bg-white rounded-lg shadow p-6">
+            <Label htmlFor="weekStartDate" className="flex items-center gap-2 mb-2">
+              <Calendar className="h-4 w-4" />
+              Week Start Date
+            </Label>
+            <Input
+              id="weekStartDate"
+              type="date"
+              value={weekStartDate}
+              onChange={(e) => setWeekStartDate(e.target.value)}
+              className="w-full"
+            />
+            <p className="text-xs text-gray-500 mt-1">
+              Week ends: {new Date(new Date(weekStartDate).getTime() + 6 * 24 * 60 * 60 * 1000).toLocaleDateString()}
+            </p>
+          </div>
+        </div>
+
+        {/* Weight Stats Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+          <WeightStatCard
+            title="Day Shift Weight"
+            subtitle={`Date: ${new Date(selectedDate).toLocaleDateString()}`}
+            value={`${weightStats.dayShift.toFixed(2)} kg`}
+            icon={Sun}
+            color="bg-yellow-500"
+            loading={loading}
+          />
+          <WeightStatCard
+            title="Night Shift Weight"
+            subtitle={`Date: ${new Date(selectedDate).toLocaleDateString()}`}
+            value={`${weightStats.nightShift.toFixed(2)} kg`}
+            icon={Moon}
+            color="bg-indigo-500"
+            loading={loading}
+          />
+          <WeightStatCard
+            title="Daily Total Weight"
+            subtitle={`Date: ${new Date(selectedDate).toLocaleDateString()}`}
+            value={`${weightStats.dailyTotal.toFixed(2)} kg`}
+            icon={Weight}
+            color="bg-green-500"
+            loading={loading}
+          />
+          <WeightStatCard
+            title="Weekly Total Weight"
+            subtitle={`Week of ${new Date(weekStartDate).toLocaleDateString()}`}
+            value={`${weightStats.weeklyTotal.toFixed(2)} kg`}
+            icon={BarChart3}
+            color="bg-blue-500"
+            loading={loading}
+          />
+        </div>
+
+        {/* Shift Distribution Section */}
+        <div className="mb-6">
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-lg font-semibold text-gray-900">
+                Shift Distribution
+              </h3>
+              <PieChartIcon className="h-5 w-5 text-gray-400" />
+            </div>
+
+            {shiftLoading ? (
+              <div className="flex items-center justify-center h-80">
+                <div className="h-64 w-64 bg-gray-200 animate-pulse rounded-full" />
+              </div>
+            ) : !shiftDistribution || shiftDistribution.totalEntries === 0 ? (
+              <div className="text-center py-8 text-gray-500">
+                No entries found for {new Date(selectedDate).toLocaleDateString("en-US", {
+                  month: "long",
+                  day: "numeric",
+                  year: "numeric",
+                })}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Pie Chart */}
+                <div>
+                  <ResponsiveContainer width="100%" height={300}>
+                    <PieChart>
+                      <Pie
+                        data={[
+                          {
+                            name: 'Day Shift',
+                            value: shiftDistribution.dayShift.count,
+                            percentage: shiftDistribution.dayShift.percentage,
+                          },
+                          {
+                            name: 'Night Shift',
+                            value: shiftDistribution.nightShift.count,
+                            percentage: shiftDistribution.nightShift.percentage,
+                          }
+                        ]}
+                        cx="50%"
+                        cy="50%"
+                        labelLine={false}
+                        label={({ name, percentage }) => `${name} (${percentage}%)`}
+                        outerRadius={100}
+                        fill="#8884d8"
+                        dataKey="value"
+                      >
+                        <Cell fill="#f59e0b" /> {/* Amber for Day Shift */}
+                        <Cell fill="#3b82f6" /> {/* Blue for Night Shift */}
+                      </Pie>
+                      <Tooltip 
+                        formatter={(value: number, name: string, props: any) => [
+                          `${value} entries (${props.payload?.percentage || 0}%)`,
+                          name
+                        ]}
+                      />
+                      <Legend />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+
+                {/* Stats */}
+                <div className="flex flex-col justify-center space-y-6">
+                  <div className="text-center">
+                    <div className="text-3xl font-bold text-gray-900">
+                      {shiftDistribution.totalEntries}
+                    </div>
+                    <div className="text-sm text-gray-500 mt-1">
+                      Total Entries on {new Date(selectedDate).toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    {/* Day Shift */}
+                    <div className="flex items-center justify-between p-4 bg-amber-50 rounded-lg border border-amber-200">
+                      <div className="flex items-center gap-3">
+                        <Sun className="h-6 w-6 text-amber-600" />
+                        <div>
+                          <div className="text-sm font-medium text-gray-900">Day Shift</div>
+                          <div className="text-xs text-gray-500">6:00 AM - 6:00 PM</div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-2xl font-bold text-amber-700">
+                          {shiftDistribution.dayShift.count}
+                        </div>
+                        <div className="text-xs text-amber-600">
+                          {shiftDistribution.dayShift.percentage}%
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Night Shift */}
+                    <div className="flex items-center justify-between p-4 bg-blue-50 rounded-lg border border-blue-200">
+                      <div className="flex items-center gap-3">
+                        <Moon className="h-6 w-6 text-blue-600" />
+                        <div>
+                          <div className="text-sm font-medium text-gray-900">Night Shift</div>
+                          <div className="text-xs text-gray-500">6:00 PM - 6:00 AM</div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-2xl font-bold text-blue-700">
+                          {shiftDistribution.nightShift.count}
+                        </div>
+                        <div className="text-xs text-blue-600">
+                          {shiftDistribution.nightShift.percentage}%
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Month Filter Section */}
+        <div className="bg-white rounded-lg shadow p-6 mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-gray-900">
+              Filter by Month
+            </h3>
+            <Calendar className="h-5 w-5 text-gray-400" />
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {availableMonths.length === 0 ? (
+              <p className="text-sm text-gray-500">Loading months...</p>
+            ) : (
+              availableMonths.map((month) => {
+                const isSelected = selectedMonths.includes(month)
+                const monthDate = new Date(month + '-01')
+                const monthLabel = monthDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+                return (
+                  <div key={month} className="flex items-center space-x-2">
+                    <Checkbox
+                      id={`month-${month}`}
+                      checked={isSelected}
+                      onCheckedChange={() => handleMonthToggle(month)}
+                    />
+                    <Label
+                      htmlFor={`month-${month}`}
+                      className="text-sm font-normal cursor-pointer"
+                    >
+                      {monthLabel}
+                    </Label>
+                  </div>
+                )
+              })
+            )}
+          </div>
+          {selectedMonths.length > 0 && (
+            <p className="text-xs text-gray-500 mt-3">
+              Showing data for {selectedMonths.length} selected month(s)
+            </p>
+          )}
+        </div>
+
+        {/* Charts Section */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Process Distribution - Pie Chart */}
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">
+                Process Distribution
+                {selectedMonths.length > 0 && (
+                  <span className="text-sm font-normal text-gray-500 ml-2">
+                    (Filtered)
+                  </span>
+                )}
+              </h3>
+              <PieChartIcon className="h-5 w-5 text-gray-400" />
+            </div>
+            {chartsLoading ? (
+              <div className="flex items-center justify-center h-80">
+                <div className="h-64 w-64 bg-gray-200 animate-pulse rounded-full" />
+              </div>
+            ) : processDistribution.length === 0 ? (
+              <div className="text-center py-8 text-gray-500">
+                No process data available
+              </div>
+            ) : (
+              <div>
+                <ResponsiveContainer width="100%" height={300}>
+                  <PieChart>
+                    <Pie
+                      data={processDistribution.map((item) => ({
+                        name: item.process,
+                        value: item.count,
+                        percentage: item.percentage,
+                      }))}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      label={({ name, percentage }) => `${name} (${percentage}%)`}
+                      outerRadius={100}
+                      fill="#8884d8"
+                      dataKey="value"
+                    >
+                      {processDistribution.map((_entry, index) => (
+                        <Cell key={`cell-${index}`} fill={getPieColorForIndex(index)} />
+                      ))}
+                    </Pie>
+                    <Tooltip 
+                      formatter={(value: number, name: string, props: any) => [
+                        `${value} entries (${props.payload?.percentage || 0}%)`,
+                        name
+                      ]}
+                    />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="mt-4 space-y-2">
+                  {processDistribution.map((item, index) => (
+                    <div key={item.process} className="flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-2">
+                        <div 
+                          className="w-3 h-3 rounded-full" 
+                          style={{ backgroundColor: getPieColorForIndex(index) }}
+                        />
+                        <span className="text-gray-700">{item.process}</span>
+                      </div>
+                      <span className="text-gray-900 font-medium">
+                        {item.count} entries ({item.percentage}%)
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Customer Distribution - Pie Chart */}
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">
+                Customer Distribution
+                {selectedMonths.length > 0 && (
+                  <span className="text-sm font-normal text-gray-500 ml-2">
+                    (Filtered)
+                  </span>
+                )}
+              </h3>
+              <PieChartIcon className="h-5 w-5 text-gray-400" />
+            </div>
+            {chartsLoading ? (
+              <div className="flex items-center justify-center h-80">
+                <div className="h-64 w-64 bg-gray-200 animate-pulse rounded-full" />
+              </div>
+            ) : customerDistribution.length === 0 ? (
+              <div className="text-center py-8 text-gray-500">
+                No customer data available
+              </div>
+            ) : (
+              <div>
+                <ResponsiveContainer width="100%" height={300}>
+                  <PieChart>
+                    <Pie
+                      data={customerDistribution.map((item) => ({
+                        name: item.customer,
+                        value: item.count,
+                        percentage: item.percentage,
+                      }))}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      label={({ name, percentage }) => `${name} (${percentage}%)`}
+                      outerRadius={100}
+                      fill="#8884d8"
+                      dataKey="value"
+                    >
+                      {customerDistribution.map((_entry, index) => (
+                        <Cell key={`cell-${index}`} fill={getPieColorForIndex(index)} />
+                      ))}
+                    </Pie>
+                    <Tooltip 
+                      formatter={(value: number, name: string, props: any) => [
+                        `${value} entries (${props.payload?.percentage || 0}%)`,
+                        name
+                      ]}
+                    />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="mt-4 space-y-2">
+                  {customerDistribution.map((item, index) => (
+                    <div key={item.customer} className="flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-2">
+                        <div 
+                          className="w-3 h-3 rounded-full" 
+                          style={{ backgroundColor: getPieColorForIndex(index) }}
+                        />
+                        <span className="text-gray-700">{item.customer}</span>
+                      </div>
+                      <span className="text-gray-900 font-medium">
+                        {item.count} entries ({item.percentage}%)
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Machine Utilization Section */}
+        <div className="mt-6">
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">
+                Machine Utilization
+              </h3>
+              <BarChart3 className="h-5 w-5 text-gray-400" />
+            </div>
+            {chartsLoading ? (
+              <div className="space-y-3">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <div key={i} className="h-12 bg-gray-200 animate-pulse rounded" />
+                ))}
+              </div>
+            ) : machineUtilization.length === 0 ? (
+              <div className="text-center py-8 text-gray-500">
+                No machine data available
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {machineUtilization.map((item) => (
+                  <MachineStatus
+                    key={item.machine}
+                    machine={item.machine}
+                    status={item.status}
+                    utilization={item.utilization}
+                    entryCount={item.entryCount}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function MachineStatus({
+  machine,
+  status,
+  utilization,
+  entryCount,
+}: {
+  machine: string
+  status: string
+  utilization: number
+  entryCount: number
+}) {
+  const statusColors: Record<string, string> = {
+    Active: "bg-green-100 text-green-700",
+    Idle: "bg-gray-100 text-gray-700",
+    Maintenance: "bg-red-100 text-red-700",
+  }
+
+  return (
+    <div className="flex items-center justify-between">
+      <div className="flex-1">
+        <div className="flex items-center gap-2 mb-1">
+          <span className="text-sm font-medium text-gray-900">{machine}</span>
+          <span
+            className={`text-xs px-2 py-0.5 rounded-full ${statusColors[status]}`}
+          >
+            {status}
+          </span>
+          <span className="text-xs text-gray-500">({entryCount} entries)</span>
+        </div>
+        {utilization > 0 && (
+          <div className="w-full bg-gray-200 rounded-full h-1.5">
+            <div
+              className="bg-blue-500 h-1.5 rounded-full transition-all duration-300"
+              style={{ width: `${utilization}%` }}
+            />
+          </div>
+        )}
+      </div>
+      {utilization > 0 && (
+        <span className="text-sm text-gray-500 ml-4">{utilization}%</span>
+      )}
+    </div>
+  )
+}
+
+function WeightStatCard({ 
+  title, 
+  subtitle,
+  value, 
+  icon: Icon, 
+  color,
+  loading 
+}: { 
+  title: string
+  subtitle: string
+  value: string
+  icon: React.ElementType
+  color: string
+  loading: boolean
+}) {
+  return (
+    <div className="bg-white rounded-lg shadow p-6">
+      <div className="flex items-center justify-between mb-4">
+        <div className={`${color} p-3 rounded-lg`}>
+          <Icon className="h-6 w-6 text-white" />
+        </div>
+      </div>
+      <div>
+        <p className="text-sm text-gray-500 mb-1">{title}</p>
+        {loading ? (
+          <div className="h-8 bg-gray-200 animate-pulse rounded mb-2" />
+        ) : (
+          <p className="text-2xl font-bold text-gray-900 mb-2">{value}</p>
+        )}
+        <p className="text-xs text-gray-400">{subtitle}</p>
+      </div>
+    </div>
+  )
+}
+
