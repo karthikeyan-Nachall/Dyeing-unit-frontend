@@ -1,1 +1,1 @@
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://du-api.lenv.win';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || `${window.location.origin}/api`;
