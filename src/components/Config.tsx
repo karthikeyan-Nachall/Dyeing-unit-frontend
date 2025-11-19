@@ -1,13 +1,22 @@
 import { useState, useEffect } from "react"
-import { Plus, Trash2, Loader2, MessageSquare, Send, Calendar } from "lucide-react"
+import { Plus, Trash2, Loader2, MessageSquare, Send, Calendar, PieChart } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import {
   fetchAllConfig,
   createConfigOption,
   deleteConfigOption,
   sendWhatsAppReport,
+  sendChartReport,
   type ConfigOption,
 } from "@/services/config"
 
@@ -28,6 +37,19 @@ export function Config() {
     customer: "",
     whatsapp_phone: "",
   })
+  
+  // Chart report state
+  const [sendingChartReport, setSendingChartReport] = useState(false)
+  const [chartYear, setChartYear] = useState(new Date().getFullYear().toString())
+  const [chartMonth, setChartMonth] = useState((new Date().getMonth() + 1).toString())
+  const [selectedCharts, setSelectedCharts] = useState<string[]>([])
+  const [chartSendResult, setChartSendResult] = useState<{
+    success: boolean;
+    message: string;
+    successCount?: number;
+    failureCount?: number;
+    totalNumbers?: number;
+  } | null>(null)
 
   useEffect(() => {
     loadConfig()
@@ -97,6 +119,59 @@ export function Config() {
       })
     } finally {
       setSendingReport(false)
+    }
+  }
+
+  const handleChartToggle = (chartType: string) => {
+    // Make selection mutually exclusive - only one option at a time
+    if (chartType === 'both') {
+      setSelectedCharts(['both'])
+    } else {
+      // If selecting process or customer, remove 'both' if present
+      setSelectedCharts(prev => {
+        if (prev.includes(chartType)) {
+          return [] // Deselect if already selected
+        } else {
+          return [chartType] // Select only this one
+        }
+      })
+    }
+  }
+
+  const handleSendChartReport = async () => {
+    if (!config.whatsapp_phone || config.whatsapp_phone.length === 0) {
+      alert('Please add at least one WhatsApp phone number before sending a report.')
+      return
+    }
+
+    if (selectedCharts.length === 0) {
+      alert('Please select at least one chart type (Process, Customer, or Both).')
+      return
+    }
+
+    const monthName = new Date(parseInt(chartYear), parseInt(chartMonth) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+    if (!confirm(`Send chart report for ${monthName} to ${config.whatsapp_phone.length} phone number(s)?`)) {
+      return
+    }
+
+    try {
+      setSendingChartReport(true)
+      setChartSendResult(null)
+      const result = await sendChartReport(chartYear, chartMonth, selectedCharts)
+      setChartSendResult({
+        success: result.success,
+        message: result.message,
+        successCount: result.successCount,
+        failureCount: result.failureCount,
+        totalNumbers: result.totalNumbers
+      })
+    } catch (error: any) {
+      setChartSendResult({
+        success: false,
+        message: error.message || 'Failed to send chart report'
+      })
+    } finally {
+      setSendingChartReport(false)
     }
   }
 
@@ -260,6 +335,137 @@ export function Config() {
           </div>
         </div>
 
+        {/* Chart Report Section */}
+        <div className="mt-6 bg-white rounded-lg shadow p-6">
+          <div className="flex items-center gap-2 mb-4">
+            <PieChart className="h-5 w-5 text-primary" />
+            <h3 className="text-lg font-semibold text-gray-900">Send Chart Report via WhatsApp</h3>
+          </div>
+          
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="chart-year">Year</Label>
+                <Select value={chartYear} onValueChange={setChartYear}>
+                  <SelectTrigger id="chart-year">
+                    <SelectValue placeholder="Select year" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: 10 }, (_, i) => {
+                      const year = new Date().getFullYear() - i;
+                      return (
+                        <SelectItem key={year} value={year.toString()}>
+                          {year}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="chart-month">Month</Label>
+                <Select value={chartMonth} onValueChange={setChartMonth}>
+                  <SelectTrigger id="chart-month">
+                    <SelectValue placeholder="Select month" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: 12 }, (_, i) => {
+                      const monthNum = i + 1;
+                      const monthName = new Date(2000, i, 1).toLocaleDateString('en-US', { month: 'long' });
+                      return (
+                        <SelectItem key={monthNum} value={monthNum.toString()}>
+                          {monthName}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Select Charts to Send</Label>
+              <div className="flex gap-6">
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="chart-process"
+                    checked={selectedCharts.includes('process')}
+                    onCheckedChange={() => handleChartToggle('process')}
+                  />
+                  <Label htmlFor="chart-process" className="text-sm font-normal cursor-pointer">
+                    Process Chart
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="chart-customer"
+                    checked={selectedCharts.includes('customer')}
+                    onCheckedChange={() => handleChartToggle('customer')}
+                  />
+                  <Label htmlFor="chart-customer" className="text-sm font-normal cursor-pointer">
+                    Customer Chart
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="chart-both"
+                    checked={selectedCharts.includes('both')}
+                    onCheckedChange={() => handleChartToggle('both')}
+                  />
+                  <Label htmlFor="chart-both" className="text-sm font-normal cursor-pointer">
+                    Both
+                  </Label>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-end">
+              <Button
+                onClick={handleSendChartReport}
+                disabled={sendingChartReport || !config.whatsapp_phone || config.whatsapp_phone.length === 0 || selectedCharts.length === 0}
+                className="min-w-[200px]"
+              >
+                {sendingChartReport ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Sending...
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4 mr-2" />
+                    Send Chart Report
+                  </>
+                )}
+              </Button>
+            </div>
+
+            {config.whatsapp_phone && config.whatsapp_phone.length > 0 && (
+              <p className="text-sm text-gray-600">
+                Charts will be sent to {config.whatsapp_phone.length} configured phone number(s)
+              </p>
+            )}
+
+            {chartSendResult && (
+              <div className={`p-4 rounded-lg ${
+                chartSendResult.success 
+                  ? 'bg-green-50 border border-green-200' 
+                  : 'bg-red-50 border border-red-200'
+              }`}>
+                <p className={`font-medium ${
+                  chartSendResult.success ? 'text-green-900' : 'text-red-900'
+                }`}>
+                  {chartSendResult.message}
+                </p>
+                {chartSendResult.successCount !== undefined && chartSendResult.failureCount !== undefined && (
+                  <p className="text-sm mt-2 text-gray-700">
+                    Success: {chartSendResult.successCount} | Failed: {chartSendResult.failureCount} | Total: {chartSendResult.totalNumbers}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
         {/* Help Text */}
         <div className="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4">
           <h4 className="text-sm font-medium text-blue-900 mb-2">
@@ -270,6 +476,7 @@ export function Config() {
             <li>• These options will be available in the "Create Entry" form</li>
             <li>• Add WhatsApp phone numbers (with country code, e.g., 911234567890 for India, no + or spaces)</li>
             <li>• Use the "Send Report" button to send daily reports to all configured WhatsApp numbers</li>
+            <li>• Use the "Send Chart Report" button to send pie chart images for a specific month/year</li>
             <li>• You can delete unused options anytime</li>
           </ul>
         </div>

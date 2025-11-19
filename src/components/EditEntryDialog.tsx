@@ -75,7 +75,7 @@ export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) 
 
   // Auto-generate process field based on BIO/HS selection
   useEffect(() => {
-    let processValue = ""
+    let processValue = "Dyeing + Stent + Dry" // Default when neither is selected
     if (bioSelected && hsSelected) {
       processValue = "HS + Dyeing + Bio + Stent + Dry"
     } else if (hsSelected) {

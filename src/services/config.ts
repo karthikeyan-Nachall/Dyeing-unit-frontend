@@ -203,4 +203,54 @@ export const sendWhatsAppReport = async (date?: string): Promise<{
   }
 };
 
+/**
+ * Send pie chart images via WhatsApp for a specific month/year
+ */
+export const sendChartReport = async (
+  year: string,
+  month: string,
+  charts: string[]
+): Promise<{
+  success: boolean;
+  message: string;
+  month: string;
+  monthName: string;
+  totalNumbers: number;
+  successCount: number;
+  failureCount: number;
+  results: Array<{
+    phoneNumber: string;
+    chartType: string;
+    success: boolean;
+    messageId?: string;
+    error?: string;
+  }>;
+}> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/reports/charts/whatsapp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ year, month, charts }),
+    });
+    
+    if (!response.ok) {
+      const result = await response.json();
+      throw new Error(result.message || `HTTP error! status: ${response.status}`);
+    }
+    
+    const result = await response.json();
+    
+    if (!result.success) {
+      throw new Error(result.message || 'Failed to send chart report');
+    }
+    
+    return result;
+  } catch (error) {
+    console.error('Error sending chart report:', error);
+    throw error;
+  }
+};
+
 

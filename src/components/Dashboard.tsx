@@ -29,7 +29,13 @@ import {
 } from "@/services/analytics"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
 // Color palette for pie chart
 const getPieColorForIndex = (index: number): string => {
@@ -67,8 +73,11 @@ export function Dashboard() {
   const [customerDistribution, setCustomerDistribution] = useState<CustomerDistribution[]>([])
   const [machineUtilization, setMachineUtilization] = useState<MachineUtilization[]>([])
   const [shiftDistribution, setShiftDistribution] = useState<ShiftDistribution | null>(null)
-  const [selectedMonths, setSelectedMonths] = useState<string[]>([])
+  const [selectedYear, setSelectedYear] = useState<string>('')
+  const [selectedMonth, setSelectedMonth] = useState<string>('')
   const [availableMonths, setAvailableMonths] = useState<string[]>([])
+  const [availableYears, setAvailableYears] = useState<string[]>([])
+  const [availableMonthsForYear, setAvailableMonthsForYear] = useState<string[]>([])
   
   const [loading, setLoading] = useState(false)
   const [chartsLoading, setChartsLoading] = useState(false)
@@ -86,7 +95,7 @@ export function Dashboard() {
 
   useEffect(() => {
     loadChartData()
-  }, [selectedMonths])
+  }, [selectedYear, selectedMonth])
 
   const loadWeightStats = async () => {
     try {
@@ -119,30 +128,74 @@ export function Dashboard() {
       
       if (result.success && result.data) {
         const months = new Set<string>()
+        const years = new Set<string>()
         result.data.forEach((entry: any) => {
           if (entry.date) {
             const month = entry.date.substring(0, 7) // Extract YYYY-MM
+            const year = entry.date.substring(0, 4) // Extract YYYY
             months.add(month)
+            years.add(year)
           }
         })
         const sortedMonths = Array.from(months).sort().reverse()
+        const sortedYears = Array.from(years).sort().reverse()
         setAvailableMonths(sortedMonths)
+        setAvailableYears(sortedYears)
+        
+        // Set default to current year/month if available
+        if (sortedYears.length > 0 && !selectedYear) {
+          const currentYear = new Date().getFullYear().toString()
+          if (sortedYears.includes(currentYear)) {
+            setSelectedYear(currentYear)
+          } else {
+            setSelectedYear(sortedYears[0])
+          }
+        }
       }
     } catch (error) {
       console.error('Error loading available months:', error)
     }
   }
 
+  // Update available months when year changes
+  useEffect(() => {
+    if (selectedYear) {
+      const monthsForYear = availableMonths
+        .filter(month => month.startsWith(selectedYear))
+        .map(month => month.substring(5, 7)) // Extract MM
+        .sort((a, b) => parseInt(b) - parseInt(a)) // Sort descending
+      setAvailableMonthsForYear(monthsForYear)
+      
+      // Reset month selection if current month is not available for selected year
+      setSelectedMonth(prevMonth => {
+        if (prevMonth && !monthsForYear.includes(prevMonth)) {
+          return monthsForYear.length > 0 ? monthsForYear[0] : ''
+        } else if (!prevMonth && monthsForYear.length > 0) {
+          return monthsForYear[0]
+        }
+        return prevMonth
+      })
+    } else {
+      setAvailableMonthsForYear([])
+      setSelectedMonth('')
+    }
+  }, [selectedYear, availableMonths])
+
   const loadChartData = async () => {
     try {
       setChartsLoading(true)
       
+      // Build months array from selected year and month
+      const monthsToFilter = selectedYear && selectedMonth 
+        ? [`${selectedYear}-${selectedMonth.padStart(2, '0')}`]
+        : undefined
+      
       // Fetch process distribution with month filter
-      const processData = await fetchProcessDistribution(selectedMonths.length > 0 ? selectedMonths : undefined)
+      const processData = await fetchProcessDistribution(monthsToFilter)
       setProcessDistribution(processData)
       
       // Fetch customer distribution with month filter
-      const customerData = await fetchCustomerDistribution(selectedMonths.length > 0 ? selectedMonths : undefined)
+      const customerData = await fetchCustomerDistribution(monthsToFilter)
       setCustomerDistribution(customerData)
       
       // Fetch machine utilization
@@ -153,16 +206,6 @@ export function Dashboard() {
     } finally {
       setChartsLoading(false)
     }
-  }
-
-  const handleMonthToggle = (month: string) => {
-    setSelectedMonths(prev => {
-      if (prev.includes(month)) {
-        return prev.filter(m => m !== month)
-      } else {
-        return [...prev, month]
-      }
-    })
   }
 
   const loadShiftDistribution = async () => {
@@ -284,7 +327,7 @@ export function Dashboard() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Pie Chart */}
                 <div>
-                  <ResponsiveContainer width="100%" height={300}>
+                  <ResponsiveContainer width="100%" height={400}>
                     <PieChart>
                       <Pie
                         data={[
@@ -299,7 +342,7 @@ export function Dashboard() {
                             percentage: shiftDistribution.nightShift.percentage,
                           }
                         ]}
-                        cx="50%"
+                        cx="35%"
                         cy="50%"
                         labelLine={false}
                         label={(props: any) => `${props.name} (${props.payload.percentage}%)`}
@@ -316,7 +359,12 @@ export function Dashboard() {
                           name
                         ]}
                       />
-                      <Legend />
+                      <Legend 
+                        verticalAlign="middle" 
+                        align="right"
+                        layout="vertical"
+                        wrapperStyle={{ paddingLeft: '20px', fontSize: '12px' }}
+                      />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
@@ -389,35 +437,59 @@ export function Dashboard() {
             </h3>
             <Calendar className="h-5 w-5 text-gray-400" />
           </div>
-          <div className="flex flex-wrap gap-3">
-            {availableMonths.length === 0 ? (
-              <p className="text-sm text-gray-500">Loading months...</p>
-            ) : (
-              availableMonths.map((month) => {
-                const isSelected = selectedMonths.includes(month)
-                const monthDate = new Date(month + '-01')
-                const monthLabel = monthDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
-                return (
-                  <div key={month} className="flex items-center space-x-2">
-                    <Checkbox
-                      id={`month-${month}`}
-                      checked={isSelected}
-                      onCheckedChange={() => handleMonthToggle(month)}
-                    />
-                    <Label
-                      htmlFor={`month-${month}`}
-                      className="text-sm font-normal cursor-pointer"
-                    >
-                      {monthLabel}
-                    </Label>
-                  </div>
-                )
-              })
-            )}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="year-select">Year</Label>
+              <Select value={selectedYear} onValueChange={setSelectedYear}>
+                <SelectTrigger id="year-select">
+                  <SelectValue placeholder="Select year" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableYears.length === 0 ? (
+                    <SelectItem value="loading" disabled>Loading years...</SelectItem>
+                  ) : (
+                    availableYears.map((year) => (
+                      <SelectItem key={year} value={year}>
+                        {year}
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="month-select">Month</Label>
+              <Select 
+                value={selectedMonth} 
+                onValueChange={setSelectedMonth}
+                disabled={!selectedYear || availableMonthsForYear.length === 0}
+              >
+                <SelectTrigger id="month-select">
+                  <SelectValue placeholder={selectedYear ? "Select month" : "Select year first"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableMonthsForYear.length === 0 ? (
+                    <SelectItem value="no-months" disabled>
+                      {selectedYear ? "No months available" : "Select year first"}
+                    </SelectItem>
+                  ) : (
+                    availableMonthsForYear.map((month) => {
+                      const monthNum = parseInt(month)
+                      const monthName = new Date(2000, monthNum - 1, 1).toLocaleDateString('en-US', { month: 'long' })
+                      return (
+                        <SelectItem key={month} value={month}>
+                          {monthName}
+                        </SelectItem>
+                      )
+                    })
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
-          {selectedMonths.length > 0 && (
+          {selectedYear && selectedMonth && (
             <p className="text-xs text-gray-500 mt-3">
-              Showing data for {selectedMonths.length} selected month(s)
+              Showing data for {new Date(parseInt(selectedYear), parseInt(selectedMonth) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
             </p>
           )}
         </div>
@@ -429,7 +501,7 @@ export function Dashboard() {
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900">
                 Process Distribution
-                {selectedMonths.length > 0 && (
+                {selectedYear && selectedMonth && (
                   <span className="text-sm font-normal text-gray-500 ml-2">
                     (Filtered)
                   </span>
@@ -447,7 +519,7 @@ export function Dashboard() {
               </div>
             ) : (
               <div>
-                <ResponsiveContainer width="100%" height={300}>
+                <ResponsiveContainer width="100%" height={400}>
                   <PieChart>
                     <Pie
                       data={processDistribution.map((item) => ({
@@ -455,7 +527,7 @@ export function Dashboard() {
                         value: item.count,
                         percentage: item.percentage,
                       }))}
-                      cx="50%"
+                      cx="35%"
                       cy="50%"
                       labelLine={false}
                       label={(props: any) => `${props.name} (${props.payload.percentage}%)`}
@@ -473,25 +545,14 @@ export function Dashboard() {
                         name
                       ]}
                     />
-                    <Legend />
+                    <Legend 
+                      verticalAlign="middle" 
+                      align="right"
+                      layout="vertical"
+                      wrapperStyle={{ paddingLeft: '20px', fontSize: '12px' }}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
-                <div className="mt-4 space-y-2">
-                  {processDistribution.map((item, index) => (
-                    <div key={item.process} className="flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-2">
-                        <div 
-                          className="w-3 h-3 rounded-full" 
-                          style={{ backgroundColor: getPieColorForIndex(index) }}
-                        />
-                        <span className="text-gray-700">{item.process}</span>
-                      </div>
-                      <span className="text-gray-900 font-medium">
-                        {item.count} entries ({item.percentage}%)
-                      </span>
-                    </div>
-                  ))}
-                </div>
               </div>
             )}
           </div>
@@ -501,7 +562,7 @@ export function Dashboard() {
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900">
                 Customer Distribution
-                {selectedMonths.length > 0 && (
+                {selectedYear && selectedMonth && (
                   <span className="text-sm font-normal text-gray-500 ml-2">
                     (Filtered)
                   </span>
@@ -519,7 +580,7 @@ export function Dashboard() {
               </div>
             ) : (
               <div>
-                <ResponsiveContainer width="100%" height={300}>
+                <ResponsiveContainer width="100%" height={400}>
                   <PieChart>
                     <Pie
                       data={customerDistribution.map((item) => ({
@@ -527,7 +588,7 @@ export function Dashboard() {
                         value: item.count,
                         percentage: item.percentage,
                       }))}
-                      cx="50%"
+                      cx="35%"
                       cy="50%"
                       labelLine={false}
                       label={(props: any) => `${props.name} (${props.payload.percentage}%)`}
@@ -545,25 +606,14 @@ export function Dashboard() {
                         name
                       ]}
                     />
-                    <Legend />
+                    <Legend 
+                      verticalAlign="middle" 
+                      align="right"
+                      layout="vertical"
+                      wrapperStyle={{ paddingLeft: '20px', fontSize: '12px' }}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
-                <div className="mt-4 space-y-2">
-                  {customerDistribution.map((item, index) => (
-                    <div key={item.customer} className="flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-2">
-                        <div 
-                          className="w-3 h-3 rounded-full" 
-                          style={{ backgroundColor: getPieColorForIndex(index) }}
-                        />
-                        <span className="text-gray-700">{item.customer}</span>
-                      </div>
-                      <span className="text-gray-900 font-medium">
-                        {item.count} entries ({item.percentage}%)
-                      </span>
-                    </div>
-                  ))}
-                </div>
               </div>
             )}
           </div>
