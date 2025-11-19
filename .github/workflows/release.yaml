@@ -25,16 +25,16 @@ jobs:
         run: |
           npm ci
           npm run build
-      - name: Setup QEMU
-        uses: docker/setup-qemu-action@v3
-        with:
-          image: registry.lenv.win/f/docker/tonistiigi/binfmt:latest
+      # - name: Setup QEMU
+      #   uses: docker/setup-qemu-action@v3
+      #   with:
+      #     image: registry.lenv.win/f/docker/tonistiigi/binfmt:latest
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
       - name: Build and Push Container Image to NKube Registry
         uses: docker/build-push-action@v6
         with:
-          platforms: linux/amd64,linux/arm64
+          # platforms: linux/amd64,linux/arm64
           context: .
           push: true
           tags:  |
