@@ -36,6 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { API_BASE_URL } from "@/lib/constants"
 
 // Color palette for pie chart
 const getPieColorForIndex = (index: number): string => {
@@ -123,7 +124,7 @@ export function Dashboard() {
   const loadAvailableMonths = async () => {
     try {
       // Fetch all entries to get available months
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/entries`)
+      const response = await fetch(`${API_BASE_URL}/entries`)
       const result = await response.json()
       
       if (result.success && result.data) {
