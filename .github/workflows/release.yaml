@@ -1,0 +1,42 @@
+name: Release Frontend
+
+on:
+  push:
+    paths-ignore: 
+        - 'README.md'
+        - 'LICENSE'
+        - '.dockerignore'
+        - '.gitignore'
+    branches:
+        - main
+
+jobs: 
+  release:
+    runs-on: nkube
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v5
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'npm'
+      - name: Build Frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Setup QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          image: registry.lenv.win/f/docker/tonistiigi/binfmt:latest
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build and Push Container Image to NKube Registry
+        uses: docker/build-push-action@v6
+        with:
+          platforms: linux/amd64,linux/arm64
+          context: .
+          push: true
+          tags:  |
+            registry.lenv.win/${{ github.repository }}:latest
+    
