@@ -123,19 +123,28 @@ export function Config() {
   }
 
   const handleChartToggle = (chartType: string) => {
-    // Make selection mutually exclusive - only one option at a time
-    if (chartType === 'both') {
-      setSelectedCharts(['both'])
-    } else {
-      // If selecting process or customer, remove 'both' if present
-      setSelectedCharts(prev => {
-        if (prev.includes(chartType)) {
-          return [] // Deselect if already selected
+    setSelectedCharts(prev => {
+      if (chartType === 'all') {
+        // If "all" is already selected, unselect it
+        if (prev.includes('all')) {
+          return []
         } else {
-          return [chartType] // Select only this one
+          // If "all" is not selected, select only "all"
+          return ['all']
         }
-      })
-    }
+      } else {
+        // If selecting individual chart, remove "all" if present
+        const filtered = prev.filter(c => c !== 'all')
+        if (filtered.includes(chartType)) {
+          // If unchecking, remove it
+          const newSelection = filtered.filter(c => c !== chartType)
+          return newSelection
+        } else {
+          // If checking, add it
+          return [...filtered, chartType]
+        }
+      }
+    })
   }
 
   const handleSendChartReport = async () => {
@@ -145,7 +154,7 @@ export function Config() {
     }
 
     if (selectedCharts.length === 0) {
-      alert('Please select at least one chart type (Process, Customer, or Both).')
+      alert('Please select at least one chart type (Process, Customer, Color, or All).')
       return
     }
 
@@ -391,6 +400,7 @@ export function Config() {
                     id="chart-process"
                     checked={selectedCharts.includes('process')}
                     onCheckedChange={() => handleChartToggle('process')}
+                    disabled={selectedCharts.includes('all')}
                   />
                   <Label htmlFor="chart-process" className="text-sm font-normal cursor-pointer">
                     Process Chart
@@ -401,6 +411,7 @@ export function Config() {
                     id="chart-customer"
                     checked={selectedCharts.includes('customer')}
                     onCheckedChange={() => handleChartToggle('customer')}
+                    disabled={selectedCharts.includes('all')}
                   />
                   <Label htmlFor="chart-customer" className="text-sm font-normal cursor-pointer">
                     Customer Chart
@@ -408,12 +419,23 @@ export function Config() {
                 </div>
                 <div className="flex items-center space-x-2">
                   <Checkbox
-                    id="chart-both"
-                    checked={selectedCharts.includes('both')}
-                    onCheckedChange={() => handleChartToggle('both')}
+                    id="chart-color"
+                    checked={selectedCharts.includes('color')}
+                    onCheckedChange={() => handleChartToggle('color')}
+                    disabled={selectedCharts.includes('all')}
                   />
-                  <Label htmlFor="chart-both" className="text-sm font-normal cursor-pointer">
-                    Both
+                  <Label htmlFor="chart-color" className="text-sm font-normal cursor-pointer">
+                    Color Chart
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="chart-all"
+                    checked={selectedCharts.includes('all')}
+                    onCheckedChange={() => handleChartToggle('all')}
+                  />
+                  <Label htmlFor="chart-all" className="text-sm font-normal cursor-pointer">
+                    All (Consolidated)
                   </Label>
                 </div>
               </div>

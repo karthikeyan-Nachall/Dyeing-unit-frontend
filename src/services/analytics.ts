@@ -32,6 +32,12 @@ export interface CustomerDistribution {
   percentage: number;
 }
 
+export interface ColorDistribution {
+  color: string;
+  count: number;
+  percentage: number;
+}
+
 export interface MachineUtilization {
   machine: string;
   entryCount: number;
@@ -225,6 +231,38 @@ export interface ShiftDistribution {
     percentage: number;
   };
 }
+
+/**
+ * Fetch color distribution statistics by month
+ * @param months Optional array of months in YYYY-MM format to filter by
+ */
+export const fetchColorDistribution = async (months?: string[]): Promise<ColorDistribution[]> => {
+  try {
+    let url = `${API_BASE_URL}/analytics/color-distribution`;
+    if (months && months.length > 0) {
+      url += `?months=${months.join(',')}`;
+    }
+    
+    console.log('[Analytics] Fetching color distribution from:', url);
+    const response = await fetch(url);
+    
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+    
+    const result: ApiResponse<ColorDistribution[]> = await response.json();
+    console.log('[Analytics] Color distribution response:', result);
+    
+    if (!result.success || !result.data) {
+      throw new Error(result.message || 'Failed to fetch color distribution');
+    }
+    
+    return result.data;
+  } catch (error) {
+    console.error('Error fetching color distribution:', error);
+    throw error;
+  }
+};
 
 /**
  * Fetch shift distribution (day vs night) for a specific date

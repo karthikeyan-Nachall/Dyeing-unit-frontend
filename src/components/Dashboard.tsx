@@ -20,10 +20,12 @@ import {
   fetchWeeklyWeight,
   fetchProcessDistribution,
   fetchCustomerDistribution,
+  fetchColorDistribution,
   fetchMachineUtilization,
   fetchShiftDistribution,
   type ProcessDistribution,
   type CustomerDistribution,
+  type ColorDistribution,
   type MachineUtilization,
   type ShiftDistribution
 } from "@/services/analytics"
@@ -55,6 +57,87 @@ const getPieColorForIndex = (index: number): string => {
   return colors[index % colors.length];
 }
 
+// Map color names to hex color values
+const getColorHex = (colorName: string): string => {
+  if (!colorName) return '#8884d8'; // default gray
+  
+  const colorMap: Record<string, string> = {
+    // Basic colors
+    'red': '#ef4444',
+    'green': '#10b981',
+    'blue': '#3b82f6',
+    'yellow': '#fbbf24',
+    'orange': '#f97316',
+    'purple': '#a855f7',
+    'pink': '#ec4899',
+    'brown': '#92400e',
+    'black': '#1f2937',
+    'white': '#f3f4f6',
+    'gray': '#6b7280',
+    'grey': '#6b7280',
+    
+    // Extended colors
+    'navy': '#1e3a8a',
+    'maroon': '#991b1b',
+    'olive': '#65a30d',
+    'lime': '#84cc16',
+    'aqua': '#06b6d4',
+    'cyan': '#06b6d4',
+    'teal': '#14b8a6',
+    'indigo': '#6366f1',
+    'violet': '#8b5cf6',
+    'magenta': '#d946ef',
+    'coral': '#fb7185',
+    'salmon': '#fda4af',
+    'gold': '#fbbf24',
+    'silver': '#9ca3af',
+    'beige': '#f5f5dc',
+    'tan': '#d2b48c',
+    'khaki': '#c3b091',
+    'turquoise': '#14b8a6',
+    'lavender': '#c4b5fd',
+    'plum': '#a855f7',
+    'peach': '#fecaca',
+    'mint': '#6ee7b7',
+    'cream': '#fef3c7',
+    'ivory': '#fffbeb',
+    'charcoal': '#374151',
+    'burgundy': '#7f1d1d',
+    'emerald': '#10b981',
+    'sapphire': '#2563eb',
+    'ruby': '#dc2626',
+    'amber': '#f59e0b',
+  };
+  
+  // Normalize color name (lowercase, trim)
+  const normalized = colorName.toLowerCase().trim();
+  
+  // Check exact match first
+  if (colorMap[normalized]) {
+    return colorMap[normalized];
+  }
+  
+  // Check if color name contains any of the mapped colors
+  for (const [key, value] of Object.entries(colorMap)) {
+    if (normalized.includes(key)) {
+      return value;
+    }
+  }
+  
+  // If no match found, try to parse as hex color
+  if (normalized.startsWith('#') && normalized.length === 7) {
+    return normalized;
+  }
+  
+  // Default fallback - use a hash of the color name to generate a consistent color
+  let hash = 0;
+  for (let i = 0; i < normalized.length; i++) {
+    hash = normalized.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const hue = Math.abs(hash % 360);
+  return `hsl(${hue}, 70%, 50%)`;
+}
+
 export function Dashboard() {
   const [selectedDate, setSelectedDate] = useState(
     new Date().toISOString().split('T')[0]
@@ -72,6 +155,7 @@ export function Dashboard() {
   
   const [processDistribution, setProcessDistribution] = useState<ProcessDistribution[]>([])
   const [customerDistribution, setCustomerDistribution] = useState<CustomerDistribution[]>([])
+  const [colorDistribution, setColorDistribution] = useState<ColorDistribution[]>([])
   const [machineUtilization, setMachineUtilization] = useState<MachineUtilization[]>([])
   const [shiftDistribution, setShiftDistribution] = useState<ShiftDistribution | null>(null)
   const [selectedYear, setSelectedYear] = useState<string>('')
@@ -199,6 +283,11 @@ export function Dashboard() {
       const customerData = await fetchCustomerDistribution(monthsToFilter)
       setCustomerDistribution(customerData)
       
+      // Fetch color distribution with month filter
+      const colorData = await fetchColorDistribution(monthsToFilter)
+      console.log('[Dashboard] Color distribution data:', colorData)
+      setColorDistribution(colorData)
+      
       // Fetch machine utilization
       const machineData = await fetchMachineUtilization()
       setMachineUtilization(machineData)
@@ -223,17 +312,17 @@ export function Dashboard() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="container mx-auto py-6 px-4">
+      <div className="container mx-auto py-4 md:py-6 px-3 md:px-4">
         {/* Header */}
-        <div className="mb-6">
-          <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-          <p className="text-gray-500 mt-1">
+        <div className="mb-4 md:mb-6">
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Dashboard</h1>
+          <p className="text-sm md:text-base text-gray-500 mt-1">
             Overview of dyeing unit operations and statistics
           </p>
         </div>
 
         {/* Date Selectors */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 mb-4 md:mb-6">
           <div className="bg-white rounded-lg shadow p-6">
             <Label htmlFor="selectedDate" className="flex items-center gap-2 mb-2">
               <Calendar className="h-4 w-4" />
@@ -267,7 +356,7 @@ export function Dashboard() {
         </div>
 
         {/* Weight Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-4 md:mb-6">
           <WeightStatCard
             title="Day Shift Weight"
             subtitle={`Date: ${new Date(selectedDate).toLocaleDateString()}`}
@@ -303,21 +392,21 @@ export function Dashboard() {
         </div>
 
         {/* Shift Distribution Section */}
-        <div className="mb-6">
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-lg font-semibold text-gray-900">
+        <div className="mb-4 md:mb-6">
+          <div className="bg-white rounded-lg shadow p-4 md:p-6">
+            <div className="flex items-center justify-between mb-4 md:mb-6">
+              <h3 className="text-base md:text-lg font-semibold text-gray-900">
                 Shift Distribution
               </h3>
-              <PieChartIcon className="h-5 w-5 text-gray-400" />
+              <PieChartIcon className="h-4 w-4 md:h-5 md:w-5 text-gray-400" />
             </div>
 
             {shiftLoading ? (
-              <div className="flex items-center justify-center h-80">
-                <div className="h-64 w-64 bg-gray-200 animate-pulse rounded-full" />
+              <div className="flex items-center justify-center h-64 md:h-80">
+                <div className="h-48 w-48 md:h-64 md:w-64 bg-gray-200 animate-pulse rounded-full" />
               </div>
             ) : !shiftDistribution || shiftDistribution.totalEntries === 0 ? (
-              <div className="text-center py-8 text-gray-500">
+              <div className="text-center py-6 md:py-8 text-sm md:text-base text-gray-500">
                 No entries found for {new Date(selectedDate).toLocaleDateString("en-US", {
                   month: "long",
                   day: "numeric",
@@ -325,10 +414,10 @@ export function Dashboard() {
                 })}
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
                 {/* Pie Chart */}
                 <div>
-                  <ResponsiveContainer width="100%" height={400}>
+                  <ResponsiveContainer width="100%" height={300}>
                     <PieChart>
                       <Pie
                         data={[
@@ -343,10 +432,10 @@ export function Dashboard() {
                             percentage: shiftDistribution.nightShift.percentage,
                           }
                         ]}
-                        cx="35%"
+                        cx="50%"
                         cy="50%"
                         labelLine={false}
-                        label={(props: any) => `${props.name} (${props.payload.percentage}%)`}
+                        label={(props: any) => `${props.payload?.percentage || 0}%`}
                         outerRadius={100}
                         fill="#8884d8"
                         dataKey="value"
@@ -355,10 +444,7 @@ export function Dashboard() {
                         <Cell fill="#3b82f6" /> {/* Blue for Night Shift */}
                       </Pie>
                       <Tooltip 
-                        formatter={(value: number, name: string, props: any) => [
-                          `${value} entries (${props.payload?.percentage || 0}%)`,
-                          name
-                        ]}
+                        formatter={(value: number) => `${value} entries`}
                       />
                       <Legend 
                         verticalAlign="middle" 
@@ -431,14 +517,14 @@ export function Dashboard() {
         </div>
 
         {/* Month Filter Section */}
-        <div className="bg-white rounded-lg shadow p-6 mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-gray-900">
+        <div className="bg-white rounded-lg shadow p-4 md:p-6 mb-4 md:mb-6">
+          <div className="flex items-center justify-between mb-3 md:mb-4">
+            <h3 className="text-base md:text-lg font-semibold text-gray-900">
               Filter by Month
             </h3>
-            <Calendar className="h-5 w-5 text-gray-400" />
+            <Calendar className="h-4 w-4 md:h-5 md:w-5 text-gray-400" />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
             <div className="space-y-2">
               <Label htmlFor="year-select">Year</Label>
               <Select value={selectedYear} onValueChange={setSelectedYear}>
@@ -496,31 +582,31 @@ export function Dashboard() {
         </div>
 
         {/* Charts Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
           {/* Process Distribution - Pie Chart */}
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">
+          <div className="bg-white rounded-lg shadow p-4 md:p-6">
+            <div className="flex items-center justify-between mb-3 md:mb-4">
+              <h3 className="text-base md:text-lg font-semibold text-gray-900">
                 Process Distribution
                 {selectedYear && selectedMonth && (
-                  <span className="text-sm font-normal text-gray-500 ml-2">
+                  <span className="text-xs md:text-sm font-normal text-gray-500 ml-2">
                     (Filtered)
                   </span>
                 )}
               </h3>
-              <PieChartIcon className="h-5 w-5 text-gray-400" />
+              <PieChartIcon className="h-4 w-4 md:h-5 md:w-5 text-gray-400" />
             </div>
             {chartsLoading ? (
-              <div className="flex items-center justify-center h-80">
-                <div className="h-64 w-64 bg-gray-200 animate-pulse rounded-full" />
+              <div className="flex items-center justify-center h-64 md:h-80">
+                <div className="h-48 w-48 md:h-64 md:w-64 bg-gray-200 animate-pulse rounded-full" />
               </div>
             ) : processDistribution.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
+              <div className="text-center py-6 md:py-8 text-sm md:text-base text-gray-500">
                 No process data available
               </div>
             ) : (
               <div>
-                <ResponsiveContainer width="100%" height={400}>
+                <ResponsiveContainer width="100%" height={300}>
                   <PieChart>
                     <Pie
                       data={processDistribution.map((item) => ({
@@ -528,10 +614,10 @@ export function Dashboard() {
                         value: item.count,
                         percentage: item.percentage,
                       }))}
-                      cx="35%"
+                      cx="50%"
                       cy="50%"
                       labelLine={false}
-                      label={(props: any) => `${props.name} (${props.payload.percentage}%)`}
+                      label={(props: any) => `${props.payload?.percentage || 0}%`}
                       outerRadius={100}
                       fill="#8884d8"
                       dataKey="value"
@@ -541,10 +627,7 @@ export function Dashboard() {
                       ))}
                     </Pie>
                     <Tooltip 
-                      formatter={(value: number, name: string, props: any) => [
-                        `${value} entries (${props.payload?.percentage || 0}%)`,
-                        name
-                      ]}
+                      formatter={(value: number) => `${value} entries`}
                     />
                     <Legend 
                       verticalAlign="middle" 
@@ -559,29 +642,29 @@ export function Dashboard() {
           </div>
 
           {/* Customer Distribution - Pie Chart */}
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">
+          <div className="bg-white rounded-lg shadow p-4 md:p-6">
+            <div className="flex items-center justify-between mb-3 md:mb-4">
+              <h3 className="text-base md:text-lg font-semibold text-gray-900">
                 Customer Distribution
                 {selectedYear && selectedMonth && (
-                  <span className="text-sm font-normal text-gray-500 ml-2">
+                  <span className="text-xs md:text-sm font-normal text-gray-500 ml-2">
                     (Filtered)
                   </span>
                 )}
               </h3>
-              <PieChartIcon className="h-5 w-5 text-gray-400" />
+              <PieChartIcon className="h-4 w-4 md:h-5 md:w-5 text-gray-400" />
             </div>
             {chartsLoading ? (
-              <div className="flex items-center justify-center h-80">
-                <div className="h-64 w-64 bg-gray-200 animate-pulse rounded-full" />
+              <div className="flex items-center justify-center h-64 md:h-80">
+                <div className="h-48 w-48 md:h-64 md:w-64 bg-gray-200 animate-pulse rounded-full" />
               </div>
             ) : customerDistribution.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
+              <div className="text-center py-6 md:py-8 text-sm md:text-base text-gray-500">
                 No customer data available
               </div>
             ) : (
               <div>
-                <ResponsiveContainer width="100%" height={400}>
+                <ResponsiveContainer width="100%" height={300}>
                   <PieChart>
                     <Pie
                       data={customerDistribution.map((item) => ({
@@ -589,10 +672,10 @@ export function Dashboard() {
                         value: item.count,
                         percentage: item.percentage,
                       }))}
-                      cx="35%"
+                      cx="50%"
                       cy="50%"
                       labelLine={false}
-                      label={(props: any) => `${props.name} (${props.payload.percentage}%)`}
+                      label={(props: any) => `${props.payload?.percentage || 0}%`}
                       outerRadius={100}
                       fill="#8884d8"
                       dataKey="value"
@@ -602,10 +685,65 @@ export function Dashboard() {
                       ))}
                     </Pie>
                     <Tooltip 
-                      formatter={(value: number, name: string, props: any) => [
-                        `${value} entries (${props.payload?.percentage || 0}%)`,
-                        name
-                      ]}
+                      formatter={(value: number) => `${value} entries`}
+                    />
+                    <Legend 
+                      verticalAlign="middle" 
+                      align="right"
+                      layout="vertical"
+                      wrapperStyle={{ paddingLeft: '20px', fontSize: '12px' }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+
+          {/* Color Distribution - Pie Chart */}
+          <div className="bg-white rounded-lg shadow p-4 md:p-6">
+            <div className="flex items-center justify-between mb-3 md:mb-4">
+              <h3 className="text-base md:text-lg font-semibold text-gray-900">
+                Color Distribution
+                {selectedYear && selectedMonth && (
+                  <span className="text-xs md:text-sm font-normal text-gray-500 ml-2">
+                    (Filtered)
+                  </span>
+                )}
+              </h3>
+              <PieChartIcon className="h-4 w-4 md:h-5 md:w-5 text-gray-400" />
+            </div>
+            {chartsLoading ? (
+              <div className="flex items-center justify-center h-64 md:h-80">
+                <div className="h-48 w-48 md:h-64 md:w-64 bg-gray-200 animate-pulse rounded-full" />
+              </div>
+            ) : colorDistribution.length === 0 ? (
+              <div className="text-center py-6 md:py-8 text-sm md:text-base text-gray-500">
+                No color data available
+              </div>
+            ) : (
+              <div>
+                <ResponsiveContainer width="100%" height={300}>
+                  <PieChart>
+                    <Pie
+                      data={colorDistribution.map((item) => ({
+                        name: item.color,
+                        value: item.count,
+                        percentage: item.percentage,
+                      }))}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      label={(props: any) => `${props.payload?.percentage || 0}%`}
+                      outerRadius={100}
+                      fill="#8884d8"
+                      dataKey="value"
+                    >
+                      {colorDistribution.map((item, index) => (
+                        <Cell key={`cell-${index}`} fill={getColorHex(item.color)} />
+                      ))}
+                    </Pie>
+                    <Tooltip 
+                      formatter={(value: number) => `${value} entries`}
                     />
                     <Legend 
                       verticalAlign="middle" 
@@ -621,13 +759,13 @@ export function Dashboard() {
         </div>
 
         {/* Machine Utilization Section */}
-        <div className="mt-6">
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">
+        <div className="mt-4 md:mt-6">
+          <div className="bg-white rounded-lg shadow p-4 md:p-6">
+            <div className="flex items-center justify-between mb-3 md:mb-4">
+              <h3 className="text-base md:text-lg font-semibold text-gray-900">
                 Machine Utilization
               </h3>
-              <BarChart3 className="h-5 w-5 text-gray-400" />
+              <BarChart3 className="h-4 w-4 md:h-5 md:w-5 text-gray-400" />
             </div>
             {chartsLoading ? (
               <div className="space-y-3">
