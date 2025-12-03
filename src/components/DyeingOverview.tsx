@@ -218,6 +218,7 @@ export function DyeingOverview() {
     setSearchTerm("")
   }
 
+
   const hasActiveFilters = searchTerm || Object.values(filters).some(f => f.length > 0)
 
   return (

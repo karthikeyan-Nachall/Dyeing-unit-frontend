@@ -205,6 +205,7 @@ export const sendWhatsAppReport = async (date?: string): Promise<{
 
 /**
  * Send pie chart images via WhatsApp for a specific month/year
+ * Merges selected charts vertically and sends via WhatsApp template message
  */
 export const sendChartReport = async (
   year: string,
@@ -227,7 +228,7 @@ export const sendChartReport = async (
   }>;
 }> => {
   try {
-    const response = await fetch(`${API_BASE_URL}/reports/charts/whatsapp`, {
+    const response = await fetch(`${API_BASE_URL}/reports/charts/whatsapp/template`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -253,4 +254,108 @@ export const sendChartReport = async (
   }
 };
 
+/**
+ * Send entry data table image via WhatsApp
+ */
+export const sendEntryReport = async (
+  entries: Array<{
+    date: string;
+    machine: string;
+    color: string;
+    customer: string;
+    dcNo: string;
+    weight: string;
+  }>
+): Promise<{
+  success: boolean;
+  message: string;
+  entriesCount: number;
+  totalNumbers: number;
+  successCount: number;
+  failureCount: number;
+  results: Array<{
+    phoneNumber: string;
+    success: boolean;
+    messageId?: string;
+    error?: string;
+  }>;
+}> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/reports/entries/whatsapp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ entries }),
+    });
+    
+    if (!response.ok) {
+      const result = await response.json();
+      throw new Error(result.message || `HTTP error! status: ${response.status}`);
+    }
+    
+    const result = await response.json();
+    
+    if (!result.success) {
+      throw new Error(result.message || 'Failed to send entry report');
+    }
+    
+    return result;
+  } catch (error) {
+    console.error('Error sending entry report:', error);
+    throw error;
+  }
+};
+
+/**
+ * Send single entry data as image via WhatsApp
+ */
+export const sendEntryImage = async (
+  entry: {
+    date: string;
+    machine: string;
+    color: string;
+    customer: string;
+    dcNo: string;
+    weight: string;
+  }
+): Promise<{
+  success: boolean;
+  message: string;
+  totalNumbers: number;
+  successCount: number;
+  failureCount: number;
+  results: Array<{
+    phoneNumber: string;
+    success: boolean;
+    messageId?: string;
+    error?: string;
+  }>;
+}> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/reports/entry/whatsapp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ entry }),
+    });
+    
+    if (!response.ok) {
+      const result = await response.json();
+      throw new Error(result.message || `HTTP error! status: ${response.status}`);
+    }
+    
+    const result = await response.json();
+    
+    if (!result.success) {
+      throw new Error(result.message || 'Failed to send entry image');
+    }
+    
+    return result;
+  } catch (error) {
+    console.error('Error sending entry image:', error);
+    throw error;
+  }
+};
 

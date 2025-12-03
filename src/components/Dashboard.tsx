@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import {
   BarChart3,
   PieChart as PieChartIcon,
@@ -11,24 +11,28 @@ import {
   PieChart, 
   Pie, 
   Cell, 
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
   ResponsiveContainer, 
   Legend, 
-  Tooltip 
+  Tooltip
 } from "recharts"
 import { 
   fetchDailyWeight, 
   fetchWeeklyWeight,
   fetchProcessDistribution,
   fetchCustomerDistribution,
-  fetchColorDistribution,
   fetchMachineUtilization,
   fetchShiftDistribution,
   type ProcessDistribution,
   type CustomerDistribution,
-  type ColorDistribution,
   type MachineUtilization,
   type ShiftDistribution
 } from "@/services/analytics"
+import { fetchEntries, type DyeingEntry } from "@/services/api"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -155,9 +159,9 @@ export function Dashboard() {
   
   const [processDistribution, setProcessDistribution] = useState<ProcessDistribution[]>([])
   const [customerDistribution, setCustomerDistribution] = useState<CustomerDistribution[]>([])
-  const [colorDistribution, setColorDistribution] = useState<ColorDistribution[]>([])
   const [machineUtilization, setMachineUtilization] = useState<MachineUtilization[]>([])
   const [shiftDistribution, setShiftDistribution] = useState<ShiftDistribution | null>(null)
+  const [entries, setEntries] = useState<DyeingEntry[]>([])
   const [selectedYear, setSelectedYear] = useState<string>('')
   const [selectedMonth, setSelectedMonth] = useState<string>('')
   const [availableMonths, setAvailableMonths] = useState<string[]>([])
@@ -167,6 +171,11 @@ export function Dashboard() {
   const [loading, setLoading] = useState(false)
   const [chartsLoading, setChartsLoading] = useState(false)
   const [shiftLoading, setShiftLoading] = useState(false)
+  
+  // Chart view modes: 'percentage' or 'weight'
+  const [shiftViewMode, setShiftViewMode] = useState<'percentage' | 'weight'>('percentage')
+  const [processViewMode, setProcessViewMode] = useState<'percentage' | 'weight'>('percentage')
+  const [customerViewMode, setCustomerViewMode] = useState<'percentage' | 'weight'>('percentage')
 
   useEffect(() => {
     loadWeightStats()
@@ -181,6 +190,123 @@ export function Dashboard() {
   useEffect(() => {
     loadChartData()
   }, [selectedYear, selectedMonth])
+
+  // Memoized calculation of shift weights - only recalculates when entries or selectedDate changes
+  const shiftWeights = useMemo(() => {
+    if (!entries.length || !shiftDistribution) return { dayShift: 0, nightShift: 0 }
+    
+    // Filter entries for the selected date
+    const dateEntries = entries.filter(entry => {
+      const entryDate = entry.date ? entry.date.split('T')[0] : ''
+      return entryDate === selectedDate
+    })
+    
+    const dayShiftEntries = dateEntries.filter(entry => {
+      if (!entry.loadingTime) return false
+      const hour = parseInt(entry.loadingTime.split(':')[0])
+      return hour >= 6 && hour < 18
+    })
+    
+    const nightShiftEntries = dateEntries.filter(entry => {
+      if (!entry.loadingTime) return false
+      const hour = parseInt(entry.loadingTime.split(':')[0])
+      return !(hour >= 6 && hour < 18)
+    })
+    
+    const dayShiftWeight = dayShiftEntries.reduce((sum, entry) => {
+      const weightNum = parseFloat(entry.weight.toString().replace(/[^0-9.]/g, '')) || 0
+      return sum + weightNum
+    }, 0)
+    
+    const nightShiftWeight = nightShiftEntries.reduce((sum, entry) => {
+      const weightNum = parseFloat(entry.weight.toString().replace(/[^0-9.]/g, '')) || 0
+      return sum + weightNum
+    }, 0)
+    
+    return { dayShift: dayShiftWeight, nightShift: nightShiftWeight }
+  }, [entries, selectedDate, shiftDistribution])
+
+  // Memoized calculation of customer weights - only recalculates when entries changes
+  const customerWeights = useMemo(() => {
+    if (!entries.length) return {}
+    
+    const weights: Record<string, number> = {}
+    
+    entries.forEach(entry => {
+      if (!entry.customer || !entry.weight) return
+      
+      const weightNum = parseFloat(entry.weight.toString().replace(/[^0-9.]/g, '')) || 0
+      if (!weights[entry.customer]) {
+        weights[entry.customer] = 0
+      }
+      weights[entry.customer] += weightNum
+    })
+    
+    return weights
+  }, [entries])
+
+  // Memoized shift chart data - only recalculates when shiftViewMode, shiftDistribution, or shiftWeights changes
+  const shiftChartData = useMemo(() => {
+    if (!shiftDistribution) return []
+    
+    const totalWeight = shiftWeights.dayShift + shiftWeights.nightShift
+    const dayShiftPercentage = totalWeight > 0 ? Math.round((shiftWeights.dayShift / totalWeight) * 100) : 0
+    const nightShiftPercentage = totalWeight > 0 ? Math.round((shiftWeights.nightShift / totalWeight) * 100) : 0
+    
+    return [
+      {
+        name: 'Day Shift',
+        value: shiftViewMode === 'percentage' ? shiftDistribution.dayShift.count : shiftWeights.dayShift,
+        percentage: shiftDistribution.dayShift.percentage,
+        weight: shiftWeights.dayShift,
+        weightPercentage: dayShiftPercentage,
+      },
+      {
+        name: 'Night Shift',
+        value: shiftViewMode === 'percentage' ? shiftDistribution.nightShift.count : shiftWeights.nightShift,
+        percentage: shiftDistribution.nightShift.percentage,
+        weight: shiftWeights.nightShift,
+        weightPercentage: nightShiftPercentage,
+      }
+    ]
+  }, [shiftViewMode, shiftDistribution, shiftWeights])
+
+  // Memoized process chart data - only recalculates when processViewMode or processDistribution changes
+  const processChartData = useMemo(() => {
+    if (!processDistribution.length) return []
+    
+    const totalWeight = processDistribution.reduce((sum, p) => sum + p.totalWeight, 0)
+    
+    return processDistribution.map((item) => {
+      const weightPercentage = totalWeight > 0 ? Math.round((item.totalWeight / totalWeight) * 100) : 0
+      return {
+        name: item.process,
+        value: processViewMode === 'percentage' ? item.count : item.totalWeight,
+        percentage: item.percentage,
+        weight: item.totalWeight,
+        weightPercentage: weightPercentage,
+      }
+    })
+  }, [processViewMode, processDistribution])
+
+  // Memoized customer chart data - only recalculates when customerViewMode, customerDistribution, or customerWeights changes
+  const customerChartData = useMemo(() => {
+    if (!customerDistribution.length) return []
+    
+    const totalWeight = Object.values(customerWeights).reduce((sum, w) => sum + w, 0)
+    
+    return customerDistribution.map((item) => {
+      const weight = customerWeights[item.customer] || 0
+      const weightPercentage = totalWeight > 0 ? Math.round((weight / totalWeight) * 100) : 0
+      return {
+        name: item.customer,
+        value: customerViewMode === 'percentage' ? item.count : weight,
+        percentage: item.percentage,
+        weight: weight,
+        weightPercentage: weightPercentage,
+      }
+    })
+  }, [customerViewMode, customerDistribution, customerWeights])
 
   const loadWeightStats = async () => {
     try {
@@ -275,6 +401,21 @@ export function Dashboard() {
         ? [`${selectedYear}-${selectedMonth.padStart(2, '0')}`]
         : undefined
       
+      // Fetch all entries
+      const allEntries = await fetchEntries()
+      
+      // Filter entries by selected month/year if applicable
+      let filteredEntries = allEntries
+      if (selectedYear && selectedMonth) {
+        const monthStr = `${selectedYear}-${selectedMonth.padStart(2, '0')}`
+        filteredEntries = allEntries.filter(entry => {
+          const entryMonth = entry.date.substring(0, 7) // Extract YYYY-MM
+          return entryMonth === monthStr
+        })
+      }
+      
+      setEntries(filteredEntries)
+      
       // Fetch process distribution with month filter
       const processData = await fetchProcessDistribution(monthsToFilter)
       setProcessDistribution(processData)
@@ -283,10 +424,7 @@ export function Dashboard() {
       const customerData = await fetchCustomerDistribution(monthsToFilter)
       setCustomerDistribution(customerData)
       
-      // Fetch color distribution with month filter
-      const colorData = await fetchColorDistribution(monthsToFilter)
-      console.log('[Dashboard] Color distribution data:', colorData)
-      setColorDistribution(colorData)
+      // Color distribution is now calculated from entries directly in the bar chart
       
       // Fetch machine utilization
       const machineData = await fetchMachineUtilization()
@@ -417,25 +555,44 @@ export function Dashboard() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
                 {/* Pie Chart */}
                 <div>
+                  {/* Tabs */}
+                  <div className="flex gap-2 mb-4">
+                    <button
+                      onClick={() => setShiftViewMode('percentage')}
+                      className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                        shiftViewMode === 'percentage'
+                          ? 'bg-blue-500 text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      Percentage
+                    </button>
+                    <button
+                      onClick={() => setShiftViewMode('weight')}
+                      className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                        shiftViewMode === 'weight'
+                          ? 'bg-blue-500 text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      Weight
+                    </button>
+                  </div>
+                  
                   <ResponsiveContainer width="100%" height={300}>
                     <PieChart>
                       <Pie
-                        data={[
-                          {
-                            name: 'Day Shift',
-                            value: shiftDistribution.dayShift.count,
-                            percentage: shiftDistribution.dayShift.percentage,
-                          },
-                          {
-                            name: 'Night Shift',
-                            value: shiftDistribution.nightShift.count,
-                            percentage: shiftDistribution.nightShift.percentage,
-                          }
-                        ]}
+                        data={shiftChartData}
                         cx="50%"
                         cy="50%"
                         labelLine={false}
-                        label={(props: any) => `${props.payload?.percentage || 0}%`}
+                        label={(props: any) => {
+                          if (shiftViewMode === 'percentage') {
+                            return `${props.payload?.percentage || 0}%`
+                          } else {
+                            return `${(props.payload?.weight || 0).toFixed(2)} kg`
+                          }
+                        }}
                         outerRadius={100}
                         fill="#8884d8"
                         dataKey="value"
@@ -444,7 +601,13 @@ export function Dashboard() {
                         <Cell fill="#3b82f6" /> {/* Blue for Night Shift */}
                       </Pie>
                       <Tooltip 
-                        formatter={(value: number) => `${value} entries`}
+                        formatter={(value: number, name: string, props: any) => {
+                          if (shiftViewMode === 'percentage') {
+                            return [`${value} entries`, name]
+                          } else {
+                            return [`${(props.payload?.weight || 0).toFixed(2)} kg`, name]
+                          }
+                        }}
                       />
                       <Legend 
                         verticalAlign="middle" 
@@ -583,6 +746,128 @@ export function Dashboard() {
 
         {/* Charts Section */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
+          {/* Color Distribution - Horizontal Bar Chart */}
+          <div className="bg-white rounded-lg shadow p-4 md:p-6">
+            <div className="flex items-center justify-between mb-3 md:mb-4">
+              <h3 className="text-base md:text-lg font-semibold text-gray-900">
+                Color Distribution
+                {selectedYear && selectedMonth && (
+                  <span className="text-xs md:text-sm font-normal text-gray-500 ml-2">
+                    (Filtered)
+                  </span>
+                )}
+              </h3>
+              <BarChart3 className="h-4 w-4 md:h-5 md:w-5 text-gray-400" />
+            </div>
+            {chartsLoading ? (
+              <div className="space-y-3">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <div key={i} className="h-12 bg-gray-200 animate-pulse rounded" />
+                ))}
+              </div>
+            ) : entries.length === 0 ? (
+              <div className="text-center py-6 md:py-8 text-sm md:text-base text-gray-500">
+                No entries available
+              </div>
+            ) : (
+              <div className="w-full -ml-4">
+                <ResponsiveContainer width="100%" height={Math.max(400, Object.keys(
+                  entries
+                    .filter((entry: DyeingEntry) => entry.color && entry.weight)
+                    .reduce((acc: Record<string, number>, entry: DyeingEntry) => {
+                      const color = entry.color
+                      const weightNum = parseFloat(entry.weight.toString().replace(/[^0-9.]/g, '')) || 0
+                      if (!acc[color]) {
+                        acc[color] = 0
+                      }
+                      acc[color] += weightNum
+                      return acc
+                    }, {})
+                ).length * 50)}>
+                  <BarChart
+                    data={Object.entries(
+                      entries
+                        .filter((entry: DyeingEntry) => entry.color && entry.weight)
+                        .reduce((acc: Record<string, number>, entry: DyeingEntry) => {
+                          const color = entry.color
+                          const weightNum = parseFloat(entry.weight.toString().replace(/[^0-9.]/g, '')) || 0
+                          if (!acc[color]) {
+                            acc[color] = 0
+                          }
+                          acc[color] += weightNum
+                          return acc
+                        }, {})
+                    )
+                      .map(([color, totalWeight]) => ({
+                        color,
+                        weight: totalWeight
+                      }))
+                      .sort((a: { weight: number }, b: { weight: number }) => b.weight - a.weight)}
+                    layout="vertical"
+                    margin={{ top: 5, right: 30, left: -20, bottom: 5 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis 
+                      type="number" 
+                      label={{ value: 'Weight (kg)', position: 'insideBottom', offset: -5, style: { textAnchor: 'middle', fontSize: 14, fill: '#666' } }}
+                      tickFormatter={(value) => {
+                        if (value >= 1000) {
+                          return `${(value / 1000).toFixed(1)}K`;
+                        }
+                        return value.toFixed(0);
+                      }}
+                    />
+                    <YAxis 
+                      dataKey="color" 
+                      type="category" 
+                      width={100}
+                      tick={{ fontSize: 11 }}
+                      style={{ paddingLeft: '0' }}
+                    />
+                    <Tooltip 
+                      formatter={(value: number) => [`${value.toFixed(2)} kg`, 'Weight']}
+                      labelFormatter={(label) => `Color: ${label}`}
+                    />
+                    <Bar 
+                      dataKey="weight" 
+                      name="Weight (kg)"
+                      radius={[0, 4, 4, 0]}
+                      barSize={30}
+                      label={{ 
+                        position: 'right', 
+                        formatter: (value: any) => `${Number(value).toFixed(2)} kg`,
+                        fill: '#666',
+                        fontSize: 11
+                      }}
+                    >
+                      {Object.entries(
+                        entries
+                          .filter((entry: DyeingEntry) => entry.color && entry.weight)
+                          .reduce((acc: Record<string, number>, entry: DyeingEntry) => {
+                            const color = entry.color
+                            const weightNum = parseFloat(entry.weight.toString().replace(/[^0-9.]/g, '')) || 0
+                            if (!acc[color]) {
+                              acc[color] = 0
+                            }
+                            acc[color] += weightNum
+                            return acc
+                          }, {})
+                      )
+                        .map(([color, totalWeight]) => ({
+                          color,
+                          weight: totalWeight
+                        }))
+                        .sort((a: { weight: number }, b: { weight: number }) => b.weight - a.weight)
+                        .map((item: { color: string; weight: number }, index: number) => (
+                          <Cell key={`cell-${index}`} fill={getColorHex(item.color)} />
+                        ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+
           {/* Process Distribution - Pie Chart */}
           <div className="bg-white rounded-lg shadow p-4 md:p-6">
             <div className="flex items-center justify-between mb-3 md:mb-4">
@@ -606,18 +891,44 @@ export function Dashboard() {
               </div>
             ) : (
               <div>
+                {/* Tabs */}
+                <div className="flex gap-2 mb-4">
+                  <button
+                    onClick={() => setProcessViewMode('percentage')}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                      processViewMode === 'percentage'
+                        ? 'bg-blue-500 text-white'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                  >
+                    Percentage
+                  </button>
+                  <button
+                    onClick={() => setProcessViewMode('weight')}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                      processViewMode === 'weight'
+                        ? 'bg-blue-500 text-white'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                  >
+                    Weight
+                  </button>
+                </div>
+                
                 <ResponsiveContainer width="100%" height={300}>
                   <PieChart>
                     <Pie
-                      data={processDistribution.map((item) => ({
-                        name: item.process,
-                        value: item.count,
-                        percentage: item.percentage,
-                      }))}
+                      data={processChartData}
                       cx="50%"
                       cy="50%"
                       labelLine={false}
-                      label={(props: any) => `${props.payload?.percentage || 0}%`}
+                      label={(props: any) => {
+                        if (processViewMode === 'percentage') {
+                          return `${props.payload?.percentage || 0}%`
+                        } else {
+                          return `${(props.payload?.weight || 0).toFixed(2)} kg`
+                        }
+                      }}
                       outerRadius={100}
                       fill="#8884d8"
                       dataKey="value"
@@ -627,7 +938,13 @@ export function Dashboard() {
                       ))}
                     </Pie>
                     <Tooltip 
-                      formatter={(value: number) => `${value} entries`}
+                      formatter={(value: number, name: string, props: any) => {
+                        if (processViewMode === 'percentage') {
+                          return [`${value} entries`, name]
+                        } else {
+                          return [`${(props.payload?.weight || 0).toFixed(2)} kg`, name]
+                        }
+                      }}
                     />
                     <Legend 
                       verticalAlign="middle" 
@@ -664,18 +981,44 @@ export function Dashboard() {
               </div>
             ) : (
               <div>
+                {/* Tabs */}
+                <div className="flex gap-2 mb-4">
+                  <button
+                    onClick={() => setCustomerViewMode('percentage')}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                      customerViewMode === 'percentage'
+                        ? 'bg-blue-500 text-white'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                  >
+                    Percentage
+                  </button>
+                  <button
+                    onClick={() => setCustomerViewMode('weight')}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                      customerViewMode === 'weight'
+                        ? 'bg-blue-500 text-white'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                  >
+                    Weight
+                  </button>
+                </div>
+                
                 <ResponsiveContainer width="100%" height={300}>
                   <PieChart>
                     <Pie
-                      data={customerDistribution.map((item) => ({
-                        name: item.customer,
-                        value: item.count,
-                        percentage: item.percentage,
-                      }))}
+                      data={customerChartData}
                       cx="50%"
                       cy="50%"
                       labelLine={false}
-                      label={(props: any) => `${props.payload?.percentage || 0}%`}
+                      label={(props: any) => {
+                        if (customerViewMode === 'percentage') {
+                          return `${props.payload?.percentage || 0}%`
+                        } else {
+                          return `${(props.payload?.weight || 0).toFixed(2)} kg`
+                        }
+                      }}
                       outerRadius={100}
                       fill="#8884d8"
                       dataKey="value"
@@ -685,7 +1028,13 @@ export function Dashboard() {
                       ))}
                     </Pie>
                     <Tooltip 
-                      formatter={(value: number) => `${value} entries`}
+                      formatter={(value: number, name: string, props: any) => {
+                        if (customerViewMode === 'percentage') {
+                          return [`${value} entries`, name]
+                        } else {
+                          return [`${(props.payload?.weight || 0).toFixed(2)} kg`, name]
+                        }
+                      }}
                     />
                     <Legend 
                       verticalAlign="middle" 
@@ -699,67 +1048,7 @@ export function Dashboard() {
             )}
           </div>
 
-          {/* Color Distribution - Pie Chart */}
-          <div className="bg-white rounded-lg shadow p-4 md:p-6">
-            <div className="flex items-center justify-between mb-3 md:mb-4">
-              <h3 className="text-base md:text-lg font-semibold text-gray-900">
-                Color Distribution
-                {selectedYear && selectedMonth && (
-                  <span className="text-xs md:text-sm font-normal text-gray-500 ml-2">
-                    (Filtered)
-                  </span>
-                )}
-              </h3>
-              <PieChartIcon className="h-4 w-4 md:h-5 md:w-5 text-gray-400" />
-            </div>
-            {chartsLoading ? (
-              <div className="flex items-center justify-center h-64 md:h-80">
-                <div className="h-48 w-48 md:h-64 md:w-64 bg-gray-200 animate-pulse rounded-full" />
-              </div>
-            ) : colorDistribution.length === 0 ? (
-              <div className="text-center py-6 md:py-8 text-sm md:text-base text-gray-500">
-                No color data available
-              </div>
-            ) : (
-              <div>
-                <ResponsiveContainer width="100%" height={300}>
-                  <PieChart>
-                    <Pie
-                      data={colorDistribution.map((item) => ({
-                        name: item.color,
-                        value: item.count,
-                        percentage: item.percentage,
-                      }))}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={false}
-                      label={(props: any) => `${props.payload?.percentage || 0}%`}
-                      outerRadius={100}
-                      fill="#8884d8"
-                      dataKey="value"
-                    >
-                      {colorDistribution.map((item, index) => (
-                        <Cell key={`cell-${index}`} fill={getColorHex(item.color)} />
-                      ))}
-                    </Pie>
-                    <Tooltip 
-                      formatter={(value: number) => `${value} entries`}
-                    />
-                    <Legend 
-                      verticalAlign="middle" 
-                      align="right"
-                      layout="vertical"
-                      wrapperStyle={{ paddingLeft: '20px', fontSize: '12px' }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Machine Utilization Section */}
-        <div className="mt-4 md:mt-6">
+          {/* Machine Utilization Section */}
           <div className="bg-white rounded-lg shadow p-4 md:p-6">
             <div className="flex items-center justify-between mb-3 md:mb-4">
               <h3 className="text-base md:text-lg font-semibold text-gray-900">
@@ -779,15 +1068,21 @@ export function Dashboard() {
               </div>
             ) : (
               <div className="space-y-3">
-                {machineUtilization.map((item) => (
-                  <MachineStatus
-                    key={item.machine}
-                    machine={item.machine}
-                    status={item.status}
-                    utilization={item.utilization}
-                    entryCount={item.entryCount}
-                  />
-                ))}
+                {(() => {
+                  const maxEntries = machineUtilization.length > 0
+                    ? Math.max(...machineUtilization.map(m => m.entryCount), 1)
+                    : 1
+                  return machineUtilization.map((item) => (
+                    <MachineStatus
+                      key={item.machine}
+                      machine={item.machine}
+                      status={item.status}
+                      utilization={item.utilization}
+                      entryCount={item.entryCount}
+                      maxEntries={maxEntries}
+                    />
+                  ))
+                })()}
               </div>
             )}
           </div>
@@ -799,45 +1094,35 @@ export function Dashboard() {
 
 function MachineStatus({
   machine,
-  status,
-  utilization,
   entryCount,
+  maxEntries,
 }: {
   machine: string
-  status: string
-  utilization: number
+  status?: string
+  utilization?: number
   entryCount: number
+  maxEntries: number
 }) {
-  const statusColors: Record<string, string> = {
-    Active: "bg-green-100 text-green-700",
-    Idle: "bg-gray-100 text-gray-700",
-    Maintenance: "bg-red-100 text-red-700",
-  }
+  // Calculate bar width based on entry count (scaled to max entries)
+  const barWidth = maxEntries > 0 ? (entryCount / maxEntries) * 100 : 0
 
   return (
     <div className="flex items-center justify-between">
       <div className="flex-1">
         <div className="flex items-center gap-2 mb-1">
           <span className="text-sm font-medium text-gray-900">{machine}</span>
-          <span
-            className={`text-xs px-2 py-0.5 rounded-full ${statusColors[status]}`}
-          >
-            {status}
-          </span>
           <span className="text-xs text-gray-500">({entryCount} entries)</span>
         </div>
-        {utilization > 0 && (
-          <div className="w-full bg-gray-200 rounded-full h-1.5">
+        {entryCount > 0 && (
+          <div className="w-full bg-gray-200 rounded-full h-2">
             <div
-              className="bg-blue-500 h-1.5 rounded-full transition-all duration-300"
-              style={{ width: `${utilization}%` }}
+              className="bg-blue-500 h-2 rounded-full transition-all duration-300"
+              style={{ width: `${barWidth}%` }}
             />
           </div>
         )}
       </div>
-      {utilization > 0 && (
-        <span className="text-sm text-gray-500 ml-4">{utilization}%</span>
-      )}
+      <span className="text-sm text-gray-500 ml-4">{entryCount}</span>
     </div>
   )
 }

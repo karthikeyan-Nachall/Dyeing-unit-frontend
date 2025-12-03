@@ -35,6 +35,7 @@ export interface CustomerDistribution {
 export interface ColorDistribution {
   color: string;
   count: number;
+  totalWeight: number;
   percentage: number;
 }
 
