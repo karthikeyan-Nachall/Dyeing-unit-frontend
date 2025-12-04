@@ -31,8 +31,10 @@ interface EditEntryDialogProps {
 export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) {
   // Parse existing process to determine BIO/HS selection
   const parseProcessToSelections = (process: string) => {
-    const hasBio = process.includes("Bio")
-    const hasHs = process.includes("HS")
+    // Handle both formats: with spaces ("Dyeing + Stent + Dry") and without ("Dyeing+Stent+Dry")
+    const normalizedProcess = process.replace(/\s*\+\s*/g, "+")
+    const hasBio = normalizedProcess.includes("Bio")
+    const hasHs = normalizedProcess.includes("HS")
     return { bio: hasBio, hs: hasHs }
   }
 
@@ -75,13 +77,13 @@ export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) 
 
   // Auto-generate process field based on BIO/HS selection
   useEffect(() => {
-    let processValue = "Dyeing + Stent + Dry" // Default when neither is selected
+    let processValue = "Dyeing+Stent+Dry" // Default when neither is selected
     if (bioSelected && hsSelected) {
-      processValue = "HS + Dyeing + Bio + Stent + Dry"
+      processValue = "HS+Dyeing+Bio+Stent+Dry"
     } else if (hsSelected) {
-      processValue = "HS + Dyeing + Stent + Dry"
+      processValue = "HS+Dyeing+Stent+Dry"
     } else if (bioSelected) {
-      processValue = "Dyeing + Bio + Stent + Dry"
+      processValue = "Dyeing+Bio+Stent+Dry"
     }
     setFormData((prev) => ({ ...prev, process: processValue }))
   }, [bioSelected, hsSelected])

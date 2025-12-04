@@ -61,6 +61,74 @@ const getPieColorForIndex = (index: number): string => {
   return colors[index % colors.length];
 }
 
+// Custom Legend Content Component with strikethrough for hidden items
+const CustomLegendContent = ({ 
+  payload, 
+  hiddenItems, 
+  onItemClick,
+  bottomOffset = '10px'
+}: { 
+  payload?: Array<{ value: string; color: string; dataKey?: string }>
+  hiddenItems: Set<string>
+  onItemClick: (name: string) => void
+  bottomOffset?: string
+}) => {
+  if (!payload || payload.length === 0) return null
+
+  return (
+    <div 
+      style={{ 
+        position: 'relative',
+        bottom: bottomOffset,
+        left: '0px',
+        fontSize: '12px',
+        display: 'flex',
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: '12px',
+        justifyContent: 'flex-start',
+        alignItems: 'center',
+        maxWidth: '100%',
+        padding: '1px',
+        zIndex: 10,
+        width: '100%',
+        boxSizing: 'border-box'
+      }}
+    >
+      {payload.map((entry, index) => {
+        const name = entry.value || entry.dataKey || ''
+        const isHidden = hiddenItems.has(name)
+        return (
+          <div
+            key={`legend-${index}`}
+            onClick={() => onItemClick(name)}
+            style={{
+              cursor: 'pointer',
+              textDecoration: isHidden ? 'line-through' : 'none',
+              opacity: isHidden ? 0.5 : 1,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            <div
+              style={{
+                width: '12px',
+                height: '12px',
+                backgroundColor: entry.color,
+                borderRadius: '2px',
+                flexShrink: 0
+              }}
+            />
+            <span>{name}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 // Map color names to hex color values
 const getColorHex = (colorName: string): string => {
   if (!colorName) return '#8884d8'; // default gray
@@ -176,6 +244,11 @@ export function Dashboard() {
   const [shiftViewMode, setShiftViewMode] = useState<'percentage' | 'weight'>('percentage')
   const [processViewMode, setProcessViewMode] = useState<'percentage' | 'weight'>('percentage')
   const [customerViewMode, setCustomerViewMode] = useState<'percentage' | 'weight'>('percentage')
+  
+  // Track hidden items for each chart
+  const [hiddenProcessItems, setHiddenProcessItems] = useState<Set<string>>(new Set())
+  const [hiddenCustomerItems, setHiddenCustomerItems] = useState<Set<string>>(new Set())
+  const [hiddenShiftItems, setHiddenShiftItems] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     loadWeightStats()
@@ -245,8 +318,8 @@ export function Dashboard() {
     return weights
   }, [entries])
 
-  // Memoized shift chart data - only recalculates when shiftViewMode, shiftDistribution, or shiftWeights changes
-  const shiftChartData = useMemo(() => {
+  // Memoized shift chart data for legend (all items with colors)
+  const shiftChartDataForLegend = useMemo(() => {
     if (!shiftDistribution) return []
     
     const totalWeight = shiftWeights.dayShift + shiftWeights.nightShift
@@ -260,6 +333,7 @@ export function Dashboard() {
         percentage: shiftDistribution.dayShift.percentage,
         weight: shiftWeights.dayShift,
         weightPercentage: dayShiftPercentage,
+        color: '#f59e0b', // Amber for Day Shift
       },
       {
         name: 'Night Shift',
@@ -267,46 +341,92 @@ export function Dashboard() {
         percentage: shiftDistribution.nightShift.percentage,
         weight: shiftWeights.nightShift,
         weightPercentage: nightShiftPercentage,
+        color: '#3b82f6', // Blue for Night Shift
       }
     ]
   }, [shiftViewMode, shiftDistribution, shiftWeights])
 
-  // Memoized process chart data - only recalculates when processViewMode or processDistribution changes
-  const processChartData = useMemo(() => {
+  // Memoized shift chart data - filtered to exclude hidden items
+  const shiftChartData = useMemo(() => {
+    const visibleData = shiftChartDataForLegend.filter(item => !hiddenShiftItems.has(item.name))
+    if (visibleData.length === 0) return []
+    
+    // Recalculate percentages based on visible data
+    const totalValue = visibleData.reduce((sum, item) => sum + item.value, 0)
+    return visibleData.map(item => ({
+      ...item,
+      percentage: totalValue > 0 ? Math.round((item.value / totalValue) * 100) : 0
+    }))
+  }, [shiftChartDataForLegend, hiddenShiftItems])
+
+  // Memoized process chart data for legend (all items with colors)
+  const processChartDataForLegend = useMemo(() => {
     if (!processDistribution.length) return []
     
     const totalWeight = processDistribution.reduce((sum, p) => sum + p.totalWeight, 0)
+    const totalCount = processDistribution.reduce((sum, p) => sum + p.count, 0)
     
-    return processDistribution.map((item) => {
+    return processDistribution.map((item, index) => {
       const weightPercentage = totalWeight > 0 ? Math.round((item.totalWeight / totalWeight) * 100) : 0
+      const countPercentage = totalCount > 0 ? Math.round((item.count / totalCount) * 100) : 0
       return {
         name: item.process,
         value: processViewMode === 'percentage' ? item.count : item.totalWeight,
-        percentage: item.percentage,
+        percentage: processViewMode === 'percentage' ? countPercentage : weightPercentage,
         weight: item.totalWeight,
         weightPercentage: weightPercentage,
+        color: getPieColorForIndex(index),
       }
     })
   }, [processViewMode, processDistribution])
 
-  // Memoized customer chart data - only recalculates when customerViewMode, customerDistribution, or customerWeights changes
-  const customerChartData = useMemo(() => {
+  // Memoized process chart data - filtered to exclude hidden items
+  const processChartData = useMemo(() => {
+    const visibleData = processChartDataForLegend.filter(item => !hiddenProcessItems.has(item.name))
+    if (visibleData.length === 0) return []
+    
+    // Recalculate percentages based on visible data
+    const totalValue = visibleData.reduce((sum, item) => sum + item.value, 0)
+    return visibleData.map(item => ({
+      ...item,
+      percentage: totalValue > 0 ? Math.round((item.value / totalValue) * 100) : 0
+    }))
+  }, [processChartDataForLegend, hiddenProcessItems])
+
+  // Memoized customer chart data for legend (all items with colors)
+  const customerChartDataForLegend = useMemo(() => {
     if (!customerDistribution.length) return []
     
     const totalWeight = Object.values(customerWeights).reduce((sum, w) => sum + w, 0)
+    const totalCount = customerDistribution.reduce((sum, c) => sum + c.count, 0)
     
-    return customerDistribution.map((item) => {
+    return customerDistribution.map((item, index) => {
       const weight = customerWeights[item.customer] || 0
       const weightPercentage = totalWeight > 0 ? Math.round((weight / totalWeight) * 100) : 0
+      const countPercentage = totalCount > 0 ? Math.round((item.count / totalCount) * 100) : 0
       return {
         name: item.customer,
         value: customerViewMode === 'percentage' ? item.count : weight,
-        percentage: item.percentage,
+        percentage: customerViewMode === 'percentage' ? countPercentage : weightPercentage,
         weight: weight,
         weightPercentage: weightPercentage,
+        color: getPieColorForIndex(index),
       }
     })
   }, [customerViewMode, customerDistribution, customerWeights])
+
+  // Memoized customer chart data - filtered to exclude hidden items
+  const customerChartData = useMemo(() => {
+    const visibleData = customerChartDataForLegend.filter(item => !hiddenCustomerItems.has(item.name))
+    if (visibleData.length === 0) return []
+    
+    // Recalculate percentages based on visible data
+    const totalValue = visibleData.reduce((sum, item) => sum + item.value, 0)
+    return visibleData.map(item => ({
+      ...item,
+      percentage: totalValue > 0 ? Math.round((item.value / totalValue) * 100) : 0
+    }))
+  }, [customerChartDataForLegend, hiddenCustomerItems])
 
   const loadWeightStats = async () => {
     try {
@@ -579,44 +699,66 @@ export function Dashboard() {
                     </button>
                   </div>
                   
-                  <ResponsiveContainer width="100%" height={300}>
-                    <PieChart>
-                      <Pie
-                        data={shiftChartData}
-                        cx="50%"
-                        cy="50%"
-                        labelLine={false}
-                        label={(props: any) => {
-                          if (shiftViewMode === 'percentage') {
-                            return `${props.payload?.percentage || 0}%`
-                          } else {
-                            return `${(props.payload?.weight || 0).toFixed(2)} kg`
-                          }
-                        }}
-                        outerRadius={100}
-                        fill="#8884d8"
-                        dataKey="value"
-                      >
-                        <Cell fill="#f59e0b" /> {/* Amber for Day Shift */}
-                        <Cell fill="#3b82f6" /> {/* Blue for Night Shift */}
-                      </Pie>
-                      <Tooltip 
-                        formatter={(value: number, name: string, props: any) => {
-                          if (shiftViewMode === 'percentage') {
-                            return [`${value} entries`, name]
-                          } else {
-                            return [`${(props.payload?.weight || 0).toFixed(2)} kg`, name]
-                          }
-                        }}
-                      />
-                      <Legend 
-                        verticalAlign="middle" 
-                        align="right"
-                        layout="vertical"
-                        wrapperStyle={{ paddingLeft: '20px', fontSize: '12px' }}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
+                  <div style={{ position: 'relative', width: '100%', height: '300px', paddingBottom: '60px' }}>
+                    <ResponsiveContainer width="100%" height={240}>
+                      <PieChart margin={{ top: 0, right: 0, bottom: 40, left: 0 }}>
+                        <Pie
+                          data={shiftChartData}
+                          cx="50%"
+                          cy="45%"
+                          labelLine={false}
+                          label={(props: any) => {
+                            if (shiftViewMode === 'percentage') {
+                              return `${props.payload?.percentage || 0}%`
+                            } else {
+                              return `${(props.payload?.weight || 0).toFixed(2)} kg`
+                            }
+                          }}
+                          outerRadius={80}
+                          fill="#8884d8"
+                          dataKey="value"
+                        >
+                          {shiftChartData.map((item, index) => (
+                            <Cell key={`cell-${index}`} fill={item.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip 
+                          formatter={(value: number, name: string, props: any) => {
+                            if (shiftViewMode === 'percentage') {
+                              return [`${value} entries`, name]
+                            } else {
+                              return [`${(props.payload?.weight || 0).toFixed(2)} kg`, name]
+                            }
+                          }}
+                        />
+                        <Legend 
+                          content={(_props: any) => {
+                            const allItems = shiftChartDataForLegend.map((item: { name: string; color: string }) => ({
+                              value: item.name,
+                              color: item.color,
+                            }))
+                            return (
+                              <CustomLegendContent
+                                payload={allItems}
+                                hiddenItems={hiddenShiftItems}
+                                onItemClick={(name) => {
+                                  setHiddenShiftItems(prev => {
+                                    const newSet = new Set(prev)
+                                    if (newSet.has(name)) {
+                                      newSet.delete(name)
+                                    } else {
+                                      newSet.add(name)
+                                    }
+                                    return newSet
+                                  })
+                                }}
+                              />
+                            )
+                          }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
                 </div>
 
                 {/* Stats */}
@@ -868,96 +1010,6 @@ export function Dashboard() {
             )}
           </div>
 
-          {/* Process Distribution - Pie Chart */}
-          <div className="bg-white rounded-lg shadow p-4 md:p-6">
-            <div className="flex items-center justify-between mb-3 md:mb-4">
-              <h3 className="text-base md:text-lg font-semibold text-gray-900">
-                Process Distribution
-                {selectedYear && selectedMonth && (
-                  <span className="text-xs md:text-sm font-normal text-gray-500 ml-2">
-                    (Filtered)
-                  </span>
-                )}
-              </h3>
-              <PieChartIcon className="h-4 w-4 md:h-5 md:w-5 text-gray-400" />
-            </div>
-            {chartsLoading ? (
-              <div className="flex items-center justify-center h-64 md:h-80">
-                <div className="h-48 w-48 md:h-64 md:w-64 bg-gray-200 animate-pulse rounded-full" />
-              </div>
-            ) : processDistribution.length === 0 ? (
-              <div className="text-center py-6 md:py-8 text-sm md:text-base text-gray-500">
-                No process data available
-              </div>
-            ) : (
-              <div>
-                {/* Tabs */}
-                <div className="flex gap-2 mb-4">
-                  <button
-                    onClick={() => setProcessViewMode('percentage')}
-                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                      processViewMode === 'percentage'
-                        ? 'bg-blue-500 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    Percentage
-                  </button>
-                  <button
-                    onClick={() => setProcessViewMode('weight')}
-                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                      processViewMode === 'weight'
-                        ? 'bg-blue-500 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    Weight
-                  </button>
-                </div>
-                
-                <ResponsiveContainer width="100%" height={300}>
-                  <PieChart>
-                    <Pie
-                      data={processChartData}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={false}
-                      label={(props: any) => {
-                        if (processViewMode === 'percentage') {
-                          return `${props.payload?.percentage || 0}%`
-                        } else {
-                          return `${(props.payload?.weight || 0).toFixed(2)} kg`
-                        }
-                      }}
-                      outerRadius={100}
-                      fill="#8884d8"
-                      dataKey="value"
-                    >
-                      {processDistribution.map((_entry, index) => (
-                        <Cell key={`cell-${index}`} fill={getPieColorForIndex(index)} />
-                      ))}
-                    </Pie>
-                    <Tooltip 
-                      formatter={(value: number, name: string, props: any) => {
-                        if (processViewMode === 'percentage') {
-                          return [`${value} entries`, name]
-                        } else {
-                          return [`${(props.payload?.weight || 0).toFixed(2)} kg`, name]
-                        }
-                      }}
-                    />
-                    <Legend 
-                      verticalAlign="middle" 
-                      align="right"
-                      layout="vertical"
-                      wrapperStyle={{ paddingLeft: '20px', fontSize: '12px' }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </div>
-
           {/* Customer Distribution - Pie Chart */}
           <div className="bg-white rounded-lg shadow p-4 md:p-6">
             <div className="flex items-center justify-between mb-3 md:mb-4">
@@ -1005,45 +1057,179 @@ export function Dashboard() {
                   </button>
                 </div>
                 
-                <ResponsiveContainer width="100%" height={300}>
-                  <PieChart>
-                    <Pie
-                      data={customerChartData}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={false}
-                      label={(props: any) => {
-                        if (customerViewMode === 'percentage') {
-                          return `${props.payload?.percentage || 0}%`
-                        } else {
-                          return `${(props.payload?.weight || 0).toFixed(2)} kg`
-                        }
-                      }}
-                      outerRadius={100}
-                      fill="#8884d8"
-                      dataKey="value"
-                    >
-                      {customerDistribution.map((_entry, index) => (
-                        <Cell key={`cell-${index}`} fill={getPieColorForIndex(index)} />
-                      ))}
-                    </Pie>
-                    <Tooltip 
-                      formatter={(value: number, name: string, props: any) => {
-                        if (customerViewMode === 'percentage') {
-                          return [`${value} entries`, name]
-                        } else {
-                          return [`${(props.payload?.weight || 0).toFixed(2)} kg`, name]
-                        }
-                      }}
-                    />
-                    <Legend 
-                      verticalAlign="middle" 
-                      align="right"
-                      layout="vertical"
-                      wrapperStyle={{ paddingLeft: '20px', fontSize: '12px' }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
+                <div style={{ position: 'relative', width: '100%', height: '500px', paddingBottom: '60px' }}>
+                  <ResponsiveContainer width="100%" height={500}>
+                    <PieChart margin={{ top: 0, right: 0, bottom: 50, left: 0 }}>
+                      <Pie
+                        data={customerChartData}
+                        cx="50%"
+                        cy="40%"
+                        labelLine={false}
+                        label={(props: any) => {
+                          if (customerViewMode === 'percentage') {
+                            return `${props.payload?.percentage || 0}%`
+                          } else {
+                            return `${(props.payload?.weight || 0).toFixed(2)} kg`
+                          }
+                        }}
+                        outerRadius={120}
+                        fill="#8884d8"
+                        dataKey="value"
+                      >
+                        {customerChartData.map((item, index) => (
+                          <Cell key={`cell-${index}`} fill={item.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip 
+                        formatter={(value: number, name: string, props: any) => {
+                          if (customerViewMode === 'percentage') {
+                            return [`${value} entries`, name]
+                          } else {
+                            return [`${(props.payload?.weight || 0).toFixed(2)} kg`, name]
+                          }
+                        }}
+                      />
+                      <Legend 
+                        content={(_props: any) => {
+                          const allItems = customerChartDataForLegend.map(item => ({
+                            value: item.name,
+                            color: item.color,
+                          }))
+                          return (
+                            <CustomLegendContent
+                              payload={allItems}
+                              hiddenItems={hiddenCustomerItems}
+                              onItemClick={(name) => {
+                                setHiddenCustomerItems(prev => {
+                                  const newSet = new Set(prev)
+                                  if (newSet.has(name)) {
+                                    newSet.delete(name)
+                                  } else {
+                                    newSet.add(name)
+                                  }
+                                  return newSet
+                                })
+                              }}
+                              bottomOffset="0px"
+                            />
+                          )
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Process Distribution - Pie Chart */}
+          <div className="bg-white rounded-lg shadow p-4 md:p-6">
+            <div className="flex items-center justify-between mb-3 md:mb-4">
+              <h3 className="text-base md:text-lg font-semibold text-gray-900">
+                Process Distribution
+                {selectedYear && selectedMonth && (
+                  <span className="text-xs md:text-sm font-normal text-gray-500 ml-2">
+                    (Filtered)
+                  </span>
+                )}
+              </h3>
+              <PieChartIcon className="h-4 w-4 md:h-5 md:w-5 text-gray-400" />
+            </div>
+            {chartsLoading ? (
+              <div className="flex items-center justify-center h-64 md:h-80">
+                <div className="h-48 w-48 md:h-64 md:w-64 bg-gray-200 animate-pulse rounded-full" />
+              </div>
+            ) : processDistribution.length === 0 ? (
+              <div className="text-center py-6 md:py-8 text-sm md:text-base text-gray-500">
+                No process data available
+              </div>
+            ) : (
+              <div>
+                {/* Tabs */}
+                <div className="flex gap-2 mb-4">
+                  <button
+                    onClick={() => setProcessViewMode('percentage')}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                      processViewMode === 'percentage'
+                        ? 'bg-blue-500 text-white'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                  >
+                    Percentage
+                  </button>
+                  <button
+                    onClick={() => setProcessViewMode('weight')}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                      processViewMode === 'weight'
+                        ? 'bg-blue-500 text-white'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                  >
+                    Weight
+                  </button>
+                </div>
+                
+                <div style={{ position: 'relative', width: '100%', height: '500px', paddingBottom: '60px' }}>
+                  <ResponsiveContainer width="100%" height={450}>
+                    <PieChart margin={{ top: 0, right: 0, bottom: 40, left: 0 }}>
+                      <Pie
+                        data={processChartData}
+                        cx="50%"
+                        cy="40%"
+                        labelLine={false}
+                        label={(props: any) => {
+                          if (processViewMode === 'percentage') {
+                            return `${props.payload?.percentage || 0}%`
+                          } else {
+                            return `${(props.payload?.weight || 0).toFixed(2)} kg`
+                          }
+                        }}
+                        outerRadius={110}
+                        fill="#8884d8"
+                        dataKey="value"
+                      >
+                        {processChartData.map((item, index) => (
+                          <Cell key={`cell-${index}`} fill={item.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip 
+                        formatter={(value: number, name: string, props: any) => {
+                          if (processViewMode === 'percentage') {
+                            return [`${value} entries`, name]
+                          } else {
+                            return [`${(props.payload?.weight || 0).toFixed(2)} kg`, name]
+                          }
+                        }}
+                      />
+                      <Legend 
+                        content={(_props: any) => {
+                          const allItems = processChartDataForLegend.map(item => ({
+                            value: item.name,
+                            color: item.color,
+                          }))
+                          return (
+                            <CustomLegendContent
+                              payload={allItems}
+                              hiddenItems={hiddenProcessItems}
+                              onItemClick={(name) => {
+                                setHiddenProcessItems(prev => {
+                                  const newSet = new Set(prev)
+                                  if (newSet.has(name)) {
+                                    newSet.delete(name)
+                                  } else {
+                                    newSet.add(name)
+                                  }
+                                  return newSet
+                                })
+                              }}
+                              bottomOffset="50px"
+                            />
+                          )
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
             )}
           </div>

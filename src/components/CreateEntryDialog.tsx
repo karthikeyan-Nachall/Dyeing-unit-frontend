@@ -55,7 +55,7 @@ export function CreateEntryDialog({ onCreateEntry }: CreateEntryDialogProps) {
     loadingTime: "",
     unloadingTime: "",
     totalHours: "",
-    process: "",
+    process: "Dyeing+Stent+Dry", // Default process value
     remarks: "",
   })
   const [bioSelected, setBioSelected] = useState(false)
@@ -81,13 +81,13 @@ export function CreateEntryDialog({ onCreateEntry }: CreateEntryDialogProps) {
 
   // Auto-generate process field based on BIO/HS selection
   useEffect(() => {
-    let processValue = "Dyeing + Stent + Dry" // Default when neither is selected
+    let processValue = "Dyeing+Stent+Dry" // Default when neither is selected
     if (bioSelected && hsSelected) {
-      processValue = "HS + Dyeing + Bio + Stent + Dry"
+      processValue = "HS+Dyeing+Bio+Stent+Dry"
     } else if (hsSelected) {
-      processValue = "HS + Dyeing + Stent + Dry"
+      processValue = "HS+Dyeing+Stent+Dry"
     } else if (bioSelected) {
-      processValue = "Dyeing + Bio + Stent + Dry"
+      processValue = "Dyeing+Bio+Stent+Dry"
     }
     setFormData((prev) => ({ ...prev, process: processValue }))
   }, [bioSelected, hsSelected])
