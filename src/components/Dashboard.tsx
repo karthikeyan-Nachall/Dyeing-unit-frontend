@@ -65,32 +65,24 @@ const getPieColorForIndex = (index: number): string => {
 const CustomLegendContent = ({ 
   payload, 
   hiddenItems, 
-  onItemClick,
-  bottomOffset = '10px'
+  onItemClick
 }: { 
   payload?: Array<{ value: string; color: string; dataKey?: string }>
   hiddenItems: Set<string>
   onItemClick: (name: string) => void
-  bottomOffset?: string
 }) => {
   if (!payload || payload.length === 0) return null
 
   return (
     <div 
       style={{ 
-        position: 'relative',
-        bottom: bottomOffset,
-        left: '0px',
         fontSize: '12px',
         display: 'flex',
         flexDirection: 'row',
         flexWrap: 'wrap',
         gap: '12px',
-        justifyContent: 'flex-start',
-        alignItems: 'center',
-        maxWidth: '100%',
-        padding: '1px',
-        zIndex: 10,
+        justifyContent: 'center',
+        alignItems: 'flex-end',
         width: '100%',
         boxSizing: 'border-box'
       }}
@@ -1035,34 +1027,37 @@ export function Dashboard() {
                 No customer data available
               </div>
             ) : (
-              <div>
-                {/* Tabs */}
-                <div className="flex gap-2 mb-4">
-                  <button
-                    onClick={() => setCustomerViewMode('percentage')}
-                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                      customerViewMode === 'percentage'
-                        ? 'bg-blue-500 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    Percentage
-                  </button>
-                  <button
-                    onClick={() => setCustomerViewMode('weight')}
-                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                      customerViewMode === 'weight'
-                        ? 'bg-blue-500 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    Weight
-                  </button>
+              <div className="flex flex-col h-[500px]">
+                {/* First Pane: Tabs (20% height) */}
+                <div className="flex items-center justify-center" style={{ height: '20%' }}>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setCustomerViewMode('percentage')}
+                      className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                        customerViewMode === 'percentage'
+                          ? 'bg-blue-500 text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      Percentage
+                    </button>
+                    <button
+                      onClick={() => setCustomerViewMode('weight')}
+                      className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                        customerViewMode === 'weight'
+                          ? 'bg-blue-500 text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      Weight
+                    </button>
+                  </div>
                 </div>
                 
-                <div style={{ position: 'relative', width: '100%', height: '500px', display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: '60px' }}>
+                {/* Second Pane: Chart (60% height) */}
+                <div className="flex items-center justify-center" style={{ height: '60%' }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <PieChart margin={{ top: 0, right: 0, bottom: 50, left: 0 }}>
+                    <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
                       <Pie
                         data={customerChartData}
                         cx="50%"
@@ -1075,7 +1070,7 @@ export function Dashboard() {
                             return `${(props.payload?.weight || 0).toFixed(2)} kg`
                           }
                         }}
-                        outerRadius="60%"
+                        outerRadius="80%"
                         fill="#8884d8"
                         dataKey="value"
                       >
@@ -1092,34 +1087,30 @@ export function Dashboard() {
                           }
                         }}
                       />
-                      <Legend 
-                        content={(_props: any) => {
-                          const allItems = customerChartDataForLegend.map(item => ({
-                            value: item.name,
-                            color: item.color,
-                          }))
-                          return (
-                            <CustomLegendContent
-                              payload={allItems}
-                              hiddenItems={hiddenCustomerItems}
-                              onItemClick={(name) => {
-                                setHiddenCustomerItems(prev => {
-                                  const newSet = new Set(prev)
-                                  if (newSet.has(name)) {
-                                    newSet.delete(name)
-                                  } else {
-                                    newSet.add(name)
-                                  }
-                                  return newSet
-                                })
-                              }}
-                              bottomOffset="20px"
-                            />
-                          )
-                        }}
-                      />
                     </PieChart>
                   </ResponsiveContainer>
+                </div>
+                
+                {/* Third Pane: Legend (20% height) */}
+                <div className="flex items-end justify-center overflow-y-auto pb-2" style={{ height: '20%', minHeight: '100px' }}>
+                  <CustomLegendContent
+                    payload={customerChartDataForLegend.map(item => ({
+                      value: item.name,
+                      color: item.color,
+                    }))}
+                    hiddenItems={hiddenCustomerItems}
+                    onItemClick={(name) => {
+                      setHiddenCustomerItems(prev => {
+                        const newSet = new Set(prev)
+                        if (newSet.has(name)) {
+                          newSet.delete(name)
+                        } else {
+                          newSet.add(name)
+                        }
+                        return newSet
+                      })
+                    }}
+                  />
                 </div>
               </div>
             )}
@@ -1147,34 +1138,37 @@ export function Dashboard() {
                 No process data available
               </div>
             ) : (
-              <div>
-                {/* Tabs */}
-                <div className="flex gap-2 mb-4">
-                  <button
-                    onClick={() => setProcessViewMode('percentage')}
-                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                      processViewMode === 'percentage'
-                        ? 'bg-blue-500 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    Percentage
-                  </button>
-                  <button
-                    onClick={() => setProcessViewMode('weight')}
-                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                      processViewMode === 'weight'
-                        ? 'bg-blue-500 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    Weight
-                  </button>
+              <div className="flex flex-col h-[500px]">
+                {/* First Pane: Tabs (20% height) */}
+                <div className="flex items-center justify-center" style={{ height: '20%' }}>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setProcessViewMode('percentage')}
+                      className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                        processViewMode === 'percentage'
+                          ? 'bg-blue-500 text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      Percentage
+                    </button>
+                    <button
+                      onClick={() => setProcessViewMode('weight')}
+                      className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                        processViewMode === 'weight'
+                          ? 'bg-blue-500 text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      Weight
+                    </button>
+                  </div>
                 </div>
                 
-                <div style={{ position: 'relative', width: '100%', height: '500px', display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: '60px' }}>
+                {/* Second Pane: Chart (60% height) */}
+                <div className="flex items-center justify-center" style={{ height: '60%' }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <PieChart margin={{ top: 0, right: 0, bottom: 40, left: 0 }}>
+                    <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
                       <Pie
                         data={processChartData}
                         cx="50%"
@@ -1187,7 +1181,7 @@ export function Dashboard() {
                             return `${(props.payload?.weight || 0).toFixed(2)} kg`
                           }
                         }}
-                        outerRadius="70%"
+                        outerRadius="80%"
                         fill="#8884d8"
                         dataKey="value"
                       >
@@ -1204,34 +1198,30 @@ export function Dashboard() {
                           }
                         }}
                       />
-                      <Legend 
-                        content={(_props: any) => {
-                          const allItems = processChartDataForLegend.map(item => ({
-                            value: item.name,
-                            color: item.color,
-                          }))
-                          return (
-                            <CustomLegendContent
-                              payload={allItems}
-                              hiddenItems={hiddenProcessItems}
-                              onItemClick={(name) => {
-                                setHiddenProcessItems(prev => {
-                                  const newSet = new Set(prev)
-                                  if (newSet.has(name)) {
-                                    newSet.delete(name)
-                                  } else {
-                                    newSet.add(name)
-                                  }
-                                  return newSet
-                                })
-                              }}
-                              bottomOffset="20px"
-                            />
-                          )
-                        }}
-                      />
                     </PieChart>
                   </ResponsiveContainer>
+                </div>
+                
+                {/* Third Pane: Legend (20% height) */}
+                <div className="flex items-end justify-center overflow-y-auto pb-2" style={{ height: '20%', minHeight: '100px' }}>
+                  <CustomLegendContent
+                    payload={processChartDataForLegend.map(item => ({
+                      value: item.name,
+                      color: item.color,
+                    }))}
+                    hiddenItems={hiddenProcessItems}
+                    onItemClick={(name) => {
+                      setHiddenProcessItems(prev => {
+                        const newSet = new Set(prev)
+                        if (newSet.has(name)) {
+                          newSet.delete(name)
+                        } else {
+                          newSet.add(name)
+                        }
+                        return newSet
+                      })
+                    }}
+                  />
                 </div>
               </div>
             )}
