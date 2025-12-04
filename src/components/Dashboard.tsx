@@ -1060,13 +1060,13 @@ export function Dashboard() {
                   </button>
                 </div>
                 
-                <div style={{ position: 'relative', width: '100%', height: '500px', paddingBottom: '60px' }}>
-                  <ResponsiveContainer width="100%" height={500}>
+                <div style={{ position: 'relative', width: '100%', height: '500px', display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: '60px' }}>
+                  <ResponsiveContainer width="100%" height="100%">
                     <PieChart margin={{ top: 0, right: 0, bottom: 50, left: 0 }}>
                       <Pie
                         data={customerChartData}
                         cx="50%"
-                        cy="40%"
+                        cy="50%"
                         labelLine={false}
                         label={(props: any) => {
                           if (customerViewMode === 'percentage') {
@@ -1075,7 +1075,7 @@ export function Dashboard() {
                             return `${(props.payload?.weight || 0).toFixed(2)} kg`
                           }
                         }}
-                        outerRadius={120}
+                        outerRadius="60%"
                         fill="#8884d8"
                         dataKey="value"
                       >
@@ -1172,13 +1172,13 @@ export function Dashboard() {
                   </button>
                 </div>
                 
-                <div style={{ position: 'relative', width: '100%', height: '500px', paddingBottom: '60px' }}>
-                  <ResponsiveContainer width="100%" height={550}>
+                <div style={{ position: 'relative', width: '100%', height: '500px', display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: '60px' }}>
+                  <ResponsiveContainer width="100%" height="100%">
                     <PieChart margin={{ top: 0, right: 0, bottom: 40, left: 0 }}>
                       <Pie
                         data={processChartData}
                         cx="50%"
-                        cy="40%"
+                        cy="50%"
                         labelLine={false}
                         label={(props: any) => {
                           if (processViewMode === 'percentage') {
@@ -1187,7 +1187,7 @@ export function Dashboard() {
                             return `${(props.payload?.weight || 0).toFixed(2)} kg`
                           }
                         }}
-                        outerRadius={120}
+                        outerRadius="70%"
                         fill="#8884d8"
                         dataKey="value"
                       >
