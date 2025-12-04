@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { Plus, Trash2, Loader2, MessageSquare, Send, Calendar, PieChart } from "lucide-react"
+import { Plus, Trash2, Loader2, MessageSquare, Send, Calendar, PieChart, Edit } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -12,8 +12,17 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
   fetchAllConfig,
   createConfigOption,
+  updateConfigOption,
   deleteConfigOption,
   sendWhatsAppReport,
   sendChartReport,
@@ -37,6 +46,9 @@ export function Config() {
     customer: "",
     whatsapp_phone: "",
   })
+  const [editingOption, setEditingOption] = useState<ConfigOption | null>(null)
+  const [editValue, setEditValue] = useState("")
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
   
   // Chart report state
   const [sendingChartReport, setSendingChartReport] = useState(false)
@@ -89,6 +101,32 @@ export function Config() {
     } catch (error) {
       alert('Failed to delete option')
     }
+  }
+
+  const handleEdit = (option: ConfigOption) => {
+    setEditingOption(option)
+    setEditValue(option.optionValue)
+    setIsEditDialogOpen(true)
+  }
+
+  const handleSaveEdit = async () => {
+    if (!editingOption || !editValue.trim()) return
+
+    try {
+      await updateConfigOption(editingOption.id, { optionValue: editValue.trim() })
+      setIsEditDialogOpen(false)
+      setEditingOption(null)
+      setEditValue("")
+      await loadConfig()
+    } catch (error: any) {
+      alert(error.message || 'Failed to update option')
+    }
+  }
+
+  const handleCancelEdit = () => {
+    setIsEditDialogOpen(false)
+    setEditingOption(null)
+    setEditValue("")
   }
 
   const handleSendWhatsAppReport = async () => {
@@ -226,14 +264,24 @@ export function Config() {
               <span className="text-sm font-medium text-gray-900">
                 {option.optionValue}
               </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => handleDelete(option.id)}
-                className="text-red-600 hover:text-red-700 hover:bg-red-50"
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleEdit(option)}
+                  className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                >
+                  <Edit className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleDelete(option.id)}
+                  className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
           ))
         )}
@@ -499,10 +547,52 @@ export function Config() {
             <li>• Add WhatsApp phone numbers (with country code, e.g., 911234567890 for India, no + or spaces)</li>
             <li>• Use the "Send Report" button to send daily reports to all configured WhatsApp numbers</li>
             <li>• Use the "Send Chart Report" button to send pie chart images for a specific month/year</li>
+            <li>• Click the edit icon to modify existing options</li>
             <li>• You can delete unused options anytime</li>
           </ul>
         </div>
       </div>
+
+      {/* Edit Dialog */}
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              Edit {editingOption?.configType === 'machine' ? 'Machine' : editingOption?.configType === 'customer' ? 'Customer' : 'Phone Number'}
+            </DialogTitle>
+            <DialogDescription>
+              Update the value for this option.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-value">
+                {editingOption?.configType === 'machine' ? 'Machine Name' : editingOption?.configType === 'customer' ? 'Customer Name' : 'Phone Number'}
+              </Label>
+              <Input
+                id="edit-value"
+                value={editValue}
+                onChange={(e) => setEditValue(e.target.value)}
+                onKeyPress={(e) => e.key === 'Enter' && handleSaveEdit()}
+                type={editingOption?.configType === 'whatsapp_phone' ? 'tel' : 'text'}
+                placeholder={
+                  editingOption?.configType === 'whatsapp_phone'
+                    ? 'Phone number (e.g., 911234567890 with country code, no +)'
+                    : `Enter ${editingOption?.configType} name...`
+                }
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={handleCancelEdit}>
+              Cancel
+            </Button>
+            <Button onClick={handleSaveEdit} disabled={!editValue.trim()}>
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
