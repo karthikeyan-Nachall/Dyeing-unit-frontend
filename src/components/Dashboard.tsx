@@ -887,8 +887,8 @@ export function Dashboard() {
         </div>
 
         {/* Charts Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
-          {/* Color Distribution - Horizontal Bar Chart */}
+        <div className="space-y-4 md:space-y-6">
+          {/* First Line: Color Distribution - Full Width */}
           <div className="bg-white rounded-lg shadow p-4 md:p-6">
             <div className="flex items-center justify-between mb-3 md:mb-4">
               <h3 className="text-base md:text-lg font-semibold text-gray-900">
@@ -947,6 +947,7 @@ export function Dashboard() {
                       .sort((a: { weight: number }, b: { weight: number }) => b.weight - a.weight)}
                     layout="vertical"
                     margin={{ top: 5, right: 30, left: -20, bottom: 5 }}
+                    barCategoryGap="2%"
                   >
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis 
@@ -974,7 +975,7 @@ export function Dashboard() {
                       dataKey="weight" 
                       name="Weight (kg)"
                       radius={[0, 4, 4, 0]}
-                      barSize={30}
+                      barSize={20}
                       label={{ 
                         position: 'right', 
                         formatter: (value: any) => `${Number(value).toFixed(2)} kg`,
@@ -1010,8 +1011,10 @@ export function Dashboard() {
             )}
           </div>
 
-          {/* Customer Distribution - Pie Chart */}
-          <div className="bg-white rounded-lg shadow p-4 md:p-6">
+          {/* Second Line: Customer and Process Distribution - Side by Side */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
+            {/* Customer Distribution - Pie Chart */}
+            <div className="bg-white rounded-lg shadow p-4 md:p-6">
             <div className="flex items-center justify-between mb-3 md:mb-4">
               <h3 className="text-base md:text-lg font-semibold text-gray-900">
                 Customer Distribution
@@ -1110,7 +1113,7 @@ export function Dashboard() {
                                   return newSet
                                 })
                               }}
-                              bottomOffset="0px"
+                              bottomOffset="20px"
                             />
                           )
                         }}
@@ -1120,10 +1123,10 @@ export function Dashboard() {
                 </div>
               </div>
             )}
-          </div>
+            </div>
 
-          {/* Process Distribution - Pie Chart */}
-          <div className="bg-white rounded-lg shadow p-4 md:p-6">
+            {/* Process Distribution - Pie Chart */}
+            <div className="bg-white rounded-lg shadow p-4 md:p-6">
             <div className="flex items-center justify-between mb-3 md:mb-4">
               <h3 className="text-base md:text-lg font-semibold text-gray-900">
                 Process Distribution
@@ -1170,7 +1173,7 @@ export function Dashboard() {
                 </div>
                 
                 <div style={{ position: 'relative', width: '100%', height: '500px', paddingBottom: '60px' }}>
-                  <ResponsiveContainer width="100%" height={450}>
+                  <ResponsiveContainer width="100%" height={550}>
                     <PieChart margin={{ top: 0, right: 0, bottom: 40, left: 0 }}>
                       <Pie
                         data={processChartData}
@@ -1184,7 +1187,7 @@ export function Dashboard() {
                             return `${(props.payload?.weight || 0).toFixed(2)} kg`
                           }
                         }}
-                        outerRadius={110}
+                        outerRadius={120}
                         fill="#8884d8"
                         dataKey="value"
                       >
@@ -1222,7 +1225,7 @@ export function Dashboard() {
                                   return newSet
                                 })
                               }}
-                              bottomOffset="50px"
+                              bottomOffset="20px"
                             />
                           )
                         }}
@@ -1232,9 +1235,10 @@ export function Dashboard() {
                 </div>
               </div>
             )}
+            </div>
           </div>
 
-          {/* Machine Utilization Section */}
+          {/* Third Line: Machine Utilization - Full Width */}
           <div className="bg-white rounded-lg shadow p-4 md:p-6">
             <div className="flex items-center justify-between mb-3 md:mb-4">
               <h3 className="text-base md:text-lg font-semibold text-gray-900">
