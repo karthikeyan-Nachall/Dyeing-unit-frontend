@@ -241,6 +241,9 @@ export function Dashboard() {
   const [hiddenProcessItems, setHiddenProcessItems] = useState<Set<string>>(new Set())
   const [hiddenCustomerItems, setHiddenCustomerItems] = useState<Set<string>>(new Set())
   const [hiddenShiftItems, setHiddenShiftItems] = useState<Set<string>>(new Set())
+  
+  // Customer color distribution chart state
+  const [selectedCustomerForColorChart, setSelectedCustomerForColorChart] = useState<string>('')
 
   useEffect(() => {
     loadWeightStats()
@@ -527,6 +530,14 @@ export function Dashboard() {
       }
       
       setEntries(filteredEntries)
+      
+      // Set default customer for color chart if not set and customers are available
+      if (!selectedCustomerForColorChart && filteredEntries.length > 0) {
+        const uniqueCustomers = Array.from(new Set(filteredEntries.map(e => e.customer).filter(Boolean)))
+        if (uniqueCustomers.length > 0) {
+          setSelectedCustomerForColorChart(uniqueCustomers[0])
+        }
+      }
       
       // Fetch process distribution with month filter
       const processData = await fetchProcessDistribution(monthsToFilter)
@@ -1265,6 +1276,146 @@ export function Dashboard() {
                 })()}
               </div>
             )}
+          </div>
+
+          {/* Fourth Line: Customer Color Distribution - Full Width */}
+          <div className="bg-white rounded-lg shadow p-4 md:p-6">
+            <div className="flex items-center justify-between mb-3 md:mb-4">
+              <h3 className="text-base md:text-lg font-semibold text-gray-900">
+                Color Distribution by Customer
+                {selectedYear && selectedMonth && (
+                  <span className="text-xs md:text-sm font-normal text-gray-500 ml-2">
+                    (Filtered)
+                  </span>
+                )}
+              </h3>
+              <BarChart3 className="h-4 w-4 md:h-5 md:w-5 text-gray-400" />
+            </div>
+            
+            {/* Customer Filter */}
+            <div className="mb-4">
+              <Label htmlFor="customer-filter" className="mb-2 block">Select Customer</Label>
+              <Select 
+                value={selectedCustomerForColorChart} 
+                onValueChange={setSelectedCustomerForColorChart}
+              >
+                <SelectTrigger id="customer-filter" className="w-full md:w-[300px]">
+                  <SelectValue placeholder="Select a customer" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Array.from(new Set(entries.map(e => e.customer).filter(Boolean)))
+                    .sort()
+                    .map((customer) => (
+                      <SelectItem key={customer} value={customer}>
+                        {customer}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {chartsLoading ? (
+              <div className="space-y-3">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <div key={i} className="h-12 bg-gray-200 animate-pulse rounded" />
+                ))}
+              </div>
+            ) : !selectedCustomerForColorChart ? (
+              <div className="text-center py-8 text-gray-500">
+                Please select a customer to view color distribution
+              </div>
+            ) : (() => {
+              // Filter entries by selected customer and aggregate by color
+              const customerEntries = entries.filter(e => e.customer === selectedCustomerForColorChart)
+              
+              if (customerEntries.length === 0) {
+                return (
+                  <div className="text-center py-8 text-gray-500">
+                    No data available for selected customer
+                  </div>
+                )
+              }
+
+              // Aggregate colors by weight
+              const colorData = Object.entries(
+                customerEntries
+                  .filter((entry: DyeingEntry) => entry.color && entry.weight)
+                  .reduce((acc: Record<string, number>, entry: DyeingEntry) => {
+                    const color = entry.color
+                    const weightNum = parseFloat(entry.weight.toString().replace(/[^0-9.]/g, '')) || 0
+                    if (!acc[color]) {
+                      acc[color] = 0
+                    }
+                    acc[color] += weightNum
+                    return acc
+                  }, {})
+              )
+                .map(([color, totalWeight]) => ({
+                  color,
+                  weight: totalWeight
+                }))
+                .sort((a: { weight: number }, b: { weight: number }) => b.weight - a.weight)
+
+              if (colorData.length === 0) {
+                return (
+                  <div className="text-center py-8 text-gray-500">
+                    No color data available for selected customer
+                  </div>
+                )
+              }
+
+              return (
+                <div className="w-full -ml-4">
+                  <ResponsiveContainer width="100%" height={Math.max(400, colorData.length * 50)}>
+                    <BarChart
+                      data={colorData}
+                      layout="vertical"
+                      margin={{ top: 5, right: 30, left: -20, bottom: 5 }}
+                      barCategoryGap="2%"
+                    >
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis 
+                        type="number" 
+                        label={{ value: 'Weight (kg)', position: 'insideBottom', offset: -5, style: { textAnchor: 'middle', fontSize: 14, fill: '#666' } }}
+                        tickFormatter={(value) => {
+                          if (value >= 1000) {
+                            return `${(value / 1000).toFixed(1)}K`;
+                          }
+                          return value.toFixed(0);
+                        }}
+                      />
+                      <YAxis 
+                        dataKey="color" 
+                        type="category" 
+                        width={100}
+                        tick={{ fontSize: 11 }}
+                        style={{ paddingLeft: '0' }}
+                      />
+                      <Tooltip 
+                        formatter={(value: number) => [`${value.toFixed(2)} kg`, 'Weight']}
+                        labelFormatter={(label) => `Color: ${label}`}
+                      />
+                      <Bar 
+                        dataKey="weight" 
+                        name="Weight (kg)"
+                        radius={[0, 4, 4, 0]}
+                        barSize={20}
+                        label={{ 
+                          position: 'right', 
+                          formatter: (value: any) => `${Number(value).toFixed(2)} kg`,
+                          fill: '#666',
+                          fontSize: 11
+                        }}
+                      >
+                        {colorData.map((item: { color: string; weight: number }, index: number) => (
+                          <Cell key={`cell-${index}`} fill={getColorHex(item.color)} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )
+            })()}
           </div>
         </div>
       </div>
