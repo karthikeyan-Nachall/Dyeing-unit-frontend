@@ -20,6 +20,8 @@ import {
 } from "@/components/ui/select"
 import { TimePicker } from "@/components/ui/time-picker"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { ChevronDown, X } from "lucide-react"
 import { fetchConfigByType, type ConfigOption } from "@/services/config"
 import { type DyeingEntry } from "@/services/api"
 
@@ -28,14 +30,40 @@ interface EditEntryDialogProps {
   onUpdateEntry: (id: string, entry: Omit<DyeingEntry, "id">) => void
 }
 
+const PROCESS_OPTIONS = [
+  "Double Dyeing",
+  "Dyeing",
+  "Bio",
+  "Heatsetting",
+  "Stenter",
+  "Dryer",
+  "Gum Cutting",
+  "HotWash",
+  "Cold Wash",
+  "Bleaching",
+  "Elastomeric Finish",
+  "Dry on Wet Finish"
+]
+
 export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) {
-  // Parse existing process to determine BIO/HS selection
-  const parseProcessToSelections = (process: string) => {
+  // Parse existing process to determine selected options
+  const parseProcessToSelections = (process: string): Set<string> => {
     // Handle both formats: with spaces ("Dyeing + Stent + Dry") and without ("Dyeing+Stent+Dry")
     const normalizedProcess = process.replace(/\s*\+\s*/g, "+")
-    const hasBio = normalizedProcess.includes("Bio")
-    const hasHs = normalizedProcess.includes("HS")
-    return { bio: hasBio, hs: hasHs }
+    const processParts = normalizedProcess.split("+").map(part => part.trim())
+    const selectedSet = new Set<string>()
+    
+    // Match process parts with available options (case-insensitive matching)
+    processParts.forEach(part => {
+      const matchedOption = PROCESS_OPTIONS.find(
+        option => option.toLowerCase() === part.toLowerCase()
+      )
+      if (matchedOption) {
+        selectedSet.add(matchedOption)
+      }
+    })
+    
+    return selectedSet
   }
 
   const initialSelections = parseProcessToSelections(entry.process)
@@ -54,8 +82,7 @@ export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) 
     process: entry.process,
     remarks: entry.remarks,
   })
-  const [bioSelected, setBioSelected] = useState(initialSelections.bio)
-  const [hsSelected, setHsSelected] = useState(initialSelections.hs)
+  const [selectedProcessOptions, setSelectedProcessOptions] = useState<Set<string>>(initialSelections)
   const [machineOptions, setMachineOptions] = useState<ConfigOption[]>([])
   const [customerOptions, setCustomerOptions] = useState<ConfigOption[]>([])
 
@@ -75,18 +102,15 @@ export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) 
     loadOptions()
   }, [])
 
-  // Auto-generate process field based on BIO/HS selection
+  // Auto-generate process field based on selected process options
   useEffect(() => {
-    let processValue = "Dyeing+Stent+Dry" // Default when neither is selected
-    if (bioSelected && hsSelected) {
-      processValue = "HS+Dyeing+Bio+Stent+Dry"
-    } else if (hsSelected) {
-      processValue = "HS+Dyeing+Stent+Dry"
-    } else if (bioSelected) {
-      processValue = "Dyeing+Bio+Stent+Dry"
+    if (selectedProcessOptions.size > 0) {
+      const processValue = Array.from(selectedProcessOptions).join("+")
+      setFormData((prev) => ({ ...prev, process: processValue }))
+    } else {
+      setFormData((prev) => ({ ...prev, process: "" }))
     }
-    setFormData((prev) => ({ ...prev, process: processValue }))
-  }, [bioSelected, hsSelected])
+  }, [selectedProcessOptions])
 
   // Update form data when entry changes
   useEffect(() => {
@@ -105,12 +129,26 @@ export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) 
       process: entry.process,
       remarks: entry.remarks,
     })
-    setBioSelected(selections.bio)
-    setHsSelected(selections.hs)
+    setSelectedProcessOptions(selections)
   }, [entry])
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    
+    // Validate required fields
+    if (!formData.machine) {
+      alert("Please select a machine")
+      return
+    }
+    if (!formData.customer) {
+      alert("Please select a customer")
+      return
+    }
+    if (!formData.loadingTime || !formData.unloadingTime) {
+      alert("Please select both loading time and unloading time")
+      return
+    }
+    
     onUpdateEntry(entry.id, formData)
     setOpen(false)
   }
@@ -174,6 +212,18 @@ export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) 
     })
   }
 
+  const handleProcessOptionToggle = (option: string) => {
+    setSelectedProcessOptions((prev) => {
+      const newSet = new Set(prev)
+      if (newSet.has(option)) {
+        newSet.delete(option)
+      } else {
+        newSet.add(option)
+      }
+      return newSet
+    })
+  }
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -188,7 +238,7 @@ export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) 
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="date">Date</Label>
+              <Label htmlFor="date">Date <span className="text-red-500">*</span></Label>
               <Input
                 id="date"
                 name="date"
@@ -199,7 +249,7 @@ export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) 
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="machine">Machine</Label>
+              <Label htmlFor="machine">Machine <span className="text-red-500">*</span></Label>
               <Select
                 value={formData.machine}
                 onValueChange={(value) => handleSelectChange("machine", value)}
@@ -227,7 +277,7 @@ export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) 
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="color">Color</Label>
+              <Label htmlFor="color">Color <span className="text-red-500">*</span></Label>
               <Input
                 id="color"
                 name="color"
@@ -238,7 +288,7 @@ export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) 
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="customer">Customer</Label>
+              <Label htmlFor="customer">Customer <span className="text-red-500">*</span></Label>
               <Select
                 value={formData.customer}
                 onValueChange={(value) => handleSelectChange("customer", value)}
@@ -266,7 +316,7 @@ export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) 
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="dcNo">D.C. NO</Label>
+              <Label htmlFor="dcNo">D.C. NO <span className="text-red-500">*</span></Label>
               <Input
                 id="dcNo"
                 name="dcNo"
@@ -290,7 +340,7 @@ export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) 
 
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="weight">Weight</Label>
+              <Label htmlFor="weight">Weight <span className="text-red-500">*</span></Label>
               <Input
                 id="weight"
                 name="weight"
@@ -301,22 +351,24 @@ export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) 
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="loadingTime">Loading Time</Label>
+              <Label htmlFor="loadingTime">Loading Time <span className="text-red-500">*</span></Label>
               <TimePicker
                 value={formData.loadingTime}
                 onChange={(value) => handleSelectChange("loadingTime", value)}
                 placeholder="Select loading time"
+                required
               />
               <p className="text-xs text-gray-500">
                 Select the loading start time
               </p>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="unloadingTime">Unloading Time</Label>
+              <Label htmlFor="unloadingTime">Unloading Time <span className="text-red-500">*</span></Label>
               <TimePicker
                 value={formData.unloadingTime}
                 onChange={(value) => handleSelectChange("unloadingTime", value)}
                 placeholder="Select unloading time"
+                required
               />
               <p className="text-xs text-gray-500">
                 Select the unloading end time
@@ -342,36 +394,82 @@ export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) 
             </div>
             <div className="space-y-2">
               <Label>Process Options</Label>
-              <div className="flex gap-4 pt-2">
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="bio-edit"
-                    checked={bioSelected}
-                    onCheckedChange={(checked) => setBioSelected(checked as boolean)}
-                  />
-                  <Label
-                    htmlFor="bio-edit"
-                    className="text-sm font-normal cursor-pointer"
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    className="w-full justify-between font-normal"
                   >
-                    BIO
-                  </Label>
+                    <span className="truncate">
+                      {selectedProcessOptions.size > 0
+                        ? `${selectedProcessOptions.size} option${selectedProcessOptions.size > 1 ? 's' : ''} selected`
+                        : "Select process options"}
+                    </span>
+                    <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[400px] p-0" align="start">
+                  <div className="max-h-64 overflow-y-auto p-2">
+                    <div className="grid grid-cols-2 gap-2">
+                      {PROCESS_OPTIONS.map((option) => (
+                        <div key={option} className="flex items-center space-x-2 p-2 rounded hover:bg-accent">
+                          <Checkbox
+                            id={`process-edit-${option}`}
+                            checked={selectedProcessOptions.has(option)}
+                            onCheckedChange={() => handleProcessOptionToggle(option)}
+                          />
+                          <Label
+                            htmlFor={`process-edit-${option}`}
+                            className="text-sm font-normal cursor-pointer flex-1"
+                          >
+                            {option}
+                          </Label>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  {selectedProcessOptions.size > 0 && (
+                    <div className="border-t p-2 flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">
+                        {selectedProcessOptions.size} selected
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 text-xs"
+                        onClick={(e) => {
+                          e.preventDefault()
+                          setSelectedProcessOptions(new Set())
+                        }}
+                      >
+                        Clear all
+                      </Button>
+                    </div>
+                  )}
+                </PopoverContent>
+              </Popover>
+              {selectedProcessOptions.size > 0 && (
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {Array.from(selectedProcessOptions).map((option) => (
+                    <div
+                      key={option}
+                      className="inline-flex items-center gap-1 px-2 py-1 bg-primary/10 text-primary rounded-md text-xs"
+                    >
+                      {option}
+                      <button
+                        type="button"
+                        onClick={() => handleProcessOptionToggle(option)}
+                        className="ml-1 hover:bg-primary/20 rounded-full p-0.5"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="hs-edit"
-                    checked={hsSelected}
-                    onCheckedChange={(checked) => setHsSelected(checked as boolean)}
-                  />
-                  <Label
-                    htmlFor="hs-edit"
-                    className="text-sm font-normal cursor-pointer"
-                  >
-                    HS
-                  </Label>
-                </div>
-              </div>
+              )}
               <p className="text-xs text-gray-500">
-                Select BIO, HS, or both to auto-generate the process type
+                Select one or more options to auto-generate the process field
               </p>
             </div>
             <div className="space-y-2">
@@ -380,13 +478,13 @@ export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) 
                 id="process"
                 name="process"
                 value={formData.process}
-                placeholder="Auto-generated from BIO/HS selection"
+                placeholder="Auto-generated from process options"
                 readOnly
                 className="bg-gray-50"
                 required
               />
               <p className="text-xs text-gray-500">
-                Automatically generated based on BIO/HS selection
+                Automatically generated based on selected process options
               </p>
             </div>
           </div>

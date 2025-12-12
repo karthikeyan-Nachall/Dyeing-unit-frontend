@@ -20,25 +20,36 @@ interface TimePickerProps {
   onChange: (value: string) => void
   placeholder?: string
   className?: string
+  required?: boolean
 }
 
-export function TimePicker({ value, onChange, placeholder = "Select time", className }: TimePickerProps) {
+export function TimePicker({ value, onChange, placeholder = "Select time", className, required }: TimePickerProps) {
   const [open, setOpen] = React.useState(false)
   
+  // Generate minutes (00-59, increments of 5)
+  // Explicitly include 00, 05, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55
+  const minuteOptions = ["00", "05", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55"]
+
   // Parse the time value (HH:MM format)
   const parseTime = (timeString: string) => {
     if (!timeString) return { hours: "00", minutes: "00" }
     const [hours, minutes] = timeString.split(":")
+    const parsedMinutes = minutes ? minutes.padStart(2, "0") : "00"
+    // Ensure minutes value exists in minuteOptions, otherwise default to closest or "00"
+    const validMinutes = minuteOptions.includes(parsedMinutes) ? parsedMinutes : "00"
     return { 
-      hours: hours.padStart(2, "0"), 
-      minutes: minutes.padStart(2, "0") 
+      hours: hours ? hours.padStart(2, "0") : "00", 
+      minutes: validMinutes
     }
   }
 
   const { hours, minutes } = parseTime(value)
+  
+  // Ensure minutes value is valid (exists in minuteOptions)
+  const validMinutes = minuteOptions.includes(minutes) ? minutes : "00"
 
   const handleHourChange = (newHour: string) => {
-    onChange(`${newHour}:${minutes}`)
+    onChange(`${newHour}:${validMinutes}`)
   }
 
   const handleMinuteChange = (newMinute: string) => {
@@ -56,9 +67,6 @@ export function TimePicker({ value, onChange, placeholder = "Select time", class
 
   // Generate hours (00-23)
   const hours24 = Array.from({ length: 24 }, (_, i) => i.toString().padStart(2, "0"))
-  
-  // Generate minutes (00-59, increments of 5)
-  const minuteOptions = Array.from({ length: 12 }, (_, i) => (i * 5).toString().padStart(2, "0"))
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -67,6 +75,7 @@ export function TimePicker({ value, onChange, placeholder = "Select time", class
           variant="outline"
           role="combobox"
           aria-expanded={open}
+          aria-required={required}
           className={cn(
             "w-full justify-between font-normal",
             !value && "text-muted-foreground",
@@ -110,7 +119,7 @@ export function TimePicker({ value, onChange, placeholder = "Select time", class
             {/* Minute Selector */}
             <div className="flex-1">
               <label className="text-xs text-gray-500 mb-1 block">Minute</label>
-              <Select value={minutes} onValueChange={handleMinuteChange}>
+              <Select value={validMinutes} onValueChange={handleMinuteChange}>
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="MM" />
                 </SelectTrigger>
