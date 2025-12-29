@@ -1278,9 +1278,9 @@ export function Dashboard() {
             </div>
 
           {/* Second Line: Process Distribution and Machine Utilization - Side by Side */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 items-stretch">
             {/* Process Distribution - Bar Chart */}
-            <div className="bg-white rounded-lg shadow p-4 md:p-6">
+            <div className="bg-white rounded-lg shadow p-4 md:p-6 flex flex-col">
             <div className="flex items-center justify-between mb-3 md:mb-4">
               <h3 className="text-base md:text-lg font-semibold text-gray-900">
                 Process Distribution
@@ -1293,16 +1293,16 @@ export function Dashboard() {
               <BarChart3 className="h-4 w-4 md:h-5 md:w-5 text-gray-400" />
             </div>
             {chartsLoading ? (
-              <div className="flex items-center justify-center h-48 md:h-60">
+              <div className="flex items-center justify-center flex-1 min-h-[300px]">
                 <div className="h-full w-full bg-gray-200 animate-pulse rounded" />
               </div>
             ) : processDistribution.length === 0 ? (
-              <div className="text-center py-6 md:py-8 text-sm md:text-base text-gray-500">
+              <div className="text-center py-6 md:py-8 text-sm md:text-base text-gray-500 flex-1 flex items-center justify-center">
                 No process data available
               </div>
             ) : (
-              <div className="w-full">
-                <ResponsiveContainer width="100%" height={300}>
+              <div className="w-full flex-1 min-h-[300px]">
+                <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={processChartData}
                     margin={{ top: 5, right: 30, left: 20, bottom: 60 }}
@@ -1370,7 +1370,7 @@ export function Dashboard() {
           </div>
 
             {/* Machine Utilization Table */}
-          <div className="bg-white rounded-lg shadow p-4 md:p-6">
+          <div className="bg-white rounded-lg shadow p-4 md:p-6 flex flex-col">
             <div className="flex items-center justify-between mb-3 md:mb-4">
               <h3 className="text-base md:text-lg font-semibold text-gray-900">
                 Machine Utilization
@@ -1378,17 +1378,17 @@ export function Dashboard() {
               <BarChart3 className="h-4 w-4 md:h-5 md:w-5 text-gray-400" />
             </div>
             {chartsLoading ? (
-              <div className="space-y-3">
+              <div className="space-y-3 flex-1">
                 {[1, 2, 3, 4, 5].map((i) => (
                   <div key={i} className="h-12 bg-gray-200 animate-pulse rounded" />
                 ))}
               </div>
             ) : machineUtilization.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
+              <div className="text-center py-8 text-gray-500 flex-1 flex items-center justify-center">
                 No machine data available
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto flex-1">
                 <Table>
                   <TableHeader>
                     <TableRow>
