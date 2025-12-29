@@ -156,8 +156,8 @@ export function UserManagement() {
   };
 
   return (
-    <div className="p-8">
-      <div className="max-w-6xl mx-auto">
+    <div className="min-h-full bg-gray-50">
+      <div className="w-full py-6 px-4 md:px-6 lg:px-8 xl:px-12 2xl:px-16">
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div>
