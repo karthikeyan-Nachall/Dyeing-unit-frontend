@@ -795,63 +795,41 @@ export function Dashboard() {
 
           {/* Daily Weight Line Chart */}
           <div className="bg-white rounded-lg shadow p-4 md:p-6">
-            {/* Header with Icon, Title, Filters, and Percentage Change */}
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-gray-100 rounded-full">
-                  <TrendingUp className="h-5 w-5 text-gray-700" />
-                </div>
-                <h3 className="text-base md:text-lg font-semibold text-gray-900">
-                  Daily Total Weight Trend
-                </h3>
-              </div>
-              <div className="flex items-center gap-3">
-                {/* Date Range Filter */}
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setChartDateRange('7days')}
-                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                      chartDateRange === '7days'
-                        ? 'bg-blue-500 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    Last 7 Days
-                  </button>
-                  <button
-                    onClick={() => setChartDateRange('30days')}
-                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                      chartDateRange === '30days'
-                        ? 'bg-blue-500 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    Last 30 Days
-                  </button>
-                  <button
-                    onClick={() => setChartDateRange('custom')}
-                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                      chartDateRange === 'custom'
-                        ? 'bg-blue-500 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    Custom Range
-                  </button>
-                </div>
-                {dailyWeightData.length > 0 && (() => {
-                  const firstDay = dailyWeightData[0]?.weight || 0
-                  const lastDay = dailyWeightData[dailyWeightData.length - 1]?.weight || 0
-                  const percentageChange = firstDay > 0 
-                    ? ((lastDay - firstDay) / firstDay) * 100 
-                    : 0
-                  const isPositive = percentageChange >= 0
-                  return (
-                    <span className={`text-sm font-semibold ${isPositive ? 'text-green-600' : 'text-red-600'}`}>
-                      {isPositive ? '+' : ''}{percentageChange.toFixed(1)}%
-                    </span>
-                  )
-                })()}
+            <div className="mb-4 md:mb-6 flex items-center justify-between flex-wrap gap-4">
+              <h3 className="text-base md:text-lg font-semibold text-gray-900">
+                Daily Total Weight Trend
+              </h3>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setChartDateRange('7days')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                    chartDateRange === '7days'
+                      ? 'bg-blue-500 text-white'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  Last 7 Days
+                </button>
+                <button
+                  onClick={() => setChartDateRange('30days')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                    chartDateRange === '30days'
+                      ? 'bg-blue-500 text-white'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  Last 30 Days
+                </button>
+                <button
+                  onClick={() => setChartDateRange('custom')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                    chartDateRange === 'custom'
+                      ? 'bg-blue-500 text-white'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  Custom Range
+                </button>
               </div>
             </div>
 
@@ -867,7 +845,7 @@ export function Dashboard() {
                     onChange={(e) => setCustomStartDate(e.target.value)}
                     className="w-full"
                   />
-                </div>
+                    </div>
                 <div>
                   <Label htmlFor="custom-end-date" className="mb-2 block text-sm">End Date</Label>
                   <Input
@@ -877,118 +855,39 @@ export function Dashboard() {
                     onChange={(e) => setCustomEndDate(e.target.value)}
                     className="w-full"
                   />
-                </div>
-              </div>
+                    </div>
+                  </div>
             )}
 
             {chartLoading ? (
               <div className="flex items-center justify-center h-48 md:h-60">
                 <div className="h-36 w-36 md:h-48 md:w-48 bg-gray-200 animate-pulse rounded" />
-              </div>
+                        </div>
             ) : dailyWeightData.length === 0 ? (
               <div className="text-center py-8 text-gray-500">
                 {chartDateRange === 'custom' && (!customStartDate || !customEndDate)
                   ? 'Please select start and end dates'
                   : 'No data available for the selected period'}
-              </div>
+                      </div>
             ) : (
-              <>
-                {/* Chart */}
-                <div className="w-full mb-6">
-                  <ResponsiveContainer width="100%" height={250}>
-                    <LineChart
-                      data={dailyWeightData.map(item => ({
-                        ...item,
-                        date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-                      }))}
-                      margin={{ top: 10, right: 20, left: 20, bottom: 10 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                      <XAxis 
-                        dataKey="date"
-                        tick={{ fontSize: 11, fill: '#666' }}
-                        axisLine={false}
-                        tickLine={false}
-                      />
-                      <YAxis 
-                        label={{ value: 'Weight in kgs', angle: -90, position: 'insideLeft', style: { textAnchor: 'middle', fontSize: 12, fill: '#666' } }}
-                        tick={{ fontSize: 11, fill: '#666' }}
-                        axisLine={false}
-                        tickLine={false}
-                        tickFormatter={(value) => {
-                          if (value >= 1000) {
-                            return `${(value / 1000).toFixed(1)}K`
-                          }
-                          return value.toFixed(0)
-                        }}
-                      />
-                      <Tooltip 
-                        formatter={(value: number) => [`${value.toFixed(2)} kg`, 'Weight']}
-                        labelFormatter={(label) => `Date: ${label}`}
-                        contentStyle={{ 
-                          backgroundColor: 'white', 
-                          border: '1px solid #e5e7eb',
-                          borderRadius: '6px',
-                          padding: '8px'
-                        }}
-                      />
-                      <Line 
-                        type="monotone" 
-                        dataKey="weight" 
-                        stroke="#a855f7" 
-                        strokeWidth={3}
-                        dot={false}
-                        activeDot={{ r: 6, fill: '#a855f7', stroke: '#9333ea', strokeWidth: 2 }}
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-
-                {/* Total Weight Display */}
-                {(() => {
-                  const totalWeight = dailyWeightData.reduce((sum, item) => sum + item.weight, 0)
-                  const firstDay = dailyWeightData[0]?.weight || 0
-                  const lastDay = dailyWeightData[dailyWeightData.length - 1]?.weight || 0
-                  const percentageChange = firstDay > 0 
-                    ? ((lastDay - firstDay) / firstDay) * 100 
-                    : 0
-                  
-                  const getDateRangeText = () => {
-                    if (chartDateRange === '7days') return 'Last 7 Days'
-                    if (chartDateRange === '30days') return 'Last 30 Days'
-                    if (chartDateRange === 'custom' && customStartDate && customEndDate) {
-                      const start = new Date(customStartDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-                      const end = new Date(customEndDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-                      return `${start} - ${end}`
-                    }
-                    return 'Selected Period'
-                  }
-                  
-                  return (
-                    <div className="border-t border-gray-100 pt-4">
-                      <div className="flex items-baseline gap-2 mb-2">
-                        <span className="text-3xl md:text-4xl font-bold text-gray-900">
-                          {totalWeight >= 1000 
-                            ? `${(totalWeight / 1000).toFixed(1)}K` 
-                            : totalWeight.toFixed(0)}
-                        </span>
-                        <span className="text-sm text-gray-600">kg</span>
-                      </div>
-                      <p className="text-xs text-gray-500">
-                        Total weight for {getDateRangeText()}
-                      </p>
-                      {dailyWeightData.length > 1 && (
-                        <p className="text-xs text-gray-500 mt-1">
-                          {percentageChange >= 0 ? 'Increased' : 'Decreased'} by {Math.abs(percentageChange).toFixed(1)}% from first to last day
-                        </p>
-                      )}
-                    </div>
-                  )
-                })()}
-              </>
+              <ResponsiveContainer width="100%" height={300}>
+                <LineChart
+                  data={dailyWeightData.map(item => ({
+                    ...item,
+                    date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                  }))}
+                  margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="date" />
+                  <YAxis label={{ value: 'Weight in kgs', angle: -90, position: 'insideLeft' }} />
+                  <Tooltip />
+                  <Line type="monotone" dataKey="weight" stroke="#8884d8" strokeWidth={2} />
+                </LineChart>
+              </ResponsiveContainer>
             )}
-          </div>
-                      </div>
+                        </div>
+                        </div>
         )}
 
         {/* Monthly Statistics Section */}
@@ -1047,7 +946,7 @@ export function Dashboard() {
                 </SelectContent>
               </Select>
             </div>
-        </div>
+          </div>
 
         {/* Charts Section */}
         <div className="space-y-4 md:space-y-6">
@@ -1184,8 +1083,8 @@ export function Dashboard() {
                   )
                 })()}
               </>
-            )}
-          </div>
+          )}
+        </div>
 
           {/* First Line: Color Distribution by Customer and Customer Distribution - Side by Side */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
@@ -1542,8 +1441,8 @@ export function Dashboard() {
               </div>
             )}
           </div>
-          </div>
-        </div>
+            </div>
+            </div>
           </React.Fragment>
         )}
       </div>
