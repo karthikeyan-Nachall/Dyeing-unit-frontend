@@ -15,13 +15,23 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { CreateEntryDialog, DyeingEntry } from "./CreateEntryDialog"
 import { EditEntryDialog } from "./EditEntryDialog"
 import { ExportPDFDialog } from "./ExportPDFDialog"
-import { fetchEntries, createEntry, updateEntry, deleteEntry } from "@/services/api"
-import { Loader2, Search, Filter, Trash2, Sun, Moon } from "lucide-react"
+import { fetchEntries, createEntry, updateEntry, deleteEntry, toggleEntryEditPermission } from "@/services/api"
+import { useAuth } from "@/contexts/AuthContext"
+import { Loader2, Search, Filter, Trash2, Sun, Moon, ChevronLeft, ChevronRight, Lock, Unlock } from "lucide-react"
 
 export function DyeingOverview() {
+  const { isAdmin } = useAuth()
+  
   // Helper function to determine shift based on loading time
   const getShift = (loadingTime: string): 'day' | 'night' => {
     if (!loadingTime) return 'day'
@@ -41,8 +51,13 @@ export function DyeingOverview() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState(1)
+  const [itemsPerPage, setItemsPerPage] = useState(10)
+  
   // Search and filter states
   const [searchTerm, setSearchTerm] = useState("")
+  const [dateFilterSearch, setDateFilterSearch] = useState("")
   const [filters, setFilters] = useState<{
     date: string[]
     machine: string[]
@@ -86,7 +101,21 @@ export function DyeingOverview() {
   // Apply filters and search whenever entries, filters, or search term changes
   useEffect(() => {
     applyFiltersAndSearch()
+    setCurrentPage(1) // Reset to first page when filters change
   }, [entries, filters, searchTerm])
+
+  // Calculate pagination
+  const totalPages = Math.ceil(filteredEntries.length / itemsPerPage)
+  const startIndex = (currentPage - 1) * itemsPerPage
+  const endIndex = startIndex + itemsPerPage
+  const paginatedEntries = filteredEntries.slice(startIndex, endIndex)
+
+  // Reset to first page if current page is out of bounds
+  useEffect(() => {
+    if (currentPage > totalPages && totalPages > 0) {
+      setCurrentPage(1)
+    }
+  }, [totalPages, currentPage])
 
   const loadEntries = async () => {
     try {
@@ -190,6 +219,16 @@ export function DyeingOverview() {
     } catch (err) {
       console.error("Failed to delete entry:", err)
       alert("Failed to delete entry. Please try again.")
+    }
+  }
+
+  const handleToggleEditPermission = async (id: string, currentEditable: boolean) => {
+    try {
+      const updatedEntry = await toggleEntryEditPermission(id, !currentEditable)
+      setEntries((prev) => prev.map((entry) => entry.id === id ? updatedEntry : entry))
+    } catch (err) {
+      console.error("Failed to toggle edit permission:", err)
+      alert("Failed to toggle edit permission. Please try again.")
     }
   }
 
@@ -301,7 +340,13 @@ export function DyeingOverview() {
                 <TableHead className="w-[110px]">
                   <div className="flex items-center gap-2">
                     Date
-                    <Popover>
+                    <Popover
+                      onOpenChange={(open) => {
+                        if (!open) {
+                          setDateFilterSearch("")
+                        }
+                      }}
+                    >
                       <PopoverTrigger asChild>
                         <button className="hover:bg-gray-100 rounded p-1">
                           <Filter className={`h-4 w-4 ${filters.date.length > 0 ? 'text-blue-600' : 'text-gray-400'}`} />
@@ -322,24 +367,93 @@ export function DyeingOverview() {
                               </Button>
                             )}
                           </div>
+                          {/* Date Search Field */}
+                          <div className="relative">
+                            <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-3 w-3 text-gray-400" />
+                            <Input
+                              type="text"
+                              placeholder="Search dates..."
+                              value={dateFilterSearch}
+                              onChange={(e) => setDateFilterSearch(e.target.value)}
+                              className="pl-7 h-8 text-xs"
+                            />
+                          </div>
                           <div className="max-h-64 overflow-y-auto space-y-2">
-                            {uniqueValues.date.map((value: string) => (
-                              <div key={value} className="flex items-center space-x-2">
-                                <Checkbox
-                                  id={`date-${value}`}
-                                  checked={filters.date.includes(value)}
-                                  onCheckedChange={(checked) =>
-                                    handleFilterChange("date", value, checked as boolean)
-                                  }
-                                />
-                                <label
-                                  htmlFor={`date-${value}`}
-                                  className="text-sm cursor-pointer flex-1"
-                                >
-                                  {value}
-                                </label>
-                              </div>
-                            ))}
+                            {(() => {
+                              const filteredDates = uniqueValues.date.filter((value: string) => 
+                                dateFilterSearch === "" || 
+                                value.toLowerCase().includes(dateFilterSearch.toLowerCase())
+                              )
+                              
+                              if (filteredDates.length === 0) {
+                                return (
+                                  <div className="text-center py-4 text-sm text-gray-500">
+                                    No dates found matching "{dateFilterSearch}"
+                                  </div>
+                                )
+                              }
+                              
+                              // Check if all filtered dates are selected
+                              const allFilteredSelected = filteredDates.every((date) => 
+                                filters.date.includes(date)
+                              )
+                              
+                              // Handle select all/deselect all
+                              const handleSelectAll = (checked: boolean) => {
+                                if (checked) {
+                                  // Add all filtered dates that aren't already selected
+                                  const datesToAdd = filteredDates.filter(
+                                    (date) => !filters.date.includes(date)
+                                  )
+                                  setFilters((prev) => ({
+                                    ...prev,
+                                    date: [...prev.date, ...datesToAdd],
+                                  }))
+                                } else {
+                                  // Remove all filtered dates from selection
+                                  setFilters((prev) => ({
+                                    ...prev,
+                                    date: prev.date.filter((date) => !filteredDates.includes(date)),
+                                  }))
+                                }
+                              }
+                              
+                              return (
+                                <>
+                                  {/* Select All Checkbox */}
+                                  <div className="flex items-center space-x-2 pb-2 border-b border-gray-200">
+                                    <Checkbox
+                                      id="date-select-all"
+                                      checked={allFilteredSelected}
+                                      onCheckedChange={handleSelectAll}
+                                    />
+                                    <label
+                                      htmlFor="date-select-all"
+                                      className="text-sm font-medium cursor-pointer flex-1"
+                                    >
+                                      Select All ({filteredDates.length})
+                                    </label>
+                                  </div>
+                                  {filteredDates.map((value: string) => (
+                                    <div key={value} className="flex items-center space-x-2">
+                                      <Checkbox
+                                        id={`date-${value}`}
+                                        checked={filters.date.includes(value)}
+                                        onCheckedChange={(checked) =>
+                                          handleFilterChange("date", value, checked as boolean)
+                                        }
+                                      />
+                                      <label
+                                        htmlFor={`date-${value}`}
+                                        className="text-sm cursor-pointer flex-1"
+                                      >
+                                        {value}
+                                      </label>
+                                    </div>
+                                  ))}
+                                </>
+                              )
+                            })()}
                           </div>
                         </div>
                       </PopoverContent>
@@ -620,7 +734,7 @@ export function DyeingOverview() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredEntries.map((entry) => {
+                paginatedEntries.map((entry) => {
                   const shift = getShift(entry.loadingTime)
                   const shiftColor = getShiftColor(shift)
                   return (
@@ -661,18 +775,40 @@ export function DyeingOverview() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1">
-                        <EditEntryDialog 
-                          entry={entry} 
-                          onUpdateEntry={handleUpdateEntry}
-                        />
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDeleteEntry(entry.id)}
-                          className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        {/* Edit button - only show if entry is explicitly editable (true) or user is admin */}
+                        {(entry.editable === true || isAdmin) && (
+                          <EditEntryDialog 
+                            entry={entry} 
+                            onUpdateEntry={handleUpdateEntry}
+                          />
+                        )}
+                        {/* Admin toggle edit permission button */}
+                        {isAdmin && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleToggleEditPermission(entry.id, entry.editable ?? false)}
+                            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                            title={entry.editable === true ? "Disable editing for users" : "Enable editing for users"}
+                          >
+                            {entry.editable === true ? (
+                              <Unlock className="h-4 w-4" />
+                            ) : (
+                              <Lock className="h-4 w-4" />
+                            )}
+                          </Button>
+                        )}
+                        {/* Delete button - only show if entry is explicitly editable (true) or user is admin */}
+                        {(entry.editable === true || isAdmin) && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDeleteEntry(entry.id)}
+                            className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -683,16 +819,75 @@ export function DyeingOverview() {
           </Table>
         </div>
 
-        {/* Footer Stats */}
-        <div className="mt-4 flex items-center justify-between text-sm text-gray-500">
-          <div>
-            Showing <span className="font-medium">{filteredEntries.length}</span> of{" "}
-            <span className="font-medium">{entries.length}</span>{" "}
-            {entries.length === 1 ? "entry" : "entries"}
+        {/* Pagination and Footer Stats */}
+        <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="text-sm text-gray-500">
+            Showing <span className="font-medium">{startIndex + 1}</span> to{" "}
+            <span className="font-medium">{Math.min(endIndex, filteredEntries.length)}</span> of{" "}
+            <span className="font-medium">{filteredEntries.length}</span>{" "}
+            {filteredEntries.length === 1 ? "entry" : "entries"}
             {hasActiveFilters && (
               <span className="ml-2 text-blue-600">(filtered)</span>
             )}
+            {filteredEntries.length !== entries.length && (
+              <span className="ml-2">of <span className="font-medium">{entries.length}</span> total</span>
+            )}
           </div>
+
+          {/* Pagination Controls */}
+          {filteredEntries.length > 0 && (
+            <div className="flex items-center gap-4">
+              {/* Items per page selector */}
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-gray-500">Rows per page:</span>
+                <Select
+                  value={itemsPerPage.toString()}
+                  onValueChange={(value) => {
+                    setItemsPerPage(Number(value))
+                    setCurrentPage(1)
+                  }}
+                >
+                  <SelectTrigger className="w-[80px] h-8">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="25">25</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="100">100</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Page navigation */}
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-gray-500">
+                  Page <span className="font-medium">{currentPage}</span> of{" "}
+                  <span className="font-medium">{totalPages}</span>
+                </span>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                    disabled={currentPage === 1}
+                    className="h-8 w-8 p-0"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+                    disabled={currentPage === totalPages}
+                    className="h-8 w-8 p-0"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

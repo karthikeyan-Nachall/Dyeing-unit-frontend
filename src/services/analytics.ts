@@ -41,12 +41,10 @@ export interface ColorDistribution {
 
 export interface MachineUtilization {
   machine: string;
-  entryCount: number;
-  totalHours: number;
-  status: 'Active' | 'Idle' | 'Maintenance';
-  utilization: number;
-  lastUsedDate: string;
-  firstUsedDate: string;
+  totalWeight: number;
+  totalRunningTime: number;
+  totalIdleTime: number;
+  utilizationPercentage: number;
 }
 
 interface ApiResponse<T> {
@@ -198,10 +196,16 @@ export const fetchCustomerDistribution = async (months?: string[]): Promise<Cust
 
 /**
  * Fetch machine utilization statistics
+ * @param months Optional array of months in YYYY-MM format to filter by
  */
-export const fetchMachineUtilization = async (): Promise<MachineUtilization[]> => {
+export const fetchMachineUtilization = async (months?: string[]): Promise<MachineUtilization[]> => {
   try {
-    const response = await fetch(`${API_BASE_URL}/analytics/machine-utilization`);
+    let url = `${API_BASE_URL}/analytics/machine-utilization`;
+    if (months && months.length > 0) {
+      url += `?months=${months.join(',')}`;
+    }
+    
+    const response = await fetch(url);
     
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);

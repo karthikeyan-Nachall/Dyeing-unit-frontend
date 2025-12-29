@@ -14,6 +14,7 @@ export interface DyeingEntry {
   totalHours: string;
   process: string;
   remarks: string;
+  editable?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -159,6 +160,36 @@ export const deleteEntry = async (id: string): Promise<void> => {
     }
   } catch (error) {
     console.error('Error deleting entry:', error);
+    throw error;
+  }
+};
+
+/**
+ * Toggle edit permission for an entry (admin only)
+ */
+export const toggleEntryEditPermission = async (id: string, editable: boolean): Promise<DyeingEntry> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/entries/${id}/toggle-edit`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ editable }),
+    });
+    
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+    
+    const result: ApiResponse<DyeingEntry> = await response.json();
+    
+    if (!result.success || !result.data) {
+      throw new Error(result.message || 'Failed to toggle edit permission');
+    }
+    
+    return result.data;
+  } catch (error) {
+    console.error('Error toggling edit permission:', error);
     throw error;
   }
 };

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react"
 import {
   BarChart3,
-  PieChart as PieChartIcon,
   Calendar,
   Sun,
   Moon,
@@ -9,8 +8,6 @@ import {
   TrendingUp,
 } from "lucide-react"
 import { 
-  PieChart, 
-  Pie, 
   Cell, 
   BarChart,
   Bar,
@@ -65,67 +62,6 @@ const getPieColorForIndex = (index: number): string => {
     '#8b5cf6', // violet
   ];
   return colors[index % colors.length];
-}
-
-// Custom Legend Content Component with strikethrough for hidden items
-const CustomLegendContent = ({ 
-  payload, 
-  hiddenItems, 
-  onItemClick
-}: { 
-  payload?: Array<{ value: string; color: string; dataKey?: string }>
-  hiddenItems: Set<string>
-  onItemClick: (name: string) => void
-}) => {
-  if (!payload || payload.length === 0) return null
-
-  return (
-    <div 
-      style={{ 
-        fontSize: '12px',
-        display: 'flex',
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: '12px',
-        justifyContent: 'flex-start',
-        alignItems: 'flex-start',
-        width: '100%',
-        boxSizing: 'border-box',
-        padding: '4px'
-      }}
-    >
-      {payload.map((entry, index) => {
-        const name = entry.value || entry.dataKey || ''
-        const isHidden = hiddenItems.has(name)
-        return (
-          <div
-            key={`legend-${index}`}
-            onClick={() => onItemClick(name)}
-            style={{
-              cursor: 'pointer',
-              textDecoration: isHidden ? 'line-through' : 'none',
-              opacity: isHidden ? 0.5 : 1,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            <div
-              style={{
-                width: '12px',
-                height: '12px',
-                backgroundColor: entry.color,
-                borderRadius: '2px',
-                flexShrink: 0
-              }}
-            />
-            <span>{name}</span>
-          </div>
-        )
-      })}
-    </div>
-  )
 }
 
 // Map color names to hex color values
@@ -215,7 +151,8 @@ function WeightStatCard({
   value, 
   icon: Icon, 
   color,
-  loading 
+  loading,
+  variance
 }: { 
   title: string
   subtitle: string
@@ -223,6 +160,10 @@ function WeightStatCard({
   icon: React.ElementType
   color: string
   loading: boolean
+  variance?: {
+    value: number
+    label: string
+  } | null
 }) {
   return (
     <div className="bg-white rounded-lg shadow p-6">
@@ -239,45 +180,18 @@ function WeightStatCard({
           <p className="text-2xl font-bold text-gray-900 mb-2">{value}</p>
         )}
         <p className="text-xs text-gray-400">{subtitle}</p>
-      </div>
-    </div>
-  )
-}
-
-function MachineStatus({
-  machine,
-  entryCount,
-  maxEntries,
-}: {
-  machine: string
-  status?: string
-  utilization?: number
-  entryCount: number
-  maxEntries: number
-}) {
-  // Calculate bar width based on entry count (scaled to max entries)
-  const barWidth = maxEntries > 0 ? (entryCount / maxEntries) * 100 : 0
-
-  return (
-    <div className="flex items-center justify-between">
-      <div className="flex-1">
-        <div className="flex items-center gap-2 mb-1">
-          <span className="text-sm font-medium text-gray-900">{machine}</span>
-          <span className="text-xs text-gray-500">({entryCount} entries)</span>
-        </div>
-        {entryCount > 0 && (
-          <div className="w-full bg-gray-200 rounded-full h-2">
-            <div
-              className="bg-blue-500 h-2 rounded-full transition-all duration-300"
-              style={{ width: `${barWidth}%` }}
-            />
-          </div>
+        {variance && (
+          <p className="text-xs mt-1">
+            {variance.label}: <span className={variance.value >= 0 ? 'text-green-600' : 'text-red-600'}>
+              {variance.value >= 0 ? '+' : ''}{variance.value.toFixed(2)}%
+            </span>
+          </p>
         )}
       </div>
-      <span className="text-sm text-gray-500 ml-4">{entryCount}</span>
     </div>
   )
 }
+
 
 export function Dashboard() {
   const [selectedDate, setSelectedDate] = useState(
@@ -294,6 +208,18 @@ export function Dashboard() {
     weeklyTotal: 0,
   })
   
+  const [yesterdayData, setYesterdayData] = useState<{
+    dayShiftWeight: number
+    nightShiftWeight: number
+    totalWeight: number
+    date: string
+  } | null>(null)
+  
+  const [previousWeekData, setPreviousWeekData] = useState<{
+    totalWeight: number
+    weekStartDate: string
+  } | null>(null)
+  
   const [processDistribution, setProcessDistribution] = useState<ProcessDistribution[]>([])
   const [machineUtilization, setMachineUtilization] = useState<MachineUtilization[]>([])
   const [entries, setEntries] = useState<DyeingEntry[]>([])
@@ -306,14 +232,12 @@ export function Dashboard() {
   const [loading, setLoading] = useState(false)
   const [chartsLoading, setChartsLoading] = useState(false)
   
-  // Chart view modes: 'percentage' or 'weight'
-  const [processViewMode, setProcessViewMode] = useState<'percentage' | 'weight'>('percentage')
-  
-  // Track hidden items for each chart
-  const [hiddenProcessItems, setHiddenProcessItems] = useState<Set<string>>(new Set())
+  // Track hidden items for each chart (currently not used but kept for future functionality)
+  const [hiddenProcessItems] = useState<Set<string>>(new Set())
   
   // Customer color distribution chart state
   const [selectedCustomerForColorChart, setSelectedCustomerForColorChart] = useState<string>('')
+  const [showAllCustomersInColorChart, setShowAllCustomersInColorChart] = useState(false)
   
   // Tab state
   const [activeTab, setActiveTab] = useState<'daily' | 'monthly'>('daily')
@@ -348,7 +272,7 @@ export function Dashboard() {
 
   useEffect(() => {
     loadChartData()
-  }, [selectedYear, selectedMonth])
+  }, [selectedYear, selectedMonth, activeTab])
 
   useEffect(() => {
     // Set default year to current year or first available year
@@ -364,7 +288,7 @@ export function Dashboard() {
 
   useEffect(() => {
     loadMonthlyWeightData()
-  }, [monthlyChartYear, entries])
+  }, [monthlyChartYear])
 
   // Memoized calculation of customer weights - only recalculates when entries changes
   const customerWeights = useMemo(() => {
@@ -401,34 +325,22 @@ export function Dashboard() {
   const processChartDataForLegend = useMemo(() => {
     if (!processDistribution.length) return []
     
-    const totalWeight = processDistribution.reduce((sum, p) => sum + p.totalWeight, 0)
-    const totalCount = processDistribution.reduce((sum, p) => sum + p.count, 0)
-    
     return processDistribution.map((item, index) => {
-      const weightPercentage = totalWeight > 0 ? Math.round((item.totalWeight / totalWeight) * 100) : 0
-      const countPercentage = totalCount > 0 ? Math.round((item.count / totalCount) * 100) : 0
       return {
         name: item.process,
-        value: processViewMode === 'percentage' ? item.count : item.totalWeight,
-        percentage: processViewMode === 'percentage' ? countPercentage : weightPercentage,
+        value: item.totalWeight,
         weight: item.totalWeight,
-        weightPercentage: weightPercentage,
         color: getPieColorForIndex(index),
       }
     })
-  }, [processViewMode, processDistribution])
+  }, [processDistribution])
 
   // Memoized process chart data - filtered to exclude hidden items
   const processChartData = useMemo(() => {
     const visibleData = processChartDataForLegend.filter(item => !hiddenProcessItems.has(item.name))
     if (visibleData.length === 0) return []
     
-    // Recalculate percentages based on visible data
-    const totalValue = visibleData.reduce((sum, item) => sum + item.value, 0)
-    return visibleData.map(item => ({
-      ...item,
-      percentage: totalValue > 0 ? Math.round((item.value / totalValue) * 100) : 0
-    }))
+    return visibleData
   }, [processChartDataForLegend, hiddenProcessItems])
 
 
@@ -442,6 +354,44 @@ export function Dashboard() {
       
       // Fetch weekly weight stats
       const weeklyData = await fetchWeeklyWeight(weekStartDate)
+      
+      // Calculate yesterday's date
+      const selectedDateObj = new Date(selectedDate)
+      const yesterdayDateObj = new Date(selectedDateObj)
+      yesterdayDateObj.setDate(yesterdayDateObj.getDate() - 1)
+      const yesterdayDateStr = yesterdayDateObj.toISOString().split('T')[0]
+      
+      // Fetch yesterday's data
+      try {
+        const yesterdayDailyData = await fetchDailyWeight(yesterdayDateStr)
+        setYesterdayData({
+          dayShiftWeight: parseFloat((yesterdayDailyData.dayShiftWeight || 0).toFixed(2)),
+          nightShiftWeight: parseFloat((yesterdayDailyData.nightShiftWeight || 0).toFixed(2)),
+          totalWeight: parseFloat((yesterdayDailyData.totalWeight || 0).toFixed(2)),
+          date: yesterdayDateStr
+        })
+      } catch (error) {
+        // If yesterday's data doesn't exist, set to null
+        setYesterdayData(null)
+      }
+      
+      // Calculate previous week's start date
+      const weekStartDateObj = new Date(weekStartDate)
+      const previousWeekStartDateObj = new Date(weekStartDateObj)
+      previousWeekStartDateObj.setDate(previousWeekStartDateObj.getDate() - 7)
+      const previousWeekStartDateStr = previousWeekStartDateObj.toISOString().split('T')[0]
+      
+      // Fetch previous week's data
+      try {
+        const previousWeekData = await fetchWeeklyWeight(previousWeekStartDateStr)
+        setPreviousWeekData({
+          totalWeight: parseFloat((previousWeekData.totalWeight || 0).toFixed(2)),
+          weekStartDate: previousWeekStartDateStr
+        })
+      } catch (error) {
+        // If previous week's data doesn't exist, set to null
+        setPreviousWeekData(null)
+      }
       
       setWeightStats({
         dayShift: parseFloat((dailyData.dayShiftWeight || 0).toFixed(2)),
@@ -555,8 +505,8 @@ export function Dashboard() {
       
       // Color distribution is now calculated from entries directly in the bar chart
       
-      // Fetch machine utilization
-      const machineData = await fetchMachineUtilization()
+      // Fetch machine utilization with month filter (only for monthly tab)
+      const machineData = await fetchMachineUtilization(activeTab === 'monthly' ? monthsToFilter : undefined)
       setMachineUtilization(machineData)
     } catch (error) {
       console.error('Error loading chart data:', error)
@@ -574,6 +524,16 @@ export function Dashboard() {
         return
       }
       
+      // Fetch all entries for the selected year (not filtered by selectedMonth)
+      const allEntries = await fetchEntries()
+      
+      // Filter entries to only include the selected year
+      const yearEntries = allEntries.filter(entry => {
+        if (!entry.date) return false
+        const entryYear = entry.date.substring(0, 4) // Extract YYYY
+        return entryYear === monthlyChartYear
+      })
+      
       // Always show all 12 months
       const allMonths = [
         { num: 1, name: 'Jan' },
@@ -590,10 +550,10 @@ export function Dashboard() {
         { num: 12, name: 'Dec' }
       ]
       
-      // Aggregate weight data for each month from entries
+      // Aggregate weight data for each month from yearEntries
       const monthlyData = allMonths.map(({ num, name }) => {
         const monthStr = `${monthlyChartYear}-${num.toString().padStart(2, '0')}`
-        const monthEntries = entries.filter(entry => {
+        const monthEntries = yearEntries.filter(entry => {
           if (!entry.date) return false
           const entryMonth = entry.date.substring(0, 7) // Extract YYYY-MM
           return entryMonth === monthStr
@@ -766,6 +726,10 @@ export function Dashboard() {
             icon={Sun}
             color="bg-yellow-500"
             loading={loading}
+            variance={yesterdayData && yesterdayData.dayShiftWeight > 0 ? {
+              value: ((weightStats.dayShift - yesterdayData.dayShiftWeight) / yesterdayData.dayShiftWeight) * 100,
+              label: `Variance (vs ${new Date(yesterdayData.date).toLocaleDateString()})`
+            } : null}
           />
           <WeightStatCard
             title="Night Shift Weight"
@@ -774,6 +738,10 @@ export function Dashboard() {
             icon={Moon}
             color="bg-indigo-500"
             loading={loading}
+            variance={yesterdayData && yesterdayData.nightShiftWeight > 0 ? {
+              value: ((weightStats.nightShift - yesterdayData.nightShiftWeight) / yesterdayData.nightShiftWeight) * 100,
+              label: `Variance (vs ${new Date(yesterdayData.date).toLocaleDateString()})`
+            } : null}
           />
           <WeightStatCard
             title="Daily Total Weight"
@@ -782,6 +750,10 @@ export function Dashboard() {
             icon={Weight}
             color="bg-green-500"
             loading={loading}
+            variance={yesterdayData && yesterdayData.totalWeight > 0 ? {
+              value: ((weightStats.dailyTotal - yesterdayData.totalWeight) / yesterdayData.totalWeight) * 100,
+              label: `Variance (vs ${new Date(yesterdayData.date).toLocaleDateString()})`
+            } : null}
           />
           <WeightStatCard
             title="Weekly Total Weight"
@@ -790,6 +762,10 @@ export function Dashboard() {
             icon={BarChart3}
             color="bg-blue-500"
             loading={loading}
+            variance={previousWeekData && previousWeekData.totalWeight > 0 ? {
+              value: ((weightStats.weeklyTotal - previousWeekData.totalWeight) / previousWeekData.totalWeight) * 100,
+              label: `Variance (vs Week of ${new Date(previousWeekData.weekStartDate).toLocaleDateString()})`
+            } : null}
           />
         </div>
 
@@ -1106,13 +1082,22 @@ export function Dashboard() {
               <div className="mb-4">
                 <Label htmlFor="customer-filter" className="mb-2 block">Select Customer</Label>
                 <Select 
-                  value={selectedCustomerForColorChart} 
-                  onValueChange={setSelectedCustomerForColorChart}
+                  value={showAllCustomersInColorChart ? 'ALL' : selectedCustomerForColorChart} 
+                  onValueChange={(value) => {
+                    if (value === 'ALL') {
+                      setShowAllCustomersInColorChart(true)
+                      setSelectedCustomerForColorChart('')
+                    } else {
+                      setShowAllCustomersInColorChart(false)
+                      setSelectedCustomerForColorChart(value)
+                    }
+                  }}
                 >
                   <SelectTrigger id="customer-filter" className="w-full md:w-[300px]">
                     <SelectValue placeholder="Select a customer" />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="ALL">All Customers</SelectItem>
                     {Array.from(new Set(entries.map(e => e.customer).filter(Boolean)))
                       .sort()
                       .map((customer) => (
@@ -1130,13 +1115,15 @@ export function Dashboard() {
                   <div key={i} className="h-12 bg-gray-200 animate-pulse rounded" />
                 ))}
               </div>
-              ) : !selectedCustomerForColorChart ? (
+              ) : !selectedCustomerForColorChart && !showAllCustomersInColorChart ? (
                 <div className="text-center py-8 text-gray-500">
                   Please select a customer to view color distribution
               </div>
               ) : (() => {
-                // Filter entries by selected customer and aggregate by color
-                const customerEntries = entries.filter(e => e.customer === selectedCustomerForColorChart)
+                // Filter entries by selected customer (or use all entries if "All Customers" is selected) and aggregate by color
+                const customerEntries = showAllCustomersInColorChart 
+                  ? entries 
+                  : entries.filter(e => e.customer === selectedCustomerForColorChart)
                 
                 if (customerEntries.length === 0) {
                   return (
@@ -1292,7 +1279,7 @@ export function Dashboard() {
 
           {/* Second Line: Process Distribution and Machine Utilization - Side by Side */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
-            {/* Process Distribution - Pie Chart */}
+            {/* Process Distribution - Bar Chart */}
             <div className="bg-white rounded-lg shadow p-4 md:p-6">
             <div className="flex items-center justify-between mb-3 md:mb-4">
               <h3 className="text-base md:text-lg font-semibold text-gray-900">
@@ -1303,107 +1290,86 @@ export function Dashboard() {
                   </span>
                 )}
               </h3>
-              <PieChartIcon className="h-4 w-4 md:h-5 md:w-5 text-gray-400" />
+              <BarChart3 className="h-4 w-4 md:h-5 md:w-5 text-gray-400" />
             </div>
             {chartsLoading ? (
               <div className="flex items-center justify-center h-48 md:h-60">
-                <div className="h-36 w-36 md:h-48 md:w-48 bg-gray-200 animate-pulse rounded-full" />
+                <div className="h-full w-full bg-gray-200 animate-pulse rounded" />
               </div>
             ) : processDistribution.length === 0 ? (
               <div className="text-center py-6 md:py-8 text-sm md:text-base text-gray-500">
                 No process data available
               </div>
             ) : (
-              <div className="flex flex-col h-[350px]">
-                {/* First Pane: Tabs (20% height) */}
-                <div className="flex items-center justify-center" style={{ height: '20%' }}>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setProcessViewMode('percentage')}
-                      className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                        processViewMode === 'percentage'
-                          ? 'bg-blue-500 text-white'
-                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                      }`}
-                    >
-                      Percentage
-                    </button>
-                    <button
-                      onClick={() => setProcessViewMode('weight')}
-                      className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                        processViewMode === 'weight'
-                          ? 'bg-blue-500 text-white'
-                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                      }`}
-                    >
-                      Weight
-                    </button>
-                  </div>
-                </div>
-                
-                {/* Second Pane: Chart (60% height) */}
-                <div className="flex items-center justify-center" style={{ height: '60%' }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
-                      <Pie
-                        data={processChartData}
-                        cx="50%"
-                        cy="50%"
-                        labelLine={false}
-                        label={(props: any) => {
-                          if (processViewMode === 'percentage') {
-                            return `${props.payload?.percentage || 0}%`
-                          } else {
-                            return `${(props.payload?.weight || 0).toFixed(2)} kg`
-                          }
-                        }}
-                        outerRadius="80%"
-                        fill="#8884d8"
-                        dataKey="value"
-                      >
-                        {processChartData.map((item, index) => (
-                          <Cell key={`cell-${index}`} fill={item.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip 
-                        formatter={(value: number, name: string, props: any) => {
-                          if (processViewMode === 'percentage') {
-                            return [`${value} entries`, name]
-                          } else {
-                            return [`${(props.payload?.weight || 0).toFixed(2)} kg`, name]
-                          }
-                        }}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-                
-                {/* Third Pane: Legend (20% height) */}
-                <div className="flex items-end justify-center overflow-y-auto pb-2" style={{ height: '20%', minHeight: '100px' }}>
-                  <CustomLegendContent
-                    payload={processChartDataForLegend.map(item => ({
-                      value: item.name,
-                      color: item.color,
-                    }))}
-                    hiddenItems={hiddenProcessItems}
-                    onItemClick={(name) => {
-                      setHiddenProcessItems(prev => {
-                        const newSet = new Set(prev)
-                        if (newSet.has(name)) {
-                          newSet.delete(name)
-                        } else {
-                          newSet.add(name)
+              <div className="w-full">
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart
+                    data={processChartData}
+                    margin={{ top: 5, right: 30, left: 20, bottom: 60 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis 
+                      dataKey="name" 
+                      angle={-45}
+                      textAnchor="end"
+                      height={80}
+                      tick={{ fontSize: 11 }}
+                    />
+                    <YAxis 
+                      label={{ 
+                        value: 'Weight (kg)', 
+                        angle: -90, 
+                        position: 'insideLeft',
+                        style: { textAnchor: 'middle', fontSize: 12, fill: '#666' }
+                      }}
+                      tick={{ fontSize: 11 }}
+                      tickFormatter={(value) => {
+                        if (value >= 1000) {
+                          return `${(value / 1000).toFixed(1)}K`
                         }
-                        return newSet
-                      })
-                    }}
-                  />
-                </div>
+                        return value.toFixed(0)
+                      }}
+                    />
+                    <Tooltip 
+                      formatter={(_value: number, _name: string, props: any) => {
+                        return [`${(props.payload?.weight || 0).toFixed(2)} kg`, props.payload?.name || '']
+                      }}
+                      contentStyle={{ 
+                        backgroundColor: 'white', 
+                        border: '1px solid #e5e7eb',
+                        borderRadius: '6px',
+                        padding: '8px'
+                      }}
+                    />
+                    <Bar 
+                      dataKey="value" 
+                      fill="#3b82f6"
+                      radius={[4, 4, 0, 0]}
+                      label={{
+                        position: 'insideTop',
+                        formatter: (value: any) => {
+                          const numValue = typeof value === 'number' ? value : parseFloat(value) || 0
+                          if (numValue >= 1000) {
+                            return `${(numValue / 1000).toFixed(1)}K kg`
+                          }
+                          return `${numValue.toFixed(1)} kg`
+                        },
+                        fill: '#fff',
+                        fontSize: 11,
+                        fontWeight: 'bold'
+                      }}
+                    >
+                      {processChartData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
             )}
           </div>
 
-            {/* Machine Utilization */}
+            {/* Machine Utilization Table */}
           <div className="bg-white rounded-lg shadow p-4 md:p-6">
             <div className="flex items-center justify-between mb-3 md:mb-4">
               <h3 className="text-base md:text-lg font-semibold text-gray-900">
@@ -1422,22 +1388,37 @@ export function Dashboard() {
                 No machine data available
               </div>
             ) : (
-              <div className="space-y-3">
-                {(() => {
-                  const maxEntries = machineUtilization.length > 0
-                    ? Math.max(...machineUtilization.map(m => m.entryCount), 1)
-                    : 1
-                  return machineUtilization.map((item) => (
-                    <MachineStatus
-                      key={item.machine}
-                      machine={item.machine}
-                      status={item.status}
-                      utilization={item.utilization}
-                      entryCount={item.entryCount}
-                      maxEntries={maxEntries}
-                    />
-                  ))
-                })()}
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Machine Name</TableHead>
+                      <TableHead className="text-right">Total Weight (kg)</TableHead>
+                      <TableHead className="text-right">Total Running Time (hrs)</TableHead>
+                      <TableHead className="text-right">Total Idle Time (hrs)</TableHead>
+                      <TableHead className="text-right">Machine Utilization %</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {machineUtilization.map((item) => (
+                      <TableRow key={item.machine}>
+                        <TableCell className="font-medium">{item.machine}</TableCell>
+                        <TableCell className="text-right">
+                          {(item.totalWeight ?? 0).toFixed(2)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {(item.totalRunningTime ?? 0).toFixed(2)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {(item.totalIdleTime ?? 0).toFixed(2)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {(item.utilizationPercentage ?? 0).toFixed(2)}%
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </div>
             )}
           </div>

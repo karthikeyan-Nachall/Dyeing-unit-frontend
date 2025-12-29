@@ -38,6 +38,9 @@ export interface DyeingEntry {
   totalHours: string
   process: string
   remarks: string
+  editable?: boolean
+  createdAt?: string
+  updatedAt?: string
 }
 
 interface CreateEntryDialogProps {
