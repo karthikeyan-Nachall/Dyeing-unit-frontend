@@ -20,17 +20,14 @@ import {
   YAxis,
   CartesianGrid,
   ResponsiveContainer, 
-  Tooltip,
-  Legend
+  Tooltip
 } from "recharts"
 import { 
   fetchDailyWeight, 
   fetchWeeklyWeight,
   fetchProcessDistribution,
-  fetchCustomerDistribution,
   fetchMachineUtilization,
   type ProcessDistribution,
-  type CustomerDistribution,
   type MachineUtilization
 } from "@/services/analytics"
 import { fetchEntries, type DyeingEntry } from "@/services/api"
@@ -298,7 +295,6 @@ export function Dashboard() {
   })
   
   const [processDistribution, setProcessDistribution] = useState<ProcessDistribution[]>([])
-  const [customerDistribution, setCustomerDistribution] = useState<CustomerDistribution[]>([])
   const [machineUtilization, setMachineUtilization] = useState<MachineUtilization[]>([])
   const [entries, setEntries] = useState<DyeingEntry[]>([])
   const [selectedYear, setSelectedYear] = useState<string>('')
@@ -312,11 +308,9 @@ export function Dashboard() {
   
   // Chart view modes: 'percentage' or 'weight'
   const [processViewMode, setProcessViewMode] = useState<'percentage' | 'weight'>('percentage')
-  const [customerViewMode, setCustomerViewMode] = useState<'percentage' | 'weight'>('percentage')
   
   // Track hidden items for each chart
   const [hiddenProcessItems, setHiddenProcessItems] = useState<Set<string>>(new Set())
-  const [hiddenCustomerItems, setHiddenCustomerItems] = useState<Set<string>>(new Set())
   
   // Customer color distribution chart state
   const [selectedCustomerForColorChart, setSelectedCustomerForColorChart] = useState<string>('')
@@ -437,27 +431,6 @@ export function Dashboard() {
     }))
   }, [processChartDataForLegend, hiddenProcessItems])
 
-  // Memoized customer chart data for legend (all items with colors)
-  const customerChartDataForLegend = useMemo(() => {
-    if (!customerDistribution.length) return []
-    
-    const totalWeight = Object.values(customerWeights).reduce((sum, w) => sum + w, 0)
-    const totalCount = customerDistribution.reduce((sum, c) => sum + c.count, 0)
-    
-    return customerDistribution.map((item, index) => {
-      const weight = customerWeights[item.customer] || 0
-      const weightPercentage = totalWeight > 0 ? Math.round((weight / totalWeight) * 100) : 0
-      const countPercentage = totalCount > 0 ? Math.round((item.count / totalCount) * 100) : 0
-      return {
-        name: item.customer,
-        value: customerViewMode === 'percentage' ? item.count : weight,
-        percentage: customerViewMode === 'percentage' ? countPercentage : weightPercentage,
-        weight: weight,
-        weightPercentage: weightPercentage,
-        color: getPieColorForIndex(index),
-      }
-    })
-  }, [customerViewMode, customerDistribution, customerWeights])
 
 
   const loadWeightStats = async () => {
@@ -579,10 +552,6 @@ export function Dashboard() {
       // Fetch process distribution with month filter
       const processData = await fetchProcessDistribution(monthsToFilter)
       setProcessDistribution(processData)
-      
-      // Fetch customer distribution with month filter
-      const customerData = await fetchCustomerDistribution(monthsToFilter)
-      setCustomerDistribution(customerData)
       
       // Color distribution is now calculated from entries directly in the bar chart
       
