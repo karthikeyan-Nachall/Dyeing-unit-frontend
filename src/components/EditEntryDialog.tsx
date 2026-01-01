@@ -413,7 +413,7 @@ export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) 
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-[400px] p-0" align="start">
-                  <div className="max-h-64 overflow-y-auto p-2">
+                  <div className="max-h-64 overflow-y-auto overflow-x-hidden p-2 process-dropdown-scrollable">
                     <div className="grid grid-cols-2 gap-2">
                       {PROCESS_OPTIONS.map((option) => (
                         <div key={option} className="flex items-center space-x-2 p-2 rounded hover:bg-accent">
