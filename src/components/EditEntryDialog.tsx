@@ -42,7 +42,10 @@ const PROCESS_OPTIONS = [
   "Cold Wash",
   "Bleaching",
   "Elastomeric Finish",
-  "Dry on Wet Finish"
+  "Dry on Wet Finish",
+  "Reprocess",
+  "Rewash",
+  "Double Biowash"
 ]
 
 export function EditEntryDialog({ entry, onUpdateEntry }: EditEntryDialogProps) {
