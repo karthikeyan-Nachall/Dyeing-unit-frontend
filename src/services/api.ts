@@ -18,7 +18,7 @@ import type {
 
 /* ───────────── Axios Instance ───────────── */
 const api = axios.create({
-  baseURL:  `${window.location.origin}/api`,
+  baseURL:  `${window.location.origin}`,
   headers: { 'Content-Type': 'application/json' },
   timeout: 15000,
 });
