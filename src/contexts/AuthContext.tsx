@@ -1,246 +1,172 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import type { User, UserRole, CreateUserData } from '../types/user';
-import { API_BASE_URL } from '../lib/constants';
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import type { User, CreateUserData, UserRole } from '@/types/user';
+import api from '@/services/api';
 
 interface AuthContextType {
-  user: User | null;
   isAuthenticated: boolean;
-  login: (username: string, password: string) => Promise<boolean>;
-  logout: () => void;
   isLoading: boolean;
-  // User management (admin only)
-  users: User[];
-  loadUsers: () => Promise<void>;
-  createUser: (userData: CreateUserData) => Promise<boolean>;
-  deleteUser: (userId: string) => Promise<{ success: boolean; message?: string }>;
-  updateUserRole: (userId: string, role: UserRole) => Promise<boolean>;
+  user: User | null;
   hasRole: (role: UserRole) => boolean;
+  login: (username?: string, password?: string) => Promise<boolean>;
+  logout: () => void;
+  users: User[];
+  createUser: (data: CreateUserData) => Promise<boolean>;
+  deleteUser: (id: string) => Promise<{success: boolean, message?: string}>;
+  updateUserRole: (id: string, role: UserRole) => Promise<boolean>;
   isAdmin: boolean;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+export const AuthContext = createContext<AuthContextType>({} as AuthContextType);
+
+const CURRENT_USER_KEY = 'dyeing_user';
+const TOKEN_KEY = 'dyeing_token';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [users, setUsers] = useState<User[]>([]);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Load users from backend API
-  const loadUsers = async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/users`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (response.ok) {
-        const result = await response.json();
-        if (result.success && result.data) {
-          setUsers(result.data);
-        }
-      }
-    } catch (error) {
-      console.error('Error loading users:', error);
-    }
-  };
-
-  // Check for existing session on mount
   useEffect(() => {
-    const storedUser = localStorage.getItem('dyeing_unit_user');
-    const storedToken = localStorage.getItem('dyeing_unit_token');
-    
-    // Load users from backend
-    loadUsers();
+    // Initialize current session
+    const storedUser = localStorage.getItem(CURRENT_USER_KEY);
+    const storedToken = localStorage.getItem(TOKEN_KEY);
     
     if (storedUser && storedToken) {
-      try {
-        setUser(JSON.parse(storedUser));
-      } catch (error) {
-        console.error('Error parsing stored user:', error);
-        localStorage.removeItem('dyeing_unit_user');
-        localStorage.removeItem('dyeing_unit_token');
-      }
+      const parsedUser = JSON.parse(storedUser);
+      setUser(parsedUser);
+      setIsAuthenticated(true);
+    } else {
+      // Clear legacy state if token is missing
+      localStorage.removeItem(CURRENT_USER_KEY);
+      localStorage.removeItem(TOKEN_KEY);
     }
-    
     setIsLoading(false);
   }, []);
 
-  const login = async (username: string, password: string): Promise<boolean> => {
+  const login = async (username?: string, password?: string) => {
     try {
-      setIsLoading(true);
+      const response = await api.post('/api/auth/login', { username, password });
       
-      const response = await fetch(`${API_BASE_URL}/auth/login`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ username, password }),
-      });
-
-      if (!response.ok) {
-        setIsLoading(false);
-        return false;
-      }
-
-      const result = await response.json();
-      
-      if (result.success && result.data) {
-        setUser(result.data.user);
-        localStorage.setItem('dyeing_unit_user', JSON.stringify(result.data.user));
-        localStorage.setItem('dyeing_unit_token', result.data.token);
+      if (response.data.success) {
+        const { user: userData, token } = response.data.data;
         
-        // Reload users list after login
-        await loadUsers();
+        setUser(userData);
+        setIsAuthenticated(true);
         
-        setIsLoading(false);
+        localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(userData));
+        localStorage.setItem(TOKEN_KEY, token);
+        
         return true;
       }
-      
-      setIsLoading(false);
       return false;
     } catch (error) {
-      console.error('Login error:', error);
-      setIsLoading(false);
+      console.error('Login failed:', error);
       return false;
     }
   };
 
   const logout = () => {
     setUser(null);
-    localStorage.removeItem('dyeing_unit_user');
-    localStorage.removeItem('dyeing_unit_token');
+    setIsAuthenticated(false);
+    localStorage.removeItem(CURRENT_USER_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+    window.location.href = '/login';
   };
 
-  const createUser = async (userData: CreateUserData): Promise<boolean> => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/users`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          username: userData.username,
-          email: userData.email,
-          password: userData.password,
-          role: userData.role || 'data_entry',
-        }),
-      });
+  const hasRole = (role: UserRole) => {
+    if (!user) return false;
+    if (user.role === 'admin') return true;
+    return user.role === role;
+  };
 
-      if (response.ok) {
-        const result = await response.json();
-        if (result.success) {
-          // Reload users list
-          await loadUsers();
-          return true;
-        }
+  useEffect(() => {
+    if (isAuthenticated && user?.role === 'admin') {
+      fetchUsers();
+    }
+  }, [isAuthenticated, user]);
+
+  const fetchUsers = async () => {
+    try {
+      const { data } = await api.get('/api/users');
+      if (data.success) {
+        // Filter to only show active users if that's the desired behavior, 
+        // or show all since they are manageable
+        setUsers(data.data.filter((u: any) => u.isActive !== false));
+      }
+    } catch (error) {
+      console.error('Failed to fetch users:', error);
+    }
+  };
+
+  const createUser = async (data: CreateUserData) => {
+    try {
+      const response = await api.post('/api/users', data);
+      if (response.data.success) {
+        await fetchUsers();
+        return true;
       }
       return false;
     } catch (error) {
-      console.error('Error creating user:', error);
+      console.error('Failed to create user:', error);
       return false;
     }
   };
 
-  const deleteUser = async (userId: string): Promise<{ success: boolean; message?: string }> => {
+  const deleteUser = async (id: string) => {
     try {
-      // Prevent deleting the current user
-      if (user?.id === userId) {
-        return { success: false, message: 'You cannot delete your own account' };
+      const response = await api.delete(`/api/users/${id}`);
+      if (response.data.success) {
+        await fetchUsers();
+        return { success: true };
       }
-      
-      const response = await fetch(`${API_BASE_URL}/users/${userId}`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (response.ok) {
-        const result = await response.json();
-        if (result.success) {
-          // Reload users list
-          await loadUsers();
-          return { success: true };
-        } else {
-          return { success: false, message: result.message || 'Failed to delete user' };
-        }
-      } else {
-        const result = await response.json();
-        return { success: false, message: result.message || 'Failed to delete user' };
-      }
-    } catch (error) {
-      console.error('Error deleting user:', error);
-      return { success: false, message: 'An error occurred while deleting the user' };
+      return { success: false, message: response.data.message };
+    } catch (error: any) {
+      console.error('Failed to delete user:', error);
+      return { 
+        success: false, 
+        message: error.response?.data?.message || 'An error occurred while deleting the user.' 
+      };
     }
   };
 
-  const updateUserRole = async (userId: string, role: UserRole): Promise<boolean> => {
+  const updateUserRole = async (id: string, role: UserRole) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/users/${userId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ role }),
-      });
-
-      if (response.ok) {
-        const result = await response.json();
-        if (result.success) {
-          // Reload users list
-          await loadUsers();
-          
-          // Update current user if it's them
-          if (user?.id === userId) {
-            const updatedUser = { ...user, role };
-            setUser(updatedUser);
-            localStorage.setItem('dyeing_unit_user', JSON.stringify(updatedUser));
-          }
-          
-          return true;
-        }
+      const response = await api.put(`/api/users/${id}`, { role });
+      if (response.data.success) {
+        await fetchUsers();
+        return true;
       }
       return false;
     } catch (error) {
-      console.error('Error updating user role:', error);
+      console.error('Failed to update user role:', error);
       return false;
     }
   };
 
-  const hasRole = (role: UserRole): boolean => {
-    return user?.role === role;
-  };
 
   const isAdmin = user?.role === 'admin';
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        isAuthenticated: !!user,
-        login,
-        logout,
-        isLoading,
-        users,
-        loadUsers,
-        createUser,
-        deleteUser,
-        updateUserRole,
-        hasRole,
-        isAdmin,
-      }}
-    >
+    <AuthContext.Provider value={{
+      isAuthenticated,
+      isLoading,
+      user,
+      hasRole,
+      login,
+      logout,
+      users,
+      createUser,
+      deleteUser,
+      updateUserRole,
+      isAdmin
+    }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
 export function useAuth() {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
+  return useContext(AuthContext);
 }
+

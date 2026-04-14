@@ -1,188 +1,303 @@
-import { Link, useLocation, useNavigate } from "react-router-dom"
-import { LayoutDashboard, Table2, Menu, Settings, LogOut, User, Users } from "lucide-react"
-import { cn } from "@/lib/utils"
-import { useAuth } from "@/contexts/AuthContext"
-import type { UserRole } from "@/types/user"
+import { useState, useEffect } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
+  LayoutDashboard,
+  Users,
+  ClipboardList,
+  FlaskConical,
+  Droplets,
+  Palette,
+  TestTubes,
+  ListOrdered,
+  Calculator,
+  Beaker,
+  ChevronDown,
+  Database,
+  Factory,
+  Table2,
+  Settings,
+  LogOut,
+  User as UserIcon,
+  Menu,
+  ChevronLeft,
+  Tag,
+} from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import type { UserRole } from '@/types/user';
+
+const masterItems = [
+  { to: '/customers', label: 'Customer Master', icon: Users },
+  { to: '/brands', label: 'Brand Master', icon: Tag },
+  { to: '/chemicals', label: 'Chemical Master', icon: FlaskConical },
+  { to: '/dyes', label: 'Dye Master', icon: Droplets },
+  { to: '/colors', label: 'Color Master', icon: Palette },
+  { to: '/process-stages', label: 'Process Stages', icon: ListOrdered },
+  { to: '/dyeing/config', label: 'Config', icon: Settings },
+  { to: '/dyeing/users', label: 'User Management', icon: Users },
+];
+
+const labItems = [
+  { to: '/labs', label: 'Lab Master', icon: TestTubes },
+  { to: '/chemical-usage', label: 'Process Usage', icon: Beaker },
+];
+
+const dyeingItems = [
+  { to: '/dyeing', label: 'Data Entry', icon: Table2, roles: ['admin', 'data_entry'] as const },
+];
 
 interface SidebarProps {
-  collapsed: boolean
-  setCollapsed: (collapsed: boolean) => void
+  isCollapsed: boolean;
+  onToggle: () => void;
 }
 
-export function Sidebar({ collapsed, setCollapsed }: SidebarProps) {
-  const location = useLocation()
-  const navigate = useNavigate()
-  const { user, logout } = useAuth()
+export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [masterOpen, setMasterOpen] = useState(false);
+  const [labOpen, setLabOpen] = useState(false);
+  const [dyeingOpen, setDyeingOpen] = useState(false);
+  const { user, logout, hasRole } = useAuth();
 
   const handleLogout = () => {
-    logout()
-    navigate('/login')
-  }
+    logout();
+    navigate('/login');
+  };
 
-  // Define all possible nav items
-  const allNavItems = [
-    {
-      title: "Data Entry",
-      href: "/",
-      icon: Table2,
-      roles: ['admin', 'data_entry'] as const,
-    },
-    {
-      title: "Dashboard",
-      href: "/dashboard",
-      icon: LayoutDashboard,
-      roles: ['admin'] as const,
-    },
-    {
-      title: "Config",
-      href: "/config",
-      icon: Settings,
-      roles: ['admin'] as const,
-    },
-    {
-      title: "Users",
-      href: "/users",
-      icon: Users,
-      roles: ['admin'] as const,
-    },
-  ]
+  // Filter dyeing nav items based on user role
+  const visibleDyeingItems = dyeingItems.filter(item =>
+    user && (item.roles as readonly UserRole[]).some(role => hasRole(role))
+  );
 
-  // Filter nav items based on user role
-  const navItems = allNavItems.filter(item => 
-    user && (item.roles as readonly UserRole[]).includes(user.role)
-  )
+  // Auto-expand menus if any sub-item is active
+  useEffect(() => {
+    if (masterItems.some(item => location.pathname === item.to)) {
+      setMasterOpen(true);
+    }
+    if (labItems.some(item => location.pathname === item.to || location.pathname.startsWith('/chemical-usage'))) {
+      setLabOpen(true);
+    }
+    if (dyeingItems.some(item => location.pathname === item.to || location.pathname.startsWith('/dyeing'))) {
+      setDyeingOpen(true);
+    }
+  }, [location.pathname]);
 
   return (
-    <TooltipProvider>
-      <div
-        className={cn(
-          "flex flex-col h-screen bg-white border-r border-gray-200 transition-all duration-300",
-          collapsed ? "w-16" : "w-64"
+    <aside className={`sidebar ${isCollapsed ? 'collapsed' : ''}`}>
+      <div className="sidebar-logo" style={{ display: 'flex', alignItems: 'center', justifyContent: isCollapsed ? 'center' : 'space-between' }}>
+        {!isCollapsed && (
+          <div>
+            <h1>Ganapathy Process</h1>
+            <span>Dyeing Architect</span>
+          </div>
         )}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200">
-          {!collapsed && (
-            <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
-                <span className="text-white font-bold text-sm">DU</span>
-              </div>
-              <div>
-                <h2 className="font-semibold text-gray-900">Dyeing Unit</h2>
+        <button
+          onClick={onToggle}
+          style={{
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            color: 'var(--color-primary)',
+            padding: '4px',
+            borderRadius: '4px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center'
+          }}
+          title={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+        >
+          {isCollapsed ? <Menu size={24} /> : <ChevronLeft size={24} />}
+        </button>
+      </div>
+
+      <nav className="sidebar-nav" style={{ flex: 1, overflowY: 'auto' }}>
+        {hasRole('admin') && (
+          <>
+            <NavLink
+              to="/"
+              end
+              className={({ isActive }) =>
+                `sidebar-nav-item${isActive ? ' active' : ''}`
+              }
+            >
+              <LayoutDashboard size={20} />
+              <span>Dashboard</span>
+            </NavLink>
+
+            <NavLink
+              to="/orders"
+              className={({ isActive }) =>
+                `sidebar-nav-item${isActive ? ' active' : ''}`
+              }
+            >
+              <ClipboardList size={20} />
+              <span>Order Management</span>
+            </NavLink>
+
+            {/* Master Dropdown */}
+            <div className={`sidebar-nav-group ${masterOpen ? 'open' : ''}`}>
+              <button
+                className={`sidebar-nav-item ${masterItems.some(item => location.pathname === item.to) ? 'active' : ''}`}
+                onClick={() => setMasterOpen(!masterOpen)}
+              >
+                <Database size={20} />
+                <span>Master</span>
+                <ChevronDown size={16} className="dropdown-chevron" />
+              </button>
+
+              <div className="sidebar-sub-nav">
+                {masterItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      className={({ isActive }) =>
+                        `sidebar-sub-item${isActive ? ' active' : ''}`
+                      }
+                    >
+                      <Icon size={18} />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  );
+                })}
               </div>
             </div>
-          )}
-          <Tooltip>
-            <TooltipTrigger asChild>
+
+            {/* Lab Dropdown */}
+            <div className={`sidebar-nav-group ${labOpen ? 'open' : ''}`}>
               <button
-                onClick={() => setCollapsed(!collapsed)}
-                className="p-1.5 rounded-md hover:bg-gray-100"
+                className={`sidebar-nav-item ${labItems.some(item => location.pathname === item.to) ? 'active' : ''}`}
+                onClick={() => setLabOpen(!labOpen)}
               >
-                <Menu className="h-5 w-5 text-gray-600" />
+                <TestTubes size={20} />
+                <span>Lab</span>
+                <ChevronDown size={16} className="dropdown-chevron" />
               </button>
-            </TooltipTrigger>
-            <TooltipContent side="right">
-              {collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            </TooltipContent>
-          </Tooltip>
-        </div>
 
-        {/* Navigation */}
-        <nav className="flex-1 p-3 space-y-1">
-          {navItems.map((item) => {
-            const isActive = location.pathname === item.href
-            const linkContent = (
-              <Link
-                key={item.href}
-                to={item.href}
-                className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
-                  isActive
-                    ? "bg-primary text-white"
-                    : "text-gray-700 hover:bg-gray-100"
-                )}
-              >
-                <item.icon className="h-5 w-5 flex-shrink-0" />
-                {!collapsed && <span>{item.title}</span>}
-              </Link>
-            )
-
-            // Show tooltip only when sidebar is collapsed
-            if (collapsed) {
-              return (
-                <Tooltip key={item.href}>
-                  <TooltipTrigger asChild>
-                    {linkContent}
-                  </TooltipTrigger>
-                  <TooltipContent side="right">
-                    {item.title}
-                  </TooltipContent>
-                </Tooltip>
-              )
-            }
-
-            return linkContent
-          })}
-        </nav>
-
-        {/* User Info & Logout */}
-        <div className="p-4 border-t border-gray-200 space-y-2">
-          {!collapsed ? (
-            <>
-              {user && (
-                <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-50 mb-2">
-                  <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
-                    <User className="h-4 w-4 text-white" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-900 truncate">
-                      {user.username}
-                    </p>
-                    {user.email && (
-                      <p className="text-xs text-gray-500 truncate">
-                        {user.email}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              )}
-              <button
-                onClick={handleLogout}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-red-50 hover:text-red-600 transition-colors"
-              >
-                <LogOut className="h-5 w-5 flex-shrink-0" />
-                <span>Logout</span>
-              </button>
-              <div className="text-xs text-gray-500 mt-2">
-                <p>© 2024 Dyeing Unit</p>
-                <p className="mt-1">Version 1.0.0</p>
+              <div className="sidebar-sub-nav">
+                {labItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      className={({ isActive }) =>
+                        `sidebar-sub-item${isActive ? ' active' : ''}`
+                      }
+                    >
+                      <Icon size={18} />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  );
+                })}
               </div>
-            </>
-          ) : (
-            <>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    onClick={handleLogout}
-                    className="w-full flex items-center justify-center p-2 rounded-lg text-gray-700 hover:bg-red-50 hover:text-red-600 transition-colors"
-                  >
-                    <LogOut className="h-5 w-5" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="right">Logout</TooltipContent>
-              </Tooltip>
-              <div className="text-xs text-gray-500 text-center">v1.0</div>
-            </>
-          )}
-        </div>
-      </div>
-    </TooltipProvider>
-  )
-}
+            </div>
 
+            <NavLink
+              to="/rate-calculator"
+              className={({ isActive }) =>
+                `sidebar-nav-item${isActive ? ' active' : ''}`
+              }
+            >
+              <Calculator size={20} />
+              <span>Rate Calculator</span>
+            </NavLink>
+          </>
+        )}
+
+        {/* Dyeing Unit Dropdown */}
+        <div className={`sidebar-nav-group ${dyeingOpen ? 'open' : ''}`}>
+          <button
+            className={`sidebar-nav-item ${dyeingItems.some(item => location.pathname === item.to) || location.pathname.startsWith('/dyeing') ? 'active' : ''}`}
+            onClick={() => setDyeingOpen(!dyeingOpen)}
+          >
+            <Factory size={20} />
+            <span>Production</span>
+            <ChevronDown size={16} className="dropdown-chevron" />
+          </button>
+
+          <div className="sidebar-sub-nav">
+            {visibleDyeingItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.to === '/dyeing'}
+                  className={({ isActive }) =>
+                    `sidebar-sub-item${isActive ? ' active' : ''}`
+                  }
+                >
+                  <Icon size={18} />
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+            })}
+          </div>
+        </div>
+      </nav>
+
+      <div style={{ padding: isCollapsed ? '1rem 0' : '1rem', borderTop: '1px solid #e5e7eb', marginTop: 'auto' }}>
+        {user && !isCollapsed && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem', backgroundColor: '#f9fafb', padding: '0.75rem', borderRadius: '0.5rem' }}>
+            <div style={{ backgroundColor: '#2563eb', color: 'white', padding: '0.5rem', borderRadius: '9999px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <UserIcon size={16} />
+            </div>
+            <div style={{ minWidth: 0, overflow: 'hidden' }}>
+              <div style={{ fontWeight: 500, fontSize: '0.875rem', color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {user.username}
+              </div>
+              <div style={{ fontSize: '0.75rem', color: '#6b7280', textTransform: 'capitalize' }}>
+                {user.role}
+              </div>
+            </div>
+          </div>
+        )}
+        <button
+          onClick={handleLogout}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: isCollapsed ? 'center' : 'flex-start',
+            gap: '0.75rem',
+            padding: '0.5rem 0.75rem',
+            borderRadius: '0.5rem',
+            fontSize: '0.875rem',
+            fontWeight: 500,
+            color: '#374151',
+            border: 'none',
+            backgroundColor: 'transparent',
+            cursor: 'pointer',
+            transition: 'background-color 0.2s',
+            marginBottom: isCollapsed ? '0.5rem' : '0'
+          }}
+          onMouseOver={(e) => {
+            e.currentTarget.style.backgroundColor = '#fee2e2';
+            e.currentTarget.style.color = '#dc2626';
+          }}
+          onMouseOut={(e) => {
+            e.currentTarget.style.backgroundColor = 'transparent';
+            e.currentTarget.style.color = '#374151';
+          }}
+          title={isCollapsed ? "Logout" : ""}
+        >
+          <LogOut size={isCollapsed ? 22 : 18} />
+          {!isCollapsed && <span>Logout</span>}
+        </button>
+
+        {isCollapsed && (
+          <div style={{
+            textAlign: 'center',
+            fontSize: '0.75rem',
+            color: '#94a3b8',
+            marginTop: '1rem',
+            paddingTop: '0.5rem'
+          }}>
+            v1.0
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}

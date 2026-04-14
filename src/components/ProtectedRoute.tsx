@@ -1,6 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
-import type { UserRole } from '../types/user';
+import { useAuth } from '@/contexts/AuthContext';
+import type { UserRole } from '@/types/user';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -31,7 +31,7 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
   if (requiredRole && !hasRole(requiredRole)) {
     // If user is data_entry and trying to access admin route, redirect to home (data entry page)
     if (user?.role === 'data_entry' && requiredRole === 'admin') {
-      return <Navigate to="/" replace />;
+      return <Navigate to="/dyeing" replace />;
     }
     
     // Otherwise show access denied

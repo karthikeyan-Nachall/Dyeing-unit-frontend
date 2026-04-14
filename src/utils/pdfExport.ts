@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import { DyeingEntry } from '@/components/CreateEntryDialog'
+import { DyeingEntry } from '@/services/dyeingApi'
 
 interface ExportOptions {
   entries: DyeingEntry[]

@@ -5,13 +5,12 @@ export interface User {
   username: string;
   email?: string;
   role: UserRole;
-  createdAt?: string;
+  createdAt: string;
 }
 
 export interface CreateUserData {
   username: string;
-  password: string;
+  password?: string;
   email?: string;
   role: UserRole;
 }
-

@@ -1,0 +1,630 @@
+# 📘 Textile Dyeing Rate Calculator — API Documentation
+
+**Base URL:** `http://127.0.0.1:3000`
+**Framework:** LoopBack 4
+**Database:** PostgreSQL
+**OpenAPI Explorer:** `http://127.0.0.1:3000/explorer`
+
+---
+
+## Table of Contents
+
+| # | Resource | Base Path | Endpoints |
+|---|----------|-----------|-----------|
+| 1 | [Ping (Health Check)](#1-ping-health-check) | `/ping` | 1 |
+| 2 | [Customer Master](#2-customer-master) | `/customer-masters` | 7 |
+| 3 | [Chemical Master](#3-chemical-master) | `/chemical-masters` | 7 |
+| 4 | [Chemical Usage](#4-chemical-usage) | `/chemical-usages` | 7 |
+| 5 | [Color Master](#5-color-master) | `/color-masters` | 7 |
+| 6 | [Dye Master](#6-dye-master) | `/dye-masters` | 7 |
+| 7 | [Lab Master](#7-lab-master) | `/lab-masters` | 7 |
+| 8 | [Process Stage Master](#8-process-stage-master) | `/process-stage-masters` | 7 |
+| 9 | [Rate Calculator](#9-rate-calculator) | `/rate-calculator` | 1 |
+| | | **Total** | **51** |
+
+---
+
+## 1. Ping (Health Check)
+
+### `GET /ping`
+
+Returns server status, current time, and request headers.
+
+**Response `200`:**
+```json
+{
+  "greeting": "Hello from LoopBack",
+  "date": "2026-04-06T03:15:00.000Z",
+  "url": "/ping",
+  "headers": {
+    "Content-Type": "application/json"
+  }
+}
+```
+
+---
+
+## 2. Customer Master
+
+> Manages customer records for the dyeing business.
+
+### Model Schema
+
+| Field | Type | Required | DB Column | Description |
+|-------|------|----------|-----------|-------------|
+| `customerId` | number | Auto‑generated | `customer_id` | Primary key |
+| `customerName` | string | ✅ | `customer_name` | Customer name (max 255) |
+| `contactPerson` | string | — | `contact_person` | Contact person name |
+| `phone` | string | — | `phone` | Phone number (max 50) |
+| `email` | string | — | `email` | Email address |
+| `address` | string | — | `address` | Full address (text) |
+| `isActive` | boolean | — | `is_active` | Active flag (default: `true`) |
+
+### Endpoints
+
+#### `POST /customer-masters` — Create
+```json
+// Request Body
+{
+  "customerName": "ABC Textiles",
+  "contactPerson": "John Doe",
+  "phone": "9876543210",
+  "email": "john@abctextiles.com",
+  "address": "123 Mill Road, Coimbatore",
+  "isActive": true
+}
+
+// Response 200 — Created CustomerMaster (with customerId)
+```
+
+#### `GET /customer-masters` — List All
+**Query Params:** Supports LoopBack [filter](https://loopback.io/doc/en/lb4/Querying-data.html) (`where`, `limit`, `skip`, `order`, `fields`, `include`)
+
+```
+GET /customer-masters?filter={"where":{"isActive":true},"limit":10}
+```
+**Response `200`:** `CustomerMaster[]`
+
+#### `GET /customer-masters/count` — Count
+**Query Params:** `where` filter
+```
+GET /customer-masters/count?where={"isActive":true}
+```
+**Response `200`:**
+```json
+{ "count": 42 }
+```
+
+#### `GET /customer-masters/{id}` — Find by ID
+**Response `200`:** Single `CustomerMaster` object
+
+#### `PATCH /customer-masters/{id}` — Partial Update by ID
+```json
+// Request Body (partial)
+{ "phone": "9999999999" }
+```
+**Response `204`:** No content
+
+#### `PUT /customer-masters/{id}` — Full Replace by ID
+```json
+// Request Body (full object)
+{
+  "customerId": 1,
+  "customerName": "ABC Textiles Pvt Ltd",
+  "contactPerson": "John Doe",
+  "phone": "9999999999",
+  "email": "john@abctextiles.com",
+  "address": "456 New Mill Road, Coimbatore",
+  "isActive": true
+}
+```
+**Response `204`:** No content
+
+#### `PATCH /customer-masters` — Bulk Update
+```json
+// Request Body (partial fields to update)
+{ "isActive": false }
+// Query: where={"address":{"like":"%Old Road%"}}
+```
+**Response `200`:**
+```json
+{ "count": 3 }
+```
+
+#### `DELETE /customer-masters/{id}` — Delete by ID
+**Response `204`:** No content
+
+---
+
+## 3. Chemical Master
+
+> Manages chemicals used in the dyeing process with their base rates.
+
+### Model Schema
+
+| Field | Type | Required | DB Column | Description |
+|-------|------|----------|-----------|-------------|
+| `chemicalId` | number | Auto‑generated | `chemical_id` | Primary key |
+| `chemicalName` | string | ✅ | `chemical_name` | Chemical name (max 255) |
+| `chemicalCode` | string | — | `chemical_code` | Internal code (max 100) |
+| `baseRate` | number | ✅ | `base_rate` | Cost per unit (numeric) |
+| `unit` | string | — | `unit` | Unit of measurement (max 50) |
+| `supplier` | string | — | `supplier` | Supplier name (max 255) |
+| `isActive` | boolean | — | `is_active` | Active flag (default: `true`) |
+
+### Endpoints
+
+| Method | Path | Description | Response |
+|--------|------|-------------|----------|
+| `POST` | `/chemical-masters` | Create a chemical | `200` — ChemicalMaster |
+| `GET` | `/chemical-masters` | List all chemicals | `200` — ChemicalMaster[] |
+| `GET` | `/chemical-masters/count` | Count chemicals | `200` — `{count}` |
+| `GET` | `/chemical-masters/{id}` | Get chemical by ID | `200` — ChemicalMaster |
+| `PATCH` | `/chemical-masters/{id}` | Partial update | `204` |
+| `PUT` | `/chemical-masters/{id}` | Full replace | `204` |
+| `DELETE` | `/chemical-masters/{id}` | Delete by ID | `204` |
+
+**Example — Create:**
+```json
+{
+  "chemicalName": "Sodium Carbonate",
+  "chemicalCode": "NA2CO3",
+  "baseRate": 25.50,
+  "unit": "kg",
+  "supplier": "ChemCorp India"
+}
+```
+
+---
+
+## 4. Chemical Usage
+
+> Maps chemicals/dyes to process stages with usage percentages. This is the junction table linking `ProcessStageMaster` with `ChemicalMaster` or `DyeMaster`.
+
+### Model Schema
+
+| Field | Type | Required | DB Column | Description |
+|-------|------|----------|-----------|-------------|
+| `usageId` | number | Auto‑generated | `usage_id` | Primary key |
+| `stageId` | number | ✅ | `stage_id` | FK → `process_stage_master` |
+| `chemicalId` | number | — | `chemical_id` | FK → `chemical_master` (one of chemicalId/dyeId) |
+| `dyeId` | number | — | `dye_id` | FK → `dye_master` (one of chemicalId/dyeId) |
+| `percentage` | number | ✅ | `percentage` | Usage percentage of weight |
+| `remarks` | string | — | `remarks` | Free-text notes |
+
+### Endpoints
+
+| Method | Path | Description | Response |
+|--------|------|-------------|----------|
+| `POST` | `/chemical-usages` | Create a usage record | `200` — ChemicalUsage |
+| `GET` | `/chemical-usages` | List all usages | `200` — ChemicalUsage[] |
+| `GET` | `/chemical-usages/count` | Count usages | `200` — `{count}` |
+| `GET` | `/chemical-usages/{id}` | Get usage by ID | `200` — ChemicalUsage |
+| `PATCH` | `/chemical-usages/{id}` | Partial update | `204` |
+| `PUT` | `/chemical-usages/{id}` | Full replace | `204` |
+| `DELETE` | `/chemical-usages/{id}` | Delete by ID | `204` |
+
+**Example — Create:**
+```json
+{
+  "stageId": 1,
+  "chemicalId": 5,
+  "percentage": 2.5,
+  "remarks": "Add during pre-treatment"
+}
+```
+
+---
+
+## 5. Color Master
+
+> Manages color definitions. A color can have multiple lab formulations (via `LabMaster`).
+
+### Model Schema
+
+| Field | Type | Required | DB Column | Description |
+|-------|------|----------|-----------|-------------|
+| `colorMasterId` | number | Auto‑generated | `color_master_id` | Primary key |
+| `colorName` | string | ✅ | `color_name` | Color name (max 255) |
+| `colorCode` | string | — | `color_code` | Color code (max 50) |
+| `colorCategory` | string | — | `color_category` | Category (max 100) |
+| `isActive` | boolean | — | `is_active` | Active flag (default: `true`) |
+
+**Relation:** `hasMany` → `LabMaster` (via `colorMasterId`)
+
+### Endpoints
+
+| Method | Path | Description | Response |
+|--------|------|-------------|----------|
+| `POST` | `/color-masters` | Create a color | `200` — ColorMaster |
+| `GET` | `/color-masters` | List all colors | `200` — ColorMaster[] |
+| `GET` | `/color-masters/count` | Count colors | `200` — `{count}` |
+| `GET` | `/color-masters/{id}` | Get color by ID (with relations) | `200` — ColorMaster |
+| `PATCH` | `/color-masters/{id}` | Partial update | `204` |
+| `PUT` | `/color-masters/{id}` | Full replace | `204` |
+| `DELETE` | `/color-masters/{id}` | Delete by ID | `204` |
+
+**Example — Create:**
+```json
+{
+  "colorName": "BARELY BLUE",
+  "colorCode": "BB-001",
+  "colorCategory": "Light"
+}
+```
+
+**Example — Get with relations:**
+```
+GET /color-masters/1?filter={"include":["labMasters"]}
+```
+
+---
+
+## 6. Dye Master
+
+> Manages dye compounds with their base rates and color types.
+
+### Model Schema
+
+| Field | Type | Required | DB Column | Description |
+|-------|------|----------|-----------|-------------|
+| `dyeId` | number | Auto‑generated | `dye_id` | Primary key |
+| `dyeName` | string | ✅ | `dye_name` | Dye name (max 255) |
+| `dyeCode` | string | — | `dye_code` | Internal code (max 100) |
+| `baseRate` | number | ✅ | `base_rate` | Cost per unit (numeric) |
+| `colorType` | string | — | `color_type` | Color type/family (max 100) |
+| `supplier` | string | — | `supplier` | Supplier name (max 255) |
+| `isActive` | boolean | — | `is_active` | Active flag (default: `true`) |
+
+### Endpoints
+
+| Method | Path | Description | Response |
+|--------|------|-------------|----------|
+| `POST` | `/dye-masters` | Create a dye | `200` — DyeMaster |
+| `GET` | `/dye-masters` | List all dyes | `200` — DyeMaster[] |
+| `GET` | `/dye-masters/count` | Count dyes | `200` — `{count}` |
+| `GET` | `/dye-masters/{id}` | Get dye by ID | `200` — DyeMaster |
+| `PATCH` | `/dye-masters/{id}` | Partial update | `204` |
+| `PUT` | `/dye-masters/{id}` | Full replace | `204` |
+| `DELETE` | `/dye-masters/{id}` | Delete by ID | `204` |
+
+**Example — Create:**
+```json
+{
+  "dyeName": "Reactive Red 120",
+  "dyeCode": "RR-120",
+  "baseRate": 450.00,
+  "colorType": "Reactive",
+  "supplier": "DyeChem Ltd"
+}
+```
+
+---
+
+## 7. Lab Master
+
+> Represents lab formulations for a specific color. Each lab belongs to a color and has multiple process stages.
+
+### Model Schema
+
+| Field | Type | Required | DB Column | Description |
+|-------|------|----------|-----------|-------------|
+| `labMasterId` | number | Auto‑generated | `lab_master_id` | Primary key |
+| `labName` | string | ✅ | `lab_name` | Lab/formulation name (max 255) |
+| `labCode` | string | — | `lab_code` | Lab code (max 100) |
+| `description` | string | — | `description` | Description (text) |
+| `isActive` | boolean | — | `is_active` | Active flag (default: `true`) |
+| `colorMasterId` | number | — | `color_master_id` | FK → `color_master` |
+
+**Relations:**
+- `belongsTo` → `ColorMaster` (via `colorMasterId`)
+- `hasMany` → `ProcessStageMaster` (via `labMasterId`)
+
+### Endpoints
+
+| Method | Path | Description | Response |
+|--------|------|-------------|----------|
+| `POST` | `/lab-masters` | Create a lab | `200` — LabMaster |
+| `GET` | `/lab-masters` | List all labs (with relations) | `200` — LabMaster[] |
+| `GET` | `/lab-masters/count` | Count labs | `200` — `{count}` |
+| `GET` | `/lab-masters/{id}` | Get lab by ID (with relations) | `200` — LabMaster |
+| `PATCH` | `/lab-masters/{id}` | Partial update | `204` |
+| `PUT` | `/lab-masters/{id}` | Full replace | `204` |
+| `DELETE` | `/lab-masters/{id}` | Delete by ID | `204` |
+
+**Example — Create:**
+```json
+{
+  "labName": "Lab Formula BB-01",
+  "labCode": "LF-BB-01",
+  "description": "Standard formula for Barely Blue shade",
+  "colorMasterId": 1
+}
+```
+
+**Example — Get with nested relations:**
+```
+GET /lab-masters/1?filter={"include":["processStages"]}
+```
+
+---
+
+## 8. Process Stage Master
+
+> Defines ordered processing stages within a lab formulation (e.g., Pre-treat, Dyeing, Wash-off). Each stage has chemical usages attached.
+
+### Model Schema
+
+| Field | Type | Required | DB Column | Description |
+|-------|------|----------|-----------|-------------|
+| `stageId` | number | Auto‑generated | `stage_id` | Primary key |
+| `labMasterId` | number | ✅ | `lab_master_id` | FK → `lab_master` |
+| `stageName` | string | ✅ | `stage_name` | Stage name (max 255) |
+| `stageOrder` | number | ✅ | `stage_order` | Execution order (integer) |
+| `description` | string | — | `description` | Description (text) |
+
+**Relation:** `hasMany` → `ChemicalUsage` (via `stageId`)
+
+### Endpoints
+
+| Method | Path | Description | Response |
+|--------|------|-------------|----------|
+| `POST` | `/process-stage-masters` | Create a stage | `200` — ProcessStageMaster |
+| `GET` | `/process-stage-masters` | List all stages (with relations) | `200` — ProcessStageMaster[] |
+| `GET` | `/process-stage-masters/count` | Count stages | `200` — `{count}` |
+| `GET` | `/process-stage-masters/{id}` | Get stage by ID (with relations) | `200` — ProcessStageMaster |
+| `PATCH` | `/process-stage-masters/{id}` | Partial update | `204` |
+| `PUT` | `/process-stage-masters/{id}` | Full replace | `204` |
+| `DELETE` | `/process-stage-masters/{id}` | Delete by ID | `204` |
+
+**Example — Create:**
+```json
+{
+  "labMasterId": 1,
+  "stageName": "Pre-Treatment",
+  "stageOrder": 1,
+  "description": "Scouring and bleaching stage"
+}
+```
+
+**Example — Get with chemical usages:**
+```
+GET /process-stage-masters/1?filter={"include":["chemicalUsages"]}
+```
+
+---
+
+## 9. Rate Calculator
+
+> 🧮 **Core business logic endpoint.** Calculates the full dyeing cost breakdown for a job by looking up all stages, chemicals, and dyes for a given color/lab formulation.
+
+### `POST /rate-calculator`
+
+### Request Body
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `customer_id` | number | ✅ | Customer ID |
+| `color_name` | string | ⚠️ One of these required | Color name to look up |
+| `lab_master_id` | number | ⚠️ One of these required | Lab master ID to use directly |
+| `quantity` | number | ✅ | Batch quantity in kg |
+| `weight` | number | ✅ | Fabric weight in kg (used for %-based calculations) |
+
+> [!IMPORTANT]
+> You must provide **either** `color_name` **or** `lab_master_id` (not both required, but at least one).
+
+**Example Request:**
+```json
+{
+  "customer_id": 1,
+  "color_name": "BARELY BLUE",
+  "quantity": 1000,
+  "weight": 1000
+}
+```
+
+**Or by lab_master_id:**
+```json
+{
+  "customer_id": 1,
+  "lab_master_id": 3,
+  "quantity": 500,
+  "weight": 500
+}
+```
+
+### Response `200`
+
+```json
+{
+  "customer_id": 1,
+  "lab_master_id": 3,
+  "lab_name": "Lab Formula BB-01",
+  "color_name": "BARELY BLUE",
+  "stages": [
+    {
+      "stage_id": 1,
+      "stage_name": "Pre-Treatment",
+      "stage_order": 1,
+      "items": [
+        {
+          "item_name": "Sodium Carbonate",
+          "item_type": "chemical",
+          "percentage": 2.5,
+          "quantity": 25.0,
+          "rate": 25.50,
+          "amount": 637.50
+        },
+        {
+          "item_name": "Wetting Agent",
+          "item_type": "chemical",
+          "percentage": 1.0,
+          "quantity": 10.0,
+          "rate": 120.00,
+          "amount": 1200.00
+        }
+      ],
+      "stage_chemical_cost": 1837.50,
+      "stage_dye_cost": 0,
+      "stage_total": 1837.50
+    },
+    {
+      "stage_id": 2,
+      "stage_name": "Dyeing",
+      "stage_order": 2,
+      "items": [
+        {
+          "item_name": "Reactive Blue 19",
+          "item_type": "dye",
+          "percentage": 0.5,
+          "quantity": 5.0,
+          "rate": 850.00,
+          "amount": 4250.00
+        }
+      ],
+      "stage_chemical_cost": 0,
+      "stage_dye_cost": 4250.00,
+      "stage_total": 4250.00
+    }
+  ],
+  "total_chemical_cost": 1837.50,
+  "total_dye_cost": 4250.00,
+  "grand_total": 6087.50
+}
+```
+
+### Response Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `customer_id` | number | Echo of input customer ID |
+| `lab_master_id` | number | Resolved lab master ID |
+| `lab_name` | string | Lab formulation name |
+| `color_name` | string | Color name (if available) |
+| `stages[]` | array | Ordered list of stage breakdowns |
+| `stages[].stage_id` | number | Stage primary key |
+| `stages[].stage_name` | string | Stage name |
+| `stages[].stage_order` | number | Execution order |
+| `stages[].items[]` | array | Line items (chemicals & dyes) |
+| `stages[].items[].item_name` | string | Chemical or dye name |
+| `stages[].items[].item_type` | `"chemical"` \| `"dye"` | Item category |
+| `stages[].items[].percentage` | number | Usage % of fabric weight |
+| `stages[].items[].quantity` | number | `(percentage × weight) / 100` |
+| `stages[].items[].rate` | number | Base rate per unit |
+| `stages[].items[].amount` | number | `quantity × rate` |
+| `stages[].stage_chemical_cost` | number | Sum of chemical amounts in stage |
+| `stages[].stage_dye_cost` | number | Sum of dye amounts in stage |
+| `stages[].stage_total` | number | Stage subtotal |
+| `total_chemical_cost` | number | Grand total chemical cost |
+| `total_dye_cost` | number | Grand total dye cost |
+| `grand_total` | number | Final total cost |
+
+### Error Responses
+
+| Status | Condition |
+|--------|-----------|
+| `400` | Neither `color_name` nor `lab_master_id` provided |
+| `400` | `weight` is missing or ≤ 0 |
+| `400` | `quantity` is missing or ≤ 0 |
+| `422` | Color/lab not found, or service-level calculation error |
+
+---
+
+## Entity Relationship Diagram
+
+```mermaid
+erDiagram
+    CustomerMaster {
+        int customer_id PK
+        varchar customer_name
+        varchar contact_person
+        varchar phone
+        varchar email
+        text address
+        boolean is_active
+    }
+
+    ColorMaster {
+        int color_master_id PK
+        varchar color_name
+        varchar color_code
+        varchar color_category
+        boolean is_active
+    }
+
+    LabMaster {
+        int lab_master_id PK
+        varchar lab_name
+        varchar lab_code
+        text description
+        boolean is_active
+        int color_master_id FK
+    }
+
+    ProcessStageMaster {
+        int stage_id PK
+        int lab_master_id FK
+        varchar stage_name
+        int stage_order
+        text description
+    }
+
+    ChemicalUsage {
+        int usage_id PK
+        int stage_id FK
+        int chemical_id FK
+        int dye_id FK
+        numeric percentage
+        text remarks
+    }
+
+    ChemicalMaster {
+        int chemical_id PK
+        varchar chemical_name
+        varchar chemical_code
+        numeric base_rate
+        varchar unit
+        varchar supplier
+        boolean is_active
+    }
+
+    DyeMaster {
+        int dye_id PK
+        varchar dye_name
+        varchar dye_code
+        numeric base_rate
+        varchar color_type
+        varchar supplier
+        boolean is_active
+    }
+
+    ColorMaster ||--o{ LabMaster : "has many"
+    LabMaster ||--o{ ProcessStageMaster : "has many"
+    ProcessStageMaster ||--o{ ChemicalUsage : "has many"
+    ChemicalUsage }o--|| ChemicalMaster : "references"
+    ChemicalUsage }o--|| DyeMaster : "references"
+```
+
+---
+
+## Common Query Patterns
+
+### Filtering
+```
+GET /customer-masters?filter={"where":{"isActive":true},"limit":10,"skip":0,"order":["customerName ASC"]}
+```
+
+### Including Relations
+```
+GET /lab-masters?filter={"include":[{"relation":"processStages","scope":{"include":["chemicalUsages"]}}]}
+```
+
+### Field Selection
+```
+GET /chemical-masters?filter={"fields":{"chemicalId":true,"chemicalName":true,"baseRate":true}}
+```
+
+---
+
+> [!TIP]
+> You can also explore all APIs interactively at the **LoopBack Explorer**: [http://127.0.0.1:3000/explorer](http://127.0.0.1:3000/explorer)

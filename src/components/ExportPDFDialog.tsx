@@ -1,17 +1,7 @@
 import { useState } from "react"
-import { FileDown, Calendar } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DialogFooter,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { DyeingEntry } from "./CreateEntryDialog"
+import { FileDown, Calendar, Info } from "lucide-react"
+import Modal from "@/components/Modal"
+import { DyeingEntry } from "@/services/dyeingApi"
 import { exportTableToPDF } from "@/utils/pdfExport"
 
 interface ExportPDFDialogProps {
@@ -24,16 +14,12 @@ export function ExportPDFDialog({ entries, disabled }: ExportPDFDialogProps) {
   const [startDate, setStartDate] = useState("")
   const [endDate, setEndDate] = useState("")
 
-  // Get min and max dates from entries
   const getDateRange = () => {
     if (entries.length === 0) return { min: "", max: "" }
-    
-    // Normalize dates to YYYY-MM-DD format
     const dates = entries
       .map(e => e.date ? e.date.split('T')[0] : '')
       .filter(Boolean)
       .sort()
-    
     return {
       min: dates[0] || "",
       max: dates[dates.length - 1] || ""
@@ -44,22 +30,15 @@ export function ExportPDFDialog({ entries, disabled }: ExportPDFDialogProps) {
 
   const handleExport = () => {
     let filteredEntries = entries
-
-    // Filter by date range if specified
     if (startDate || endDate) {
       filteredEntries = entries.filter(entry => {
         if (!entry.date) return false
-        
-        // Normalize dates to YYYY-MM-DD format for comparison
         let entryDate = entry.date
-        
-        // Remove any time component
         if (entryDate.includes('T')) {
           entryDate = entryDate.split('T')[0]
         } else if (entryDate.length > 10) {
           entryDate = entryDate.substring(0, 10)
         }
-        
         if (startDate && endDate) {
           return entryDate >= startDate && entryDate <= endDate
         } else if (startDate) {
@@ -67,7 +46,6 @@ export function ExportPDFDialog({ entries, disabled }: ExportPDFDialogProps) {
         } else if (endDate) {
           return entryDate <= endDate
         }
-        
         return true
       })
     }
@@ -77,7 +55,6 @@ export function ExportPDFDialog({ entries, disabled }: ExportPDFDialogProps) {
       return
     }
 
-    // Generate filename with date range
     let filename = "dyeing-entries"
     if (startDate && endDate) {
       filename = `dyeing-entries-${startDate}-to-${endDate}.pdf`
@@ -106,16 +83,12 @@ export function ExportPDFDialog({ entries, disabled }: ExportPDFDialogProps) {
 
   const getFilteredCount = () => {
     if (!startDate && !endDate) return entries.length
-    
     let count = 0
     entries.forEach(entry => {
       if (!entry.date) return
-      
-      // Normalize dates to YYYY-MM-DD format for comparison
-      const entryDate = entry.date.includes('T') 
-        ? entry.date.split('T')[0] 
-        : entry.date.substring(0, 10) // Handle both formats
-      
+      const entryDate = entry.date.includes('T')
+        ? entry.date.split('T')[0]
+        : entry.date.substring(0, 10)
       if (startDate && endDate) {
         if (entryDate >= startDate && entryDate <= endDate) count++
       } else if (startDate) {
@@ -124,175 +97,114 @@ export function ExportPDFDialog({ entries, disabled }: ExportPDFDialogProps) {
         if (entryDate <= endDate) count++
       }
     })
-
     return count
   }
 
   const filteredCount = getFilteredCount()
 
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          className="gap-2"
-          disabled={disabled}
-        >
-          <FileDown className="h-4 w-4" />
-          Export to PDF
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-[500px]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <FileDown className="h-5 w-5" />
-            Export to PDF
-          </DialogTitle>
-        </DialogHeader>
+  const handleSetToday = () => {
+    const today = new Date()
+    const todayStr = today.toISOString().split('T')[0]
+    setStartDate(todayStr)
+    setEndDate(todayStr)
+  }
 
-        <div className="space-y-4 py-4">
-          {/* Info */}
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-            <p className="text-sm text-blue-900">
-              Select a date range to export specific entries, or leave blank to export all {entries.length} entries.
-            </p>
+  const handleSetLast7Days = () => {
+    const today = new Date()
+    const todayStr = today.toISOString().split('T')[0]
+    const weekAgo = new Date()
+    weekAgo.setDate(weekAgo.getDate() - 6)
+    const weekAgoStr = weekAgo.toISOString().split('T')[0]
+    setStartDate(weekAgoStr)
+    setEndDate(todayStr)
+  }
+
+  return (
+    <>
+      <button
+        className="btn btn-secondary"
+        onClick={() => setOpen(true)}
+        disabled={disabled}
+        style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+      >
+        <FileDown size={16} /> Export to PDF
+      </button>
+
+      <Modal
+        isOpen={open}
+        onClose={() => setOpen(false)}
+        title="Export to PDF"
+        subtitle="Download report for specific date ranges"
+        width="500px"
+        footer={
+          <div style={{ display: 'flex', gap: '12px' }}>
+            <button className="btn btn-secondary" onClick={() => setOpen(false)}>Cancel</button>
+            <button className="btn btn-primary" onClick={handleExport} disabled={filteredCount === 0}>
+              Export {filteredCount > 0 && `(${filteredCount})`}
+            </button>
+          </div>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div className="info-card">
+            <Info size={16} />
+            <span>Select a date range to filter entries, or leave blank to export all {entries.length} records.</span>
           </div>
 
-          {/* Date Range Selectors */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="start-date" className="flex items-center gap-2">
-                <Calendar className="h-4 w-4" />
-                Start Date
-              </Label>
-              <Input
-                id="start-date"
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label flex items-center gap-2">
+                <Calendar size={14} /> Start Date
+              </label>
+              <input
                 type="date"
+                className="form-input"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 min={minDate}
                 max={endDate || maxDate}
               />
-              <p className="text-xs text-gray-500">
-                {minDate ? `Earliest: ${new Date(minDate).toLocaleDateString()}` : "No data"}
-              </p>
             </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="end-date" className="flex items-center gap-2">
-                <Calendar className="h-4 w-4" />
-                End Date
-              </Label>
-              <Input
-                id="end-date"
+            <div className="form-group">
+              <label className="form-label flex items-center gap-2">
+                <Calendar size={14} /> End Date
+              </label>
+              <input
                 type="date"
+                className="form-input"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 min={startDate || minDate}
                 max={maxDate}
               />
-              <p className="text-xs text-gray-500">
-                {maxDate ? `Latest: ${new Date(maxDate).toLocaleDateString()}` : "No data"}
-              </p>
             </div>
           </div>
 
-          {/* Preview Info */}
-          <div className="bg-gray-50 border border-gray-200 rounded-lg p-3">
-            <div className="flex items-center justify-between">
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button className="btn btn-secondary" style={{ flex: 1, padding: '6px' }} onClick={handleReset}>Clear</button>
+            <button className="btn btn-secondary" style={{ flex: 1, padding: '6px' }} onClick={handleSetToday}>Today</button>
+            <button className="btn btn-secondary" style={{ flex: 1, padding: '6px' }} onClick={handleSetLast7Days}>Last 7 Days</button>
+          </div>
+
+          <div className="info-card" style={{ background: '#f0f9ff', color: '#0369a1', borderColor: '#bae6fd' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
               <div>
-                <p className="text-sm font-medium text-gray-900">
-                  Entries to export:
-                </p>
+                <p style={{ fontWeight: 600, fontSize: '14px', margin: 0 }}>Entries to export:</p>
                 {(startDate || endDate) && (
-                  <p className="text-xs text-gray-600 mt-1">
-                    {startDate && `From: ${new Date(startDate).toLocaleDateString()}`}
-                    {startDate && endDate && " • "}
-                    {endDate && `To: ${new Date(endDate).toLocaleDateString()}`}
+                  <p style={{ fontSize: '12px', margin: '4px 0 0 0', opacity: 0.8 }}>
+                    {startDate && `From: ${startDate}`}
+                    {startDate && endDate && " to "}
+                    {endDate && `To: ${endDate}`}
                   </p>
                 )}
               </div>
-              <div className="text-2xl font-bold text-blue-600">
-                {filteredCount}
-              </div>
+              <span style={{ fontSize: '24px', fontWeight: 700 }}>{filteredCount}</span>
             </div>
           </div>
-
-          {/* Quick Actions */}
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleReset}
-              className="flex-1"
-            >
-              Clear Dates
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                // Get today's date in local timezone (not UTC)
-                const today = new Date()
-                const year = today.getFullYear()
-                const month = String(today.getMonth() + 1).padStart(2, '0')
-                const day = String(today.getDate()).padStart(2, '0')
-                const todayStr = `${year}-${month}-${day}`
-                
-                setStartDate(todayStr)
-                setEndDate(todayStr)
-              }}
-              className="flex-1"
-            >
-              Today
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                // Get today's date in local timezone
-                const today = new Date()
-                const todayYear = today.getFullYear()
-                const todayMonth = String(today.getMonth() + 1).padStart(2, '0')
-                const todayDay = String(today.getDate()).padStart(2, '0')
-                const todayStr = `${todayYear}-${todayMonth}-${todayDay}`
-                
-                // Calculate 6 days ago (7 days including today)
-                const weekAgo = new Date()
-                weekAgo.setDate(weekAgo.getDate() - 6)
-                const weekYear = weekAgo.getFullYear()
-                const weekMonth = String(weekAgo.getMonth() + 1).padStart(2, '0')
-                const weekDay = String(weekAgo.getDate()).padStart(2, '0')
-                const weekAgoStr = `${weekYear}-${weekMonth}-${weekDay}`
-                
-                setStartDate(weekAgoStr)
-                setEndDate(todayStr)
-              }}
-              className="flex-1"
-            >
-              Last 7 Days
-            </Button>
-          </div>
         </div>
-
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => setOpen(false)}
-          >
-            Cancel
-          </Button>
-          <Button
-            onClick={handleExport}
-            disabled={filteredCount === 0}
-            className="gap-2"
-          >
-            <FileDown className="h-4 w-4" />
-            Export {filteredCount > 0 && `(${filteredCount})`}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </Modal>
+    </>
   )
 }
+
 

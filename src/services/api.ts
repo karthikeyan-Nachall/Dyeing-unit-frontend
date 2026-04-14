@@ -1,197 +1,104 @@
-import { API_BASE_URL } from '@/lib/constants';
+import axios from 'axios';
+import type {
+  CustomerMaster,
+  ChemicalMaster,
+  DyeMaster,
+  BrandMaster,
+  ColorMaster,
+  LabMaster,
+  ProcessStageMaster,
+  ChemicalUsage,
+  RateCalculatorRequest,
+  RateCalculatorResponse,
+  CountResponse,
+  Order,
+} from '../types/types';
 
-export interface DyeingEntry {
-  id: string;
-  date: string;
-  machine: string;
-  color: string;
-  customer: string;
-  dcNo: string;
-  labNumber?: string;
-  weight: string;
-  loadingTime: string;
-  unloadingTime: string;
-  totalHours: string;
-  process: string;
-  remarks: string;
-  editable?: boolean;
-  createdAt?: string;
-  updatedAt?: string;
+/* ───────────── Axios Instance ───────────── */
+const api = axios.create({
+  baseURL: 'http://localhost:3000',
+  headers: { 'Content-Type': 'application/json' },
+  timeout: 15000,
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('dyeing_token');
+  if (token && config.headers) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response && error.response.status === 401) {
+      localStorage.removeItem('dyeing_token');
+      localStorage.removeItem('dyeing_user');
+      window.location.href = '/login';
+    }
+    // Return the original error so components can access error.response.data
+    return Promise.reject(error);
+  }
+);
+
+/* ───────────── Generic CRUD Factory ───────────── */
+function createCrudService<T>(basePath: string) {
+  return {
+    getAll: async (filter?: object): Promise<T[]> => {
+      const params = filter ? { filter: JSON.stringify(filter) } : {};
+      const { data } = await api.get<T[]>(basePath, { params });
+      return data;
+    },
+
+    getById: async (id: number, filter?: object): Promise<T> => {
+      const params = filter ? { filter: JSON.stringify(filter) } : {};
+      const { data } = await api.get<T>(`${basePath}/${id}`, { params });
+      return data;
+    },
+
+    count: async (where?: object): Promise<number> => {
+      const params = where ? { where: JSON.stringify(where) } : {};
+      const { data } = await api.get<CountResponse>(`${basePath}/count`, { params });
+      return data.count;
+    },
+
+    create: async (body: Partial<T>): Promise<T> => {
+      const { data } = await api.post<T>(basePath, body);
+      return data;
+    },
+
+    update: async (id: number, body: Partial<T>): Promise<void> => {
+      await api.put(`${basePath}/${id}`, body);
+    },
+
+    patch: async (id: number, body: Partial<T>): Promise<void> => {
+      await api.patch(`${basePath}/${id}`, body);
+    },
+
+    delete: async (id: number): Promise<void> => {
+      await api.delete(`${basePath}/${id}`);
+    },
+  };
 }
 
-interface ApiResponse<T> {
-  success: boolean;
-  data?: T;
-  message?: string;
-  count?: number;
-  error?: string;
-}
+/* ───────────── Service Exports ───────────── */
+export const customerService = createCrudService<CustomerMaster>('/customer-masters');
+export const chemicalService = createCrudService<ChemicalMaster>('/chemical-masters');
+export const dyeService = createCrudService<DyeMaster>('/dye-masters');
+export const brandService = createCrudService<BrandMaster>('/brand-masters');
+export const colorService = createCrudService<ColorMaster>('/color-masters');
+export const labService = createCrudService<LabMaster>('/lab-masters');
+export const processStageService = createCrudService<ProcessStageMaster>('/process-stage-masters');
+export const chemicalUsageService = createCrudService<ChemicalUsage>('/chemical-usages');
+export const orderService = createCrudService<Order>('/orders');
 
-/**
- * Fetch all dyeing entries
- */
-export const fetchEntries = async (): Promise<DyeingEntry[]> => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/entries`);
-    
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    
-    const result: ApiResponse<DyeingEntry[]> = await response.json();
-    
-    if (!result.success || !result.data) {
-      throw new Error(result.message || 'Failed to fetch entries');
-    }
-    
-    return result.data;
-  } catch (error) {
-    console.error('Error fetching entries:', error);
-    throw error;
-  }
+/* ───────────── Rate Calculator ───────────── */
+export const rateCalculatorService = {
+  calculate: async (params: RateCalculatorRequest): Promise<RateCalculatorResponse> => {
+    const { data } = await api.post<RateCalculatorResponse>('/rate-calculator', params);
+    return data;
+  },
 };
 
-/**
- * Fetch a single entry by ID
- */
-export const fetchEntry = async (id: string): Promise<DyeingEntry> => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/entries/${id}`);
-    
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    
-    const result: ApiResponse<DyeingEntry> = await response.json();
-    
-    if (!result.success || !result.data) {
-      throw new Error(result.message || 'Failed to fetch entry');
-    }
-    
-    return result.data;
-  } catch (error) {
-    console.error('Error fetching entry:', error);
-    throw error;
-  }
-};
-
-/**
- * Create a new dyeing entry
- */
-export const createEntry = async (
-  entry: Omit<DyeingEntry, 'id' | 'createdAt' | 'updatedAt'>
-): Promise<DyeingEntry> => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/entries`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(entry),
-    });
-    
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    
-    const result: ApiResponse<DyeingEntry> = await response.json();
-    
-    if (!result.success || !result.data) {
-      throw new Error(result.message || 'Failed to create entry');
-    }
-    
-    return result.data;
-  } catch (error) {
-    console.error('Error creating entry:', error);
-    throw error;
-  }
-};
-
-/**
- * Update an existing entry
- */
-export const updateEntry = async (
-  id: string,
-  entry: Omit<DyeingEntry, 'id' | 'createdAt' | 'updatedAt'>
-): Promise<DyeingEntry> => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/entries/${id}`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(entry),
-    });
-    
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    
-    const result: ApiResponse<DyeingEntry> = await response.json();
-    
-    if (!result.success || !result.data) {
-      throw new Error(result.message || 'Failed to update entry');
-    }
-    
-    return result.data;
-  } catch (error) {
-    console.error('Error updating entry:', error);
-    throw error;
-  }
-};
-
-/**
- * Delete an entry
- */
-export const deleteEntry = async (id: string): Promise<void> => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/entries/${id}`, {
-      method: 'DELETE',
-    });
-    
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    
-    const result: ApiResponse<void> = await response.json();
-    
-    if (!result.success) {
-      throw new Error(result.message || 'Failed to delete entry');
-    }
-  } catch (error) {
-    console.error('Error deleting entry:', error);
-    throw error;
-  }
-};
-
-/**
- * Toggle edit permission for an entry (admin only)
- */
-export const toggleEntryEditPermission = async (id: string, editable: boolean): Promise<DyeingEntry> => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/entries/${id}/toggle-edit`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ editable }),
-    });
-    
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    
-    const result: ApiResponse<DyeingEntry> = await response.json();
-    
-    if (!result.success || !result.data) {
-      throw new Error(result.message || 'Failed to toggle edit permission');
-    }
-    
-    return result.data;
-  } catch (error) {
-    console.error('Error toggling edit permission:', error);
-    throw error;
-  }
-};
-
-
+export default api;
