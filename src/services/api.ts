@@ -1,4 +1,6 @@
 import axios from 'axios';
+import { env } from 'process';
+
 import type {
   CustomerMaster,
   ChemicalMaster,
@@ -16,7 +18,7 @@ import type {
 
 /* ───────────── Axios Instance ───────────── */
 const api = axios.create({
-  baseURL: 'http://localhost:3000',
+  baseURL:  `${window.location.origin}/api`,
   headers: { 'Content-Type': 'application/json' },
   timeout: 15000,
 });
