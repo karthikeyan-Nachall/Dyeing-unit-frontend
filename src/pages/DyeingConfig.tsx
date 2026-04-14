@@ -66,7 +66,7 @@ export function Config() {
     } catch (err: any) { alert(err.message || 'Failed to add option') }
   }
 
-  const handleDelete = async (id: number) => {
+  const handleDelete = async (id: any) => {
     if (!confirm('Are you sure you want to delete this option?')) return
     try {
       await deleteConfigOption(id)

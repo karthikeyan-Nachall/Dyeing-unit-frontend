@@ -40,7 +40,7 @@ export const updateConfigOption = async (id: string, update: { optionValue: stri
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 };
 
-export const deleteConfigOption = async (id: string): Promise<void> => {
+export const deleteConfigOption = async (id: any): Promise<void> => {
   const data = await fetchAllConfig();
   Object.keys(data).forEach(key => {
     data[key] = data[key].filter(o => o.id !== id);
