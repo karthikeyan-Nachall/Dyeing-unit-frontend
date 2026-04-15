@@ -189,10 +189,7 @@ export default function ProcessStageMaster() {
           <label className="form-label">Description (Optional)</label>
           <input className="form-input" placeholder="e.g. Initial wash to remove impurities" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         </div>
-        <div className="info-card">
-          <Info size={16} />
-          <span>Adding a new process stage will allow labs and formulas to integrate this step sequentially in the master workflow.</span>
-        </div>
+        
       </Modal>
     </>
   );

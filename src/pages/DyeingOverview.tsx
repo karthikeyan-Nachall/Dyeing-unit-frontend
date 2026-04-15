@@ -53,12 +53,13 @@ function FilterPopover({
           className={`filter-btn ${selectedValues.length > 0 ? 'active' : ''}`}
           title={`Filter ${column}`}
           onMouseEnter={() => setOpen(true)}
+          style={{zIndex:'999'}}
         >
           <Filter size={12} />
         </button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-56 p-0 overflow-hidden"
+        className="w-56 p-0 "
         onMouseLeave={() => setOpen(false)}
       >
         <div className="p-3 border-b bg-gray-50">
@@ -75,15 +76,15 @@ function FilterPopover({
           </div>
         </div>
 
-        <div className="max-h-60 overflow-y-auto p-1">
+        <div className="max-h-60 overflow-y-auto p-1 " >
           {/* Select All */}
           {internalSearch === "" && (
-            <div className="flex items-center gap-2 p-2 hover:bg-gray-100 rounded cursor-pointer transition-colors" onClick={() => handleSelectAll(selectedValues.length !== options.length)}>
+            <div className="flex items-center gap-2 p-2 hover:bg-gray-100 rounded cursor-pointer transition-colors" style={{ margin: '10px' }} onClick={() => handleSelectAll(selectedValues.length !== options.length)}>
               <Checkbox
                 checked={selectedValues.length === options.length && options.length > 0}
                 onCheckedChange={() => handleSelectAll(selectedValues.length !== options.length)}
               />
-              <span className="text-sm font-semibold" style={{ margin: '10px' }}>Select All</span>
+              <span className="text-sm font-semibold">Select All</span>
             </div>
           )}
 
@@ -95,6 +96,7 @@ function FilterPopover({
                 key={opt}
                 className="flex items-center gap-2 p-2 hover:bg-gray-100 rounded cursor-pointer transition-colors"
                 onClick={() => toggleOption(opt)}
+                 style={{ margin: '10px' }}
               >
                 <Checkbox
                   checked={selectedValues.includes(opt)}

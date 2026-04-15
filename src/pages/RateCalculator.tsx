@@ -603,7 +603,7 @@ export default function RateCalculator() {
           { label: 'Calculator' },
           { label: 'Rate Calculator', active: true },
         ]}
-        searchPlaceholder="Quick search..."
+        showSearch={false}
       />
       <div className="page-content">
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '8px' }}>
@@ -666,9 +666,7 @@ export default function RateCalculator() {
                     ))}
                   </select>
                 </div>
-              </div>
-
-              <button
+                 <button
                 className="rc-calculate-btn"
                 onClick={handleCalculate}
                 disabled={calculating}
@@ -681,10 +679,13 @@ export default function RateCalculator() {
                 ) : (
                   <>
                     <Calculator size={20} />
-                    LOAD / CALCULATE RECIPE
+                   CALCULATE
                   </>
                 )}
               </button>
+              </div>
+
+             
             </div>
 
             {/* Loading State */}
@@ -905,7 +906,7 @@ export default function RateCalculator() {
           </div>
 
           {/* ═══ RIGHT: Cost Summary Sidebar ═══ */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div className='rc-cost-summary-main' style={{ display: 'flex', flexDirection: 'column', gap: '16px', position: 'sticky', top: '80px' }}> 
             {/* Cost Summary */}
             <div className="rc-cost-summary">
               <div className="rc-cost-header">

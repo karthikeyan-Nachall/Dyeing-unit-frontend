@@ -225,10 +225,7 @@ export default function ColorMaster() {
             </select>
           </div>
         </div>
-        <div className="info-card" style={{ marginTop: '8px' }}>
-          <Info size={16} />
-          <span>New registrations will undergo automatic spectrophotometer verification upon first batch.</span>
-        </div>
+        
       </Modal>
     </>
   );

@@ -230,10 +230,7 @@ export default function ChemicalMaster() {
             <input className="form-input" type="number" placeholder="0.00" value={form.baseRate} onChange={(e) => setForm({ ...form, baseRate: e.target.value })} />
           </div>
         </div>
-        <div className="info-card">
-          <Info size={16} />
-          <span>Adding a new chemical will automatically update the cost estimation for any pending lab batches that utilize this profile.</span>
-        </div>
+        
       </Modal>
     </>
   );

@@ -435,7 +435,7 @@ export default function ChemicalUsage() {
       <Header
         title="Ganapathy Process"
         breadcrumbs={[{ label: 'Usage' }, { label: 'Process Usage', active: true }]}
-        searchPlaceholder="Filter items..."
+        showSearch={false}
       />
       <div className="page-content">
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '8px' }}>
@@ -463,7 +463,7 @@ export default function ChemicalUsage() {
                     value={selectedLabId}
                     onChange={e => setSelectedLabId(e.target.value ? Number(e.target.value) : '')}
                   >
-                    <option value="">Choose a Lab</option>
+                    <option value="" className='form-option'>Choose a Lab</option>
                     {labs.map(lab => (
                       <option key={lab.labMasterId} value={lab.labMasterId}>
                         {lab.labName} {lab.labCode ? `(${lab.labCode})` : ''}
@@ -685,7 +685,7 @@ export default function ChemicalUsage() {
           </div>
 
           {/* ═══ RIGHT: Summary Sidebar ═══ */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div className='rc-cost-summary-main' style={{ display: 'flex', flexDirection: 'column', gap: '16px', position: 'sticky', top: '80px' }}>
             {/* Summary */}
             <div className="rc-cost-summary">
               <div className="rc-cost-header">
