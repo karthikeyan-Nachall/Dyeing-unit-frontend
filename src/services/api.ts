@@ -88,7 +88,7 @@ function createCrudService<T>(basePath: string) {
 export const customerService = createCrudService<CustomerMaster>('/customer-masters');
 export const chemicalService = createCrudService<ChemicalMaster>('/chemical-masters');
 export const dyeService = createCrudService<DyeMaster>('/dye-masters');
-export const brandService = createCrudService<BrandMaster>('/brand-masters');
+export const brandService = createCrudService<BrandMaster>('/api/brand-masters');
 export const colorService = createCrudService<ColorMaster>('/color-masters');
 export const labService = createCrudService<LabMaster>('/lab-masters');
 export const processStageService = createCrudService<ProcessStageMaster>('/process-stage-masters');
