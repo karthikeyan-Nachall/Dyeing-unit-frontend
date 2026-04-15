@@ -85,20 +85,20 @@ function createCrudService<T>(basePath: string) {
 }
 
 /* ───────────── Service Exports ───────────── */
-export const customerService = createCrudService<CustomerMaster>('/customer-masters');
-export const chemicalService = createCrudService<ChemicalMaster>('/chemical-masters');
-export const dyeService = createCrudService<DyeMaster>('/dye-masters');
+export const customerService = createCrudService<CustomerMaster>('/api/customer-masters');
+export const chemicalService = createCrudService<ChemicalMaster>('/api/chemical-masters');
+export const dyeService = createCrudService<DyeMaster>('/api/dye-masters');
 export const brandService = createCrudService<BrandMaster>('/api/brand-masters');
-export const colorService = createCrudService<ColorMaster>('/color-masters');
-export const labService = createCrudService<LabMaster>('/lab-masters');
-export const processStageService = createCrudService<ProcessStageMaster>('/process-stage-masters');
-export const chemicalUsageService = createCrudService<ChemicalUsage>('/chemical-usages');
-export const orderService = createCrudService<Order>('/orders');
+export const colorService = createCrudService<ColorMaster>('/api/color-masters');
+export const labService = createCrudService<LabMaster>('/api/lab-masters');
+export const processStageService = createCrudService<ProcessStageMaster>('/api/process-stage-masters');
+export const chemicalUsageService = createCrudService<ChemicalUsage>('/api/chemical-usages');
+export const orderService = createCrudService<Order>('/api/orders');
 
 /* ───────────── Rate Calculator ───────────── */
 export const rateCalculatorService = {
   calculate: async (params: RateCalculatorRequest): Promise<RateCalculatorResponse> => {
-    const { data } = await api.post<RateCalculatorResponse>('/rate-calculator', params);
+    const { data } = await api.post<RateCalculatorResponse>('/api/rate-calculator', params);
     return data;
   },
 };
