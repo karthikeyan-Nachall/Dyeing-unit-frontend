@@ -133,6 +133,8 @@ export interface Order {
   customerId: number;
   orderNo: string;
   labMasterId: number;
+  /** Selected color master IDs (from API JSONB; may deserialize as numbers or numeric strings). */
+  colorMasterIds?: number[];
   custDcNo?: string;
   fabricType?: string;
   quantity?: number;

@@ -42,6 +42,23 @@ import RateCalculatorPreview from '../components/RateCalculatorPreview';
 import SearchableItemSelect from '../components/SearchableItemSelect';
 import type { SelectOption } from '../components/SearchableItemSelect';
 
+function normalizeOrderColorIds(raw: unknown): number[] {
+  if (!raw || !Array.isArray(raw)) return [];
+  return raw.map((x) => Number(x)).filter((n) => !Number.isNaN(n));
+}
+
+/** Union of colors from orders: persisted color_master_ids plus lab-linked color. */
+function colorMasterIdsFromOrders(orders: Order[]): number[] {
+  const set = new Set<number>();
+  for (const o of orders) {
+    normalizeOrderColorIds((o as Order).colorMasterIds).forEach((id) => set.add(id));
+    const labC =
+      o.labMaster?.colorMaster?.colorMasterId ?? o.labMaster?.colorMasterId;
+    if (labC != null) set.add(Number(labC));
+  }
+  return Array.from(set).sort((a, b) => a - b);
+}
+
 interface UsageItem {
   id: string; // unique item id for UI tracking
   type: 'chemical' | 'dye';
@@ -127,6 +144,14 @@ export default function RateCalculator() {
   }, [customerId, addToast]);
 
   const [loadingOrders, setLoadingOrders] = useState(false);
+
+  /** Colors available for the dropdown = union across this customer's orders (multi-color orders included). */
+  const colorsFromCustomerOrders = useMemo(() => {
+    const ids = colorMasterIdsFromOrders(customerOrders);
+    return ids
+      .map((id) => colors.find((c) => c.colorMasterId === id))
+      .filter((c): c is ColorMaster => c != null);
+  }, [customerOrders, colors]);
 
   const handleCalculate = async () => {
     if (!customerId) {
@@ -620,10 +645,11 @@ export default function RateCalculator() {
                     disabled={customerOrders.length === 0}
                   >
                     <option value="">Select Color</option>
-                    {Array.from(new Set(customerOrders.map(o => o.labMaster?.colorMasterId))).map(cid => {
-                      const color = colors.find(c => c.colorMasterId === cid);
-                      return color ? <option key={cid} value={cid}>{color.colorName}</option> : null;
-                    })}
+                    {colorsFromCustomerOrders.map((c) => (
+                      <option key={c.colorMasterId} value={c.colorMasterId}>
+                        {c.colorName}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="form-group" style={{ marginBottom: 0 }}>

@@ -26,6 +26,14 @@ interface StageData {
   collapsed: boolean;
 }
 
+/** LoopBack + pg often serialize NUMERIC columns as JSON strings; normalize for inputs. */
+function numericFieldFromApi(v: unknown): number | '' {
+  if (v === null || v === undefined || v === '') return '';
+  if (typeof v === 'number' && !Number.isNaN(v)) return v;
+  const n = Number(v);
+  return Number.isNaN(n) ? '' : n;
+}
+
 export default function ChemicalUsage() {
   const { addToast } = useToast();
 
@@ -134,8 +142,8 @@ export default function ChemicalUsage() {
                 type: (isDye ? 'dye' : 'chemical') as 'chemical' | 'dye',
                 itemId,
                 itemName,
-                percentage: u.percentage,
-                quantity: typeof u.quantity === 'number' ? u.quantity : ('' as const),
+                percentage: numericFieldFromApi(u.percentage),
+                quantity: numericFieldFromApi(u.quantity),
                 remarks: u.remarks || '',
               };
             }),
@@ -320,8 +328,13 @@ export default function ChemicalUsage() {
             labMasterId: selectedLabId,
             percentage: item.percentage === '' ? 0 : Number(item.percentage),
             quantity: item.quantity === '' ? 0 : Number(item.quantity),
-            remarks: item.remarks || null,
           };
+          const remarkTrim = typeof item.remarks === 'string' ? item.remarks.trim() : '';
+          if (remarkTrim) {
+            chemicalUsagePayload.remarks = remarkTrim;
+          } else if (item.usageId) {
+            chemicalUsagePayload.remarks = null;
+          }
 
           if (item.type === 'chemical') {
             chemicalUsagePayload.chemicalId = item.itemId;
@@ -392,8 +405,8 @@ export default function ChemicalUsage() {
                 type: (isDye ? 'dye' : 'chemical') as 'chemical' | 'dye',
                 itemId,
                 itemName,
-                percentage: u.percentage,
-                quantity: typeof u.quantity === 'number' ? u.quantity : ('' as const),
+                percentage: numericFieldFromApi(u.percentage),
+                quantity: numericFieldFromApi(u.quantity),
                 remarks: u.remarks || '',
               };
             }),
@@ -546,7 +559,7 @@ export default function ChemicalUsage() {
                                     <th>Item</th>
                                     <th style={{ width: '80px' }}>%</th>
                                     <th style={{ width: '100px' }}>Qty (KG)</th>
-                                    <th style={{ width: '160px' }}>Remarks</th>
+                                    <th style={{ width: '160px' }}>Remarks <span style={{ fontWeight: 400, color: 'var(--color-text-muted)', fontSize: '11px' }}>(optional)</span></th>
                                     <th style={{ width: '40px', textAlign: 'center' }}></th>
                                   </tr>
                                 </thead>
@@ -602,7 +615,7 @@ export default function ChemicalUsage() {
                                           type="text"
                                           className="spreadsheet-input"
                                           id={`${stage.id}-${itemIdx}-remarks`}
-                                          placeholder="Notes..."
+                                          placeholder="Optional"
                                           value={item.remarks}
                                           onChange={(e) => handleItemChange(stage.id, item.id, 'remarks', e.target.value)}
                                           onKeyDown={e => handleKeyDown(e, stage.id, itemIdx, 'remarks')}
