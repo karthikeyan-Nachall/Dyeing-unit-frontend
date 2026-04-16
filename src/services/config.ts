@@ -1,3 +1,6 @@
+import api from './api';
+
+
 export interface ConfigOption {
   id: string;
   type: string;
@@ -5,11 +8,18 @@ export interface ConfigOption {
   configType?: string; // Some parts use configType
 }
 
-const STORAGE_KEY = 'dyeing_config';
 
-export const fetchAllConfig = async (): Promise<Record<string, ConfigOption[]>> => {
-  const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-  return data;
+export const fetchAllConfig = async (): Promise<ConfigOption[]> => {
+  try {
+    const response = await api.get<{
+      success: boolean;
+      data: ConfigOption[];
+    }>('/api/config');
+    return response.data.success ? response.data.data : [];
+  } catch (error) {
+    console.error('Error fetching config:', error);
+    return [];
+  }
 };
 
 export const fetchConfigByType = async (type: string): Promise<ConfigOption[]> => {
@@ -17,36 +27,66 @@ export const fetchConfigByType = async (type: string): Promise<ConfigOption[]> =
   return data[type] || [];
 };
 
-export const createConfigOption = async (type: string, value: string): Promise<void> => {
-  const data = await fetchAllConfig();
-  if (!data[type]) data[type] = [];
-  data[type].push({ 
-    id: Math.random().toString(36).substr(2, 9), 
-    type: type, 
-    optionValue: value,
-    configType: type 
-  });
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+
+
+export const createConfigOption = async (
+  type: string,
+  value: string
+): Promise<ConfigOption | null> => {
+  try {
+    const response = await api.post<{
+      success: boolean;
+      data: ConfigOption;
+      message: string;
+    }>('/api/config', {
+      configType: type,
+      optionValue: value,
+    });
+
+    return response.data.success ? response.data.data : null;
+  } catch (error) {
+    console.error('Error creating config option:', error);
+    return null;
+  }
 };
 
-export const updateConfigOption = async (id: string, update: { optionValue: string }): Promise<void> => {
-  const data = await fetchAllConfig();
-  Object.keys(data).forEach(key => {
-    const idx = data[key].findIndex(o => o.id === id);
-    if (idx !== -1) {
-      data[key][idx].optionValue = update.optionValue;
-    }
-  });
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+
+
+export const updateConfigOption = async (
+  id: number,
+  update: { optionValue: string }
+): Promise<boolean> => {
+  try {
+    const response = await api.patch<{
+      success: boolean;
+      data: any;
+    }>(`/api/config/${id}`, update);
+
+    return response.data.success;
+  } catch (error) {
+    console.error('Error updating config option:', error);
+    return false;
+  }
 };
 
-export const deleteConfigOption = async (id: any): Promise<void> => {
-  const data = await fetchAllConfig();
-  Object.keys(data).forEach(key => {
-    data[key] = data[key].filter(o => o.id !== id);
-  });
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+
+export const deleteConfigOption = async (
+  id: number
+): Promise<boolean> => {
+  try {
+    const response = await api.delete<{
+      success: boolean;
+    }>(`/api/config/${id}`);
+
+    return response.data.success;
+  } catch (error) {
+    console.error('Error deleting config option:', error);
+    return false;
+  }
 };
+
+
+
 
 export const sendWhatsAppReport = async (reportDate: string): Promise<{ success: boolean; message: string }> => {
   console.log("Mock WhatsApp report sent for", reportDate);
