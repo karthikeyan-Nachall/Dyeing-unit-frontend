@@ -49,13 +49,35 @@ export function Config() {
   useEffect(() => { loadConfig() }, [])
 
   const loadConfig = async () => {
-    try {
-      setLoading(true)
-      const data = await fetchAllConfig()
-      setConfig(data)
-    } catch (err) { console.error(err) } finally { setLoading(false) }
-  }
+  try {
+    setLoading(true);
 
+    const data = await fetchAllConfig();
+
+    if (!Array.isArray(data)) {
+      console.error('Invalid data format:', data);
+      return;
+    }
+
+    const grouped: Record<string, ConfigOption[]> = {};
+
+    data.forEach(item => {
+      const key = item.configType;
+
+      if (!grouped[key]) {
+        grouped[key] = [];
+      }
+
+      grouped[key].push(item);
+    });
+
+    setConfig(grouped);
+  } catch (err) {
+    console.error(err);
+  } finally {
+    setLoading(false);
+  }
+};
   const handleAdd = async (type: 'machine' | 'customer' | 'whatsapp_phone') => {
     const value = newValues[type].trim()
     if (!value) return
@@ -83,7 +105,9 @@ export function Config() {
   const handleSaveEdit = async () => {
     if (!editingOption || !editValue.trim()) return
     try {
-      await updateConfigOption(editingOption.id, { optionValue: editValue.trim() })
+      await updateConfigOption(editingOption.id, {
+  optionValue: editValue.trim(),
+});
       setIsEditDialogOpen(false)
       setEditingOption(null)
       setEditValue("")

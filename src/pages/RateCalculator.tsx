@@ -5,7 +5,7 @@ import { useToast } from '../components/Toast';
 import {
   customerService,
   colorService,
-  labService,
+  mlrService,
   rateCalculatorService,
   processStageService,
   chemicalService,
@@ -15,7 +15,7 @@ import {
 import type {
   CustomerMaster,
   ColorMaster,
-  LabMaster,
+  MlrMaster,
   ProcessStageMaster,
   ChemicalMaster,
   DyeMaster,
@@ -33,13 +33,19 @@ import {
   ChevronDown,
   ChevronUp,
   Eye,
-  X
+  X,
+  History,
+  Clock,
+  Pencil,
+  Search
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import RateCalculatorPreview from '../components/RateCalculatorPreview';
 import SearchableItemSelect from '../components/SearchableItemSelect';
+import RecipeEditor from '../components/RecipeEditor';
+import type { StageData as EditorStageData } from '../components/RecipeEditor';
 import type { SelectOption } from '../components/SearchableItemSelect';
 
 function normalizeOrderColorIds(raw: unknown): number[] {
@@ -47,14 +53,13 @@ function normalizeOrderColorIds(raw: unknown): number[] {
   return raw.map((x) => Number(x)).filter((n) => !Number.isNaN(n));
 }
 
-/** Union of colors from orders: persisted color_master_ids plus lab-linked color. */
+/** Union of colors from orders: persisted color_master_ids plus mlr-linked color. */
 function colorMasterIdsFromOrders(orders: Order[]): number[] {
   const set = new Set<number>();
   for (const o of orders) {
     normalizeOrderColorIds((o as Order).colorMasterIds).forEach((id) => set.add(id));
-    const labC =
-      o.labMaster?.colorMaster?.colorMasterId ?? o.labMaster?.colorMasterId;
-    if (labC != null) set.add(Number(labC));
+    const mlrC = o.mlrMaster?.colorMasterId;
+    if (mlrC != null) set.add(Number(mlrC));
   }
   return Array.from(set).sort((a, b) => a - b);
 }
@@ -83,7 +88,7 @@ export default function RateCalculator() {
   /* dropdown data */
   const [customers, setCustomers] = useState<CustomerMaster[]>([]);
   const [colors, setColors] = useState<ColorMaster[]>([]);
-  const [labs, setLabs] = useState<LabMaster[]>([]);
+  const [mlrs, setMlrs] = useState<MlrMaster[]>([]);
 
   const [chemicals, setChemicals] = useState<ChemicalMaster[]>([]);
   const [dyes, setDyes] = useState<DyeMaster[]>([]);
@@ -93,7 +98,7 @@ export default function RateCalculator() {
   const [customerId, setCustomerId] = useState<string>('');
   const [customerOrders, setCustomerOrders] = useState<Order[]>([]);
   const [selectedColorId, setSelectedColorId] = useState<number | null>(null);
-  const [selectedLabId, setSelectedLabId] = useState<number | null>(null);
+  const [selectedMlrId, setSelectedMlrId] = useState<number | null>(null);
 
   /* editable stages state */
   const [stages, setStages] = useState<StageData[]>([]);
@@ -102,12 +107,54 @@ export default function RateCalculator() {
   /* loading state */
   const [calculating, setCalculating] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  const [showQuoHistory, setShowQuoHistory] = useState(false);
+  const [previewingQuo, setPreviewingQuo] = useState<Order | null>(null);
+  const [editingQuoId, setEditingQuoId] = useState<number | null>(null);
+  const [pendingQuoToLoad, setPendingQuoToLoad] = useState<Order | null>(null);
+  const [showEditChoice, setShowEditChoice] = useState(false);
+  const [saveAsNewAfterEdit, setSaveAsNewAfterEdit] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editModalStages, setEditModalStages] = useState<EditorStageData[]>([]);
+  const [editModalOrder, setEditModalOrder] = useState<Order | null>(null);
+  const [quoSearchTerm, setQuoSearchTerm] = useState('');
+
+  const formatDate = (dateStr?: string) => {
+    if (!dateStr) return '—';
+    return new Date(dateStr).toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+    });
+  };
+
+  const loadCustomerOrders = async (custId: number) => {
+    setLoadingOrders(true);
+    try {
+      const ords = await orderService.getAll({
+        where: { customerId: custId },
+        include: [
+          { relation: 'customer' },
+          {
+            relation: 'mlrMaster',
+            scope: { include: [{ relation: 'colorMaster' }] }
+          }
+        ]
+      });
+      setCustomerOrders(ords);
+      return ords;
+    } catch (err) {
+      console.error('Failed to fetch orders:', err);
+      return [];
+    } finally {
+      setLoadingOrders(false);
+    }
+  };
+
 
   /* load master data */
   useEffect(() => {
     customerService.getAll().then(data => setCustomers(data.filter(x => x.isActive !== false))).catch(() => { });
     colorService.getAll().then(data => setColors(data.filter(x => x.isActive !== false))).catch(() => { });
-    labService.getAll().then(data => setLabs(data.filter(x => x.isActive !== false))).catch(() => { });
+    mlrService.getAll().then(data => setMlrs(data.filter(x => x.isActive !== false))).catch(() => { });
 
     // Fetch newly required masters for dynamic editing
     chemicalService.getAll({ order: ['chemicalName ASC'], include: [{ relation: 'brand' }] }).then(data => setChemicals(data.filter(x => x.isActive !== false))).catch(() => { });
@@ -118,32 +165,30 @@ export default function RateCalculator() {
   /* Fetch orders when customer changes */
   useEffect(() => {
     if (customerId) {
-      setLoadingOrders(true);
-      orderService.getAll({
-        where: { customerId: Number(customerId) },
-        include: [
-          {
-            relation: 'labMaster',
-            scope: { include: [{ relation: 'colorMaster' }] }
-          }
-        ]
-      }).then((ords) => {
-        setCustomerOrders(ords);
-        if (ords.length === 0) {
-          addToast('warning', 'No orders found. Please create an order first.');
-        }
-        setLoadingOrders(false);
-      }).catch(() => {
-        setLoadingOrders(false);
-      });
+      loadCustomerOrders(Number(customerId));
     } else {
       setCustomerOrders([]);
     }
     setSelectedColorId(null);
-    setSelectedLabId(null);
-  }, [customerId, addToast]);
+    setSelectedMlrId(null);
+  }, [customerId]);
 
   const [loadingOrders, setLoadingOrders] = useState(false);
+  
+  /* Auto-select latest MLR when color changes */
+  useEffect(() => {
+    if (selectedColorId) {
+      const filteredMlrs = mlrs.filter(m => Number(m.colorMasterId) === Number(selectedColorId));
+      if (filteredMlrs.length > 0) {
+        const latestMlr = [...filteredMlrs].sort((a, b) => (b.id || 0) - (a.id || 0))[0];
+        setSelectedMlrId(latestMlr.id || null);
+      } else {
+        setSelectedMlrId(null);
+      }
+    } else {
+      setSelectedMlrId(null);
+    }
+  }, [selectedColorId, mlrs]);
 
   /** Colors available for the dropdown = union across this customer's orders (multi-color orders included). */
   const colorsFromCustomerOrders = useMemo(() => {
@@ -158,8 +203,8 @@ export default function RateCalculator() {
       addToast('error', 'Please select a customer');
       return;
     }
-    if (!selectedLabId) {
-      addToast('error', 'Please select a lab number');
+    if (!selectedMlrId) {
+      addToast('error', 'Please select an MLR number');
       return;
     }
 
@@ -168,7 +213,7 @@ export default function RateCalculator() {
     try {
       const payload: any = {
         customer_id: Number(customerId),
-        lab_master_id: selectedLabId
+        mlr_id: selectedMlrId
       };
 
       const data = await rateCalculatorService.calculate(payload as Parameters<typeof rateCalculatorService.calculate>[0]);
@@ -211,6 +256,125 @@ export default function RateCalculator() {
     }
   };
 
+  const [savingQuotation, setSavingQuotation] = useState(false);
+  const getQuotationPayload = () => ({
+    customerId: Number(customerId),
+    colorMasterIds: selectedColorId ? [selectedColorId] : [],
+    mlrId: selectedMlrId!,
+    totalCost: grandTotal,
+    costBreakdown: computedStages.map(s => ({
+      stage: s.stageName,
+      cost: s.stageTotal
+    })),
+    recipe: stages
+  });
+  const handleSaveQuotation = async () => {
+    if (!customerId || !selectedMlrId) return;
+
+    if (editingQuoId && !saveAsNewAfterEdit) {
+      performUpdateQuotation();
+    } else {
+      performSaveNewQuotation();
+    }
+  };
+
+  const performSaveNewQuotation = async (passedStages?: any[]) => {
+    setSavingQuotation(true);
+    setShowEditChoice(false);
+    try {
+      const payload = {
+        ...getQuotationPayload(),
+        recipe: passedStages || stages
+      };
+      await orderService.createQuotation(payload);
+      addToast('success', 'Quotation saved as a new record');
+      if (customerId) loadCustomerOrders(Number(customerId));
+      // Reset edit mode after saving as new
+      setEditingQuoId(null);
+      setSaveAsNewAfterEdit(false);
+    } catch (err: any) {
+      addToast('error', 'Failed to save quotation');
+    } finally {
+      setSavingQuotation(false);
+    }
+  };
+
+  const performUpdateQuotation = async (passedStages?: any[]) => {
+    if (!editingQuoId) return;
+    setSavingQuotation(true);
+    setShowEditChoice(false);
+    try {
+      const payload = {
+        ...getQuotationPayload(),
+        recipe: passedStages || stages
+      };
+      await orderService.patch(editingQuoId, payload as any);
+      addToast('success', 'Quotation updated successfully');
+      if (customerId) loadCustomerOrders(Number(customerId));
+    } catch (err: any) {
+      addToast('error', 'Failed to update quotation');
+    } finally {
+      setSavingQuotation(false);
+    }
+  };
+
+  const handleLoadQuotation = (q: Order) => {
+    if (!q.recipe || !Array.isArray(q.recipe)) {
+      addToast('error', 'No recipe data found in this quotation');
+      return;
+    }
+    setPendingQuoToLoad(q);
+    setShowEditChoice(true);
+  };
+
+  const confirmLoadAndOption = (asNew: boolean) => {
+    const q = pendingQuoToLoad;
+    if (!q) return;
+
+    setEditingQuoId(q.id!);
+    setSaveAsNewAfterEdit(asNew);
+    setEditModalStages(JSON.parse(JSON.stringify(q.recipe)));
+    setEditModalOrder(q);
+    
+    setIsEditModalOpen(true);
+    setShowQuoHistory(false);
+    setShowEditChoice(false);
+    setPendingQuoToLoad(null);
+    addToast('success', `Editing quotation: ${q.orderNo}`);
+  };
+
+  const handleModalSave = async (updatedStages: EditorStageData[], totals: any) => {
+    if (!editingQuoId) return;
+    setSavingQuotation(true);
+    try {
+      const payload = {
+        customerId: editModalOrder?.customerId || Number(customerId),
+        colorMasterIds: editModalOrder?.colorMasterIds || [],
+        mlrId: editModalOrder?.mlrId || 0,
+        totalCost: totals.grandTotal,
+        costBreakdown: updatedStages.map(s => ({ stage: s.stageName, cost: (s as any).stageTotal })),
+        recipe: updatedStages
+      };
+
+      if (saveAsNewAfterEdit) {
+        await orderService.createQuotation(payload as any);
+        addToast('success', 'Quotation duplicated successfully');
+      } else {
+        await orderService.patch(editingQuoId, payload as any);
+        addToast('success', 'Quotation updated successfully');
+      }
+
+      setIsEditModalOpen(false);
+      setEditingQuoId(null);
+      if (customerId) loadCustomerOrders(Number(customerId));
+    } catch (err) {
+      addToast('error', 'Failed to save quotation changes');
+    } finally {
+      setSavingQuotation(false);
+    }
+  };
+
+
   /* ═══ Dynamic Stage Operations ═══ */
 
   const handleAddStage = () => {
@@ -227,143 +391,21 @@ export default function RateCalculator() {
     setStages(prev => prev.filter(s => s.id !== id));
   };
 
-  const toggleStageCollapse = (id: string) => {
-    setStages(prev => prev.map(s => s.id === id ? { ...s, collapsed: !s.collapsed } : s));
-  };
+  const getMlrCode = () => {
+    if (!selectedMlrId) return 'N/A';
+    const mlr = mlrs.find(m => m.id === selectedMlrId);
+    return mlr?.mlrCode || '—';
+  }
 
-  const handleAddRow = (stageId: string) => {
-    setStages(prev => prev.map(s => {
-      if (s.id === stageId) {
-        return {
-          ...s,
-          items: [...s.items, {
-            id: `item_${Date.now()}`,
-            type: 'chemical',
-            itemId: 0,
-            itemName: '',
-            percentage: '',
-            quantity: '',
-            rate: ''
-          }]
-        };
-      }
-      return s;
-    }));
-  };
-
-  const handleRemoveRow = (stageId: string, itemId: string) => {
-    setStages(prev => prev.map(s => {
-      if (s.id === stageId) {
-        return { ...s, items: s.items.filter(i => i.id !== itemId) };
-      }
-      return s;
-    }));
-  };
-
-  const handleItemChange = (stageId: string, itemId: string, field: keyof UsageItem, value: any) => {
-    setStages(prev => prev.map(s => {
-      if (s.id === stageId) {
-        const newItems = s.items.map(i => {
-          if (i.id === itemId) {
-            const updated = { ...i, [field]: value };
-
-            // Auto update Rate and ItemName if item selected changes
-            if (field === 'itemId') {
-              const id = Number(value);
-              if (updated.type === 'chemical') {
-                const chem = chemicals.find(c => c.chemicalId === id);
-                if (chem) {
-                  updated.rate = chem.baseRate || '';
-                  updated.itemName = chem.chemicalName;
-                }
-              } else {
-                const dye = dyes.find(d => d.dyeId === id);
-                if (dye) {
-                  updated.rate = dye.baseRate || '';
-                  updated.itemName = dye.dyeName;
-                }
-              }
-            } else if (field === 'type') {
-              updated.itemId = 0;
-              updated.itemName = '';
-              updated.rate = '';
-            }
-
-            return updated;
-          }
-          return i;
-        });
-        return { ...s, items: newItems };
-      }
-      return s;
-    }));
-  };
-
-  const handleStageNameChange = (stageId: string, value: string) => {
-    const selectedStage = allProcessStages.find(s => s.stageId === Number(value));
-    setStages(prev => prev.map(s => {
-      if (s.id === stageId) {
-        return {
-          ...s,
-          stageId: selectedStage?.stageId || 0,
-          stageName: selectedStage?.stageName || 'Existing Stage'
-        };
-      }
-      return s;
-    }));
-  };
-
-  /* ═══ Keyboard Navigation for Spreadsheet ═══ */
-  const handleKeyDown = (e: React.KeyboardEvent, stageId: string, itemIdx: number, fieldName: string) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      // Move down to the same column in the next row
-      const nextId = `${stageId}-${itemIdx + 1}-${fieldName}`;
-      const nextEl = document.getElementById(nextId);
-
-      if (nextEl) {
-        nextEl.focus();
-      } else {
-        // End of column, add a new row automatically
-        handleAddRow(stageId);
-        setTimeout(() => {
-          document.getElementById(nextId)?.focus();
-        }, 50);
-      }
-    }
-  };
-
-
-  /* ═══ Smart Stage Selection Logic ═══ */
-  const selectedStageIds = useMemo(() => {
-    return stages.map(s => s.stageId).filter(Boolean) as number[];
-  }, [stages]);
-
-  /* ═══ Searchable Dropdown Options ═══ */
-  const chemicalOptions: SelectOption[] = useMemo(() =>
-    chemicals.map(c => ({
-      id: c.chemicalId || 0,
-      name: c.chemicalName,
-      brandName: c.brand?.brandName,
-      code: c.chemicalCode,
-    })),
-    [chemicals]
-  );
-
-  const dyeOptions: SelectOption[] = useMemo(() =>
-    dyes.map(d => ({
-      id: d.dyeId || 0,
-      name: d.dyeName,
-      brandName: d.brand?.brandName,
-      code: d.dyeCode,
-    })),
-    [dyes]
-  );
-
-
+  const getCustomerName = () => {
+    return customers.find(c => c.customerId === Number(customerId))?.customerName || 'N/A';
+  }
+  const getColorName = () => {
+    if (!selectedColorId) return 'N/A';
+    return colors.find(c => c.colorMasterId === selectedColorId)?.colorName || 'N/A';
+  }
 
   /* ═══ Real-Time Derived Calculations ═══ */
-
   const computedStages = useMemo(() => {
     return stages.map(stage => {
       let stageChemCost = 0;
@@ -394,21 +436,6 @@ export default function RateCalculator() {
   const totalDyeCost = computedStages.reduce((sum, s) => sum + s.stageDyeCost, 0);
   const grandTotal = totalChemicalCost + totalDyeCost;
 
-  /* ═══ Export & Preview Logic ═══ */
-  const getCustomerName = () => {
-    return customers.find(c => c.customerId === Number(customerId))?.customerName || 'N/A';
-  }
-  const getColorName = () => {
-    if (!selectedColorId) return 'N/A';
-    return colors.find(c => c.colorMasterId === selectedColorId)?.colorName || 'N/A';
-  }
-
-  const getLabCode = () => {
-    if (!selectedLabId) return 'N/A';
-    const lab = labs.find(l => l.labMasterId === selectedLabId);
-    return lab?.labCode || lab?.labName || 'N/A';
-  }
-
   const formatExportNumber = (num: number) => num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   const exportToExcel = () => {
@@ -421,7 +448,7 @@ export default function RateCalculator() {
       wsData.push(["Email: contact@Ganapathyprocess.com", "", "", "", "", ""]);
       wsData.push([]);
       wsData.push(["Rate Calculation Recipe", "", "", "", "", ""]);
-      wsData.push(["Customer:", getCustomerName(), "", "Color:", getColorName(), "Lab No:", getLabCode()]);
+      wsData.push(["Customer:", getCustomerName(), "", "Color:", getColorName(), "MLR No:", getMlrCode()]);
       wsData.push([]);
 
       wsData.push(["Stage Name", "Type", "Item Name", "Quantity (KG)", "Rate (Rs)", "Amount (Rs)"]);
@@ -507,7 +534,7 @@ export default function RateCalculator() {
       doc.setFont("helvetica", "normal");
       doc.text(`Customer: ${getCustomerName()}`, 14, 45);
       doc.text(`Color: ${getColorName()}`, 14, 50);
-      doc.text(`Lab No: ${getLabCode()}`, 14, 55);
+      doc.text(`MLR No: ${getMlrCode()}`, 14, 55);
 
       const tableColumn = ["Stage / Type", "Item Name", "Quantity (KG)", "Rate (Rs)", "Amount (Rs)"];
       const tableRows: any[][] = [];
@@ -585,13 +612,13 @@ export default function RateCalculator() {
   };
 
 
-  /* build color/lab options */
-  const colorLabOptions: { value: string; label: string; group: string }[] = [
+  /* build color/mlr options */
+  const colorMlrOptions: { value: string; label: string; group: string }[] = [
     ...colors.map((c) => ({ value: c.colorName, label: c.colorName, group: 'Colors' })),
-    ...labs.map((l) => ({
-      value: l.labCode || l.labName || String(l.labMasterId),
-      label: `${l.labCode || l.labName} ${l.colorMaster?.colorName ? '(' + l.colorMaster.colorName + ')' : ''}`,
-      group: 'Labs',
+    ...mlrs.map((m) => ({
+      value: String(m.id),
+      label: `${m.mlrCode} ${m.colorMaster?.colorName ? '(' + m.colorMaster.colorName + ')' : ''}`,
+      group: 'MLRs',
     })),
   ];
 
@@ -616,17 +643,17 @@ export default function RateCalculator() {
             {/* Calculation Parameters */}
             <div className="rc-params-card">
               <div className="rc-params-header">
-                <div className="rc-params-title">
-                  <BarChart3 size={22} color="var(--color-primary)" />
+                <div className="rc-params-title" style={{ color: '#1e293b', fontWeight: 800 }}>
+                  <BarChart3 size={20} />
                   Calculation Parameters
                 </div>
-                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600 }}>Recipe Config</span>
+                <span style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 800 }}>Recipe Config</span>
               </div>
 
-              <div className="rc-params-grid">
+              <div className="rc-params-grid" style={{ padding: '24px', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 180px', gap: '20px', alignItems: 'end' }}>
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Select Customer</label>
-                  <select className="form-select" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+                  <label className="form-label" style={{ color: '#94a3b8', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', marginBottom: '8px', display: 'block' }}>Select Customer</label>
+                  <select className="form-select" value={customerId} onChange={(e) => setCustomerId(e.target.value)} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '10px 12px', fontSize: '14px', fontWeight: 600, color: '#1e293b' }}>
                     <option value="">Select Customer</option>
                     {customers.map((c) => (
                       <option key={c.customerId} value={c.customerId}>{c.customerName}</option>
@@ -634,15 +661,16 @@ export default function RateCalculator() {
                   </select>
                 </div>
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Color Selection</label>
+                  <label className="form-label" style={{ color: '#94a3b8', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', marginBottom: '8px', display: 'block' }}>Color Selection</label>
                   <select
                     className="form-select"
                     value={selectedColorId || ''}
                     onChange={(e) => {
                       setSelectedColorId(Number(e.target.value));
-                      setSelectedLabId(null);
+                      setSelectedMlrId(null);
                     }}
                     disabled={customerOrders.length === 0}
+                    style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '10px 12px', fontSize: '14px', fontWeight: 600, color: '#1e293b' }}
                   >
                     <option value="">Select Color</option>
                     {colorsFromCustomerOrders.map((c) => (
@@ -653,36 +681,52 @@ export default function RateCalculator() {
                   </select>
                 </div>
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Lab Number</label>
+                  <label className="form-label" style={{ color: '#94a3b8', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', marginBottom: '8px', display: 'block' }}>Lab Number</label>
                   <select
                     className="form-select"
-                    value={selectedLabId || ''}
-                    onChange={(e) => setSelectedLabId(Number(e.target.value))}
+                    value={selectedMlrId || ''}
+                    onChange={(e) => setSelectedMlrId(Number(e.target.value))}
                     disabled={!selectedColorId}
+                    style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '10px 12px', fontSize: '14px', fontWeight: 600, color: '#1e293b' }}
                   >
-                    <option value="">{selectedColorId ? 'Select Lab' : 'Select color first...'}</option>
-                    {labs.filter(l => l.colorMasterId === selectedColorId).map((l) => (
-                      <option key={l.labMasterId} value={l.labMasterId}>{l.labCode || l.labName}</option>
+                    <option value="">{selectedColorId ? 'Select MLR' : 'Select color first...'}</option>
+                    {mlrs.filter(m => m.colorMasterId === selectedColorId).map((m) => (
+                      <option key={m.id} value={m.id}>{m.mlrCode}</option>
                     ))}
                   </select>
                 </div>
                  <button
-                className="rc-calculate-btn"
-                onClick={handleCalculate}
-                disabled={calculating}
-              >
-                {calculating ? (
-                  <>
-                    <div className="spinner spinner-sm" style={{ borderTopColor: '#fff', borderColor: 'rgba(255,255,255,0.3)' }} />
-                    Calculating...
-                  </>
-                ) : (
-                  <>
-                    <Calculator size={20} />
-                   CALCULATE
-                  </>
-                )}
-              </button>
+                  className="rc-calculate-btn"
+                  onClick={handleCalculate}
+                  disabled={calculating}
+                  style={{ 
+                    background: '#1e293b', 
+                    color: '#ffffff', 
+                    border: 'none', 
+                    borderRadius: '8px', 
+                    padding: '0 24px', 
+                    height: '46px', 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'center', 
+                    gap: '12px',
+                    fontSize: '14px',
+                    fontWeight: 800,
+                    letterSpacing: '0.5px',
+                    textTransform: 'uppercase',
+                    cursor: 'pointer',
+                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+                  }}
+                >
+                  {calculating ? (
+                    '...'
+                  ) : (
+                    <>
+                      <Calculator size={20} />
+                      CALCULATE
+                    </>
+                  )}
+                </button>
               </div>
 
              
@@ -691,203 +735,28 @@ export default function RateCalculator() {
             {/* Loading State */}
             {calculating && <LoadingSpinner />}
 
-            {/* Editable Stages Sections */}
+            {/* New Calculation Results & Spreadsheet */}
             {hasCalculated && (
-              <div className="stages-container">
-                {computedStages.length === 0 ? (
-                  <div className="empty-state">
-                    <p>No process stages loaded.</p>
-                    <button className="btn btn-primary" style={{ marginTop: '16px' }} onClick={handleAddStage}>
-                      <Plus size={16} /> Add Process Stage
-                    </button>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                    {computedStages.map((stage, idx) => (
-                      <div key={stage.id} className="rc-stage-card card" style={{ padding: 0, overflow: 'hidden', animationDelay: `${idx * 100}ms` }}>
-
-                        {/* Stage Header */}
-                        <div
-                          className="stage-header"
-                          style={{
-                            padding: '16px 20px',
-                            background: '#f8fafc',
-                            borderBottom: stage.collapsed ? 'none' : '1px solid var(--color-border)',
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            cursor: 'pointer'
-                          }}
-                          onClick={() => toggleStageCollapse(stage.id)}
-                        >
-                          <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                            <select
-                              className="form-select"
-                              value={stage.stageId || ""}
-                              onChange={e => handleStageNameChange(stage.id, e.target.value)}
-                              style={{ margin: 0, padding: '4px 8px', fontSize: '16px', fontWeight: 600, width: '300px' }}
-                            >
-                              <option value="" disabled>Select Process Stage</option>
-                              {allProcessStages
-                                // Filter out stages selected elsewhere (but keep own selection visible)
-                                .filter(ps => !selectedStageIds.includes(ps.stageId!) || ps.stageId === stage.stageId)
-                                .map(ps => (
-                                  <option key={ps.stageId} value={ps.stageId}>{ps.stageName}</option>
-                                ))
-                              }
-                            </select>
-
-                            <div className="rc-stage-badges">
-                              {stage.stageChemicalCost > 0 && (
-                                <span className="rc-stage-badge">Chemicals: {formatCurrency(stage.stageChemicalCost)}</span>
-                              )}
-                              {stage.stageDyeCost > 0 && (
-                                <span className="rc-stage-badge">Dyes: {formatCurrency(stage.stageDyeCost)}</span>
-                              )}
-                            </div>
-                          </div>
-
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                            <span className="badge" style={{ backgroundColor: '#e2e8f0', color: '#475569' }}>
-                              {stage.items.length} Items
-                            </span>
-                            {stage.collapsed ? <ChevronDown size={20} color="#64748b" /> : <ChevronUp size={20} color="#64748b" />}
-                            <button className="action-btn danger" style={{ marginLeft: '8px' }} onClick={(e) => { e.stopPropagation(); handleRemoveStage(stage.id); }} title="Remove Stage">
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Stage Content */}
-                        {!stage.collapsed && (
-                          <div className="stage-body">
-                            {stage.items.length > 0 ? (
-                              <table className="spreadsheet-table">
-                                <thead>
-                                  <tr>
-                                    <th style={{ width: '120px' }}>Type</th>
-                                    <th>Item</th>
-                                    <th style={{ width: '80px' }}>%</th>
-                                    <th style={{ width: '100px' }}>Qty (KG)</th>
-                                    <th style={{ width: '100px' }}>Rate (₹)</th>
-                                    <th style={{ width: '120px', textAlign: 'right', paddingRight: '16px' }}>Amount (₹)</th>
-                                    <th style={{ width: '40px', textAlign: 'center' }}></th>
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {stage.items.map((item, itemIdx) => (
-                                    <tr key={item.id}>
-                                      <td>
-                                        <select
-                                          className="spreadsheet-input"
-                                          id={`${stage.id}-${itemIdx}-type`}
-                                          value={item.type}
-                                          onChange={(e) => handleItemChange(stage.id, item.id, 'type', e.target.value)}
-                                          onKeyDown={e => handleKeyDown(e, stage.id, itemIdx, 'type')}
-                                        >
-                                          <option value="chemical">Chemical</option>
-                                          <option value="dye">Dye</option>
-                                        </select>
-                                      </td>
-                                      <td>
-                                        <SearchableItemSelect
-                                          options={item.type === 'chemical' ? chemicalOptions : dyeOptions}
-                                          value={item.itemId}
-                                          onChange={(id, name) => {
-                                            handleItemChange(stage.id, item.id, 'itemId', id);
-                                          }}
-                                          placeholder={`Select ${item.type === 'dye' ? 'Dye' : 'Chemical'}`}
-                                          id={`${stage.id}-${itemIdx}-item`}
-                                          onKeyDown={e => handleKeyDown(e, stage.id, itemIdx, 'item')}
-                                        />
-                                      </td>
-                                      <td>
-                                        <input
-                                          type="number"
-                                          className="spreadsheet-input"
-                                          id={`${stage.id}-${itemIdx}-pct`}
-                                          placeholder="—"
-                                          value={item.percentage}
-                                          onChange={(e) => handleItemChange(stage.id, item.id, 'percentage', e.target.value)}
-                                          onKeyDown={e => handleKeyDown(e, stage.id, itemIdx, 'pct')}
-                                        />
-                                      </td>
-                                      <td>
-                                        <input
-                                          type="number"
-                                          className="spreadsheet-input"
-                                          id={`${stage.id}-${itemIdx}-qty`}
-                                          placeholder="0.00"
-                                          value={item.quantity}
-                                          onChange={(e) => handleItemChange(stage.id, item.id, 'quantity', e.target.value)}
-                                          onKeyDown={e => handleKeyDown(e, stage.id, itemIdx, 'qty')}
-                                        />
-                                      </td>
-                                      <td>
-                                        <input
-                                          type="number"
-                                          className="spreadsheet-input"
-                                          id={`${stage.id}-${itemIdx}-rate`}
-                                          placeholder="0.00"
-                                          value={item.rate}
-                                          onChange={(e) => handleItemChange(stage.id, item.id, 'rate', e.target.value)}
-                                          onKeyDown={e => handleKeyDown(e, stage.id, itemIdx, 'rate')}
-                                        />
-                                      </td>
-                                      <td style={{ textAlign: 'right', fontWeight: 600, paddingRight: '16px', fontSize: '13px' }}>
-                                        {formatNumber(item.amount)}
-                                      </td>
-                                      <td style={{ textAlign: 'center' }}>
-                                        <button
-                                          className="action-btn danger"
-                                          style={{ width: '24px', height: '24px', padding: 0 }}
-                                          title="Remove Row"
-                                          onClick={() => handleRemoveRow(stage.id, item.id)}
-                                        >
-                                          <Trash2 size={14} />
-                                        </button>
-                                      </td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            ) : (
-                              <div style={{ padding: '20px' }}>
-                                <p style={{ color: '#64748b', fontSize: '14px' }}>No items in this stage.</p>
-                              </div>
-                            )}
-
-                            <div style={{ padding: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                              <button
-                                className="btn btn-secondary"
-                                style={{ fontSize: '13px', padding: '6px 12px' }}
-                                onClick={() => {
-                                  handleAddRow(stage.id);
-                                  setTimeout(() => {
-                                    document.getElementById(`${stage.id}-${stage.items.length}-type`)?.focus();
-                                  }, 50);
-                                }}
-                              >
-                                <Plus size={16} /> Add Chemical/Dye
-                              </button>
-
-                              <div className="rc-stage-total" style={{ margin: 0, background: 'transparent' }}>
-                                <span className="rc-stage-total-label">Stage Total</span>
-                                <span className="rc-stage-total-value">{formatCurrency(stage.stageTotal)}</span>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-
-                    <div style={{ display: 'flex', justifyContent: 'center', marginTop: '8px' }}>
-                      <button className="btn btn-secondary" onClick={handleAddStage}>
-                        <Plus size={16} /> Add Another Process Stage
-                      </button>
-                    </div>
-                  </div>
-                )}
+              <div className="calculation-results" style={{ marginTop: '24px' }}>
+                <RecipeEditor
+                  initialStages={stages as any}
+                  chemicals={chemicals}
+                  dyes={dyes}
+                  allProcessStages={allProcessStages}
+                  customerName={getCustomerName()}
+                  colorName={getColorName()}
+                  mlrCode={getMlrCode()}
+                  onSave={(updatedStages) => {
+                    performSaveNewQuotation(updatedStages);
+                  }}
+                  onCancel={() => {
+                    setStages([]);
+                    setHasCalculated(false);
+                  }}
+                  isSaving={savingQuotation}
+                  saveButtonText="Save as Quotation"
+                  showSummarySideBar={false}
+                />
               </div>
             )}
 
@@ -899,62 +768,67 @@ export default function RateCalculator() {
                   Ready to Calculate
                 </p>
                 <p style={{ fontSize: '13px' }}>
-                  Select a customer and color/lab to generate the dyeing recipe. You can customize the stages dynamically.
+                  Select a customer and color/MLR to generate the dyeing recipe. You can customize the stages dynamically.
                 </p>
               </div>
             )}
           </div>
 
-          {/* ═══ RIGHT: Cost Summary Sidebar ═══ */}
-          <div className='rc-cost-summary-main' style={{ display: 'flex', flexDirection: 'column', gap: '16px', position: 'sticky', top: '80px' }}> 
-            {/* Cost Summary */}
-            <div className="rc-cost-summary">
-              <div className="rc-cost-header">
-                <h3>Total Recipe Cost</h3>
-              </div>
-              <div className="rc-cost-body">
-                {hasCalculated ? (
-                  <>
-                    <div className="rc-cost-row">
-                      <span className="rc-cost-label">Chemical Cost</span>
-                      <span className="rc-cost-value">{formatCurrency(totalChemicalCost)}</span>
-                    </div>
-                    <div className="rc-cost-row">
-                      <span className="rc-cost-label">Dye Cost</span>
-                      <span className="rc-cost-value">{formatCurrency(totalDyeCost)}</span>
-                    </div>
-                    
-                    <hr className="rc-cost-divider" />
-                    <div className="rc-grand-total-label">Grand Total</div>
-                    <div className="rc-grand-total-value">
-                      {formatCurrency(grandTotal)}
-                      <span className="rc-grand-total-currency">INR</span>
-                    </div>
-                  </>
-                ) : (
-                  <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--color-text-muted)', fontSize: '13px' }}>
-                    <p>No calculation yet</p>
-                  </div>
-                )}
-              </div>
-            </div>
 
-            {/* Action Buttons */}
-            <div className="rc-sidebar-actions">
-              <button className="btn btn-secondary btn-full" disabled={!hasCalculated} onClick={() => setShowPreview(true)}>
-                <Eye size={16} /> Preview Recipe
-              </button>
-              <button className="btn btn-secondary btn-full" disabled={!hasCalculated} onClick={exportToPdf}>
-                <FileText size={16} /> Export to PDF
-              </button>
-              <button className="btn btn-success btn-full" disabled={!hasCalculated} onClick={exportToExcel}>
-                <FileSpreadsheet size={16} /> Export to Excel
-              </button>
+            {/* ═══ RIGHT: Sticky Actions & Summary ═══ */}
+            <div style={{ position: 'sticky', top: '80px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              
+              {/* Total Recipe Cost Summary */}
+              <div className="rc-summary-card" style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '16px', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}>
+                <div style={{ background: 'var(--color-primary)', color: '#fff', padding: '20px', textAlign: 'center' }}>
+                  <div style={{ textTransform: 'uppercase', fontSize: '11px', fontWeight: 700, letterSpacing: '1px', opacity: 0.8, marginBottom: '4px' }}>Total Recipe Cost</div>
+                  <div style={{ fontSize: '28px', fontWeight: 800 }}>{formatCurrency(grandTotal)}</div>
+                </div>
+                
+                <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid #f1f5f9' }}>
+                     <span style={{ color: '#64748b', fontSize: '13px', fontWeight: 500 }}>Chemical Cost</span>
+                     <span style={{ fontWeight: 700, color: '#1e293b' }}>{formatCurrency(totalChemicalCost)}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                     <span style={{ color: '#64748b', fontSize: '13px', fontWeight: 500 }}>Dye Cost</span>
+                     <span style={{ fontWeight: 700, color: '#1e293b' }}>{formatCurrency(totalDyeCost)}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="rc-sidebar-actions" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <button
+                  className="btn btn-primary btn-full"
+                  style={{ background: 'var(--color-success)', borderColor: 'var(--color-success)' }}
+                  onClick={handleSaveQuotation}
+                  disabled={savingQuotation || !hasCalculated}
+                >
+                  <Save size={16} /> {savingQuotation ? 'Saving...' : 'Save as Quotation'}
+                </button>
+                {customerId && (
+                  <button
+                    className="btn btn-secondary btn-full"
+                    onClick={() => setShowQuoHistory(true)}
+                  >
+                    <History size={16} /> Quotation History
+                  </button>
+                )}
+                <button className="btn btn-secondary btn-full" disabled={!hasCalculated} onClick={() => setShowPreview(true)}>
+                  <Eye size={16} /> Preview Recipe
+                </button>
+                <button className="btn btn-secondary btn-full" disabled={!hasCalculated} onClick={exportToPdf}>
+                  <FileText size={16} /> Export to PDF
+                </button>
+                <button className="btn btn-success btn-full" disabled={!hasCalculated} onClick={exportToExcel}>
+                  <FileSpreadsheet size={16} /> Export to Excel
+                </button>
+              </div>
             </div>
 
           </div>
         </div>
-      </div>
 
       {/* Preview Modal */}
       {showPreview && (
@@ -971,7 +845,7 @@ export default function RateCalculator() {
               <RateCalculatorPreview
                 customerName={getCustomerName()}
                 colorName={getColorName()}
-                labName=""
+                labCode={getMlrCode()}
                 computedStages={computedStages}
                 totalChemicalCost={totalChemicalCost}
                 totalDyeCost={totalDyeCost}
@@ -983,6 +857,261 @@ export default function RateCalculator() {
               <button className="btn btn-secondary" onClick={() => setShowPreview(false)}>Close</button>
               <button className="btn btn-secondary" onClick={exportToPdf}><FileText size={16} /> Export PDF</button>
               <button className="btn btn-success" onClick={exportToExcel}><FileSpreadsheet size={16} /> Export Excel</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quotation History Modal */}
+      {showQuoHistory && (
+        <div className="modal-overlay" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }} onClick={() => setShowQuoHistory(false)}>
+          <div className="modal-content" style={{ background: '#fff', borderRadius: '8px', width: '100%', maxWidth: '900px', maxHeight: '80vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)' }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 24px', borderBottom: '1px solid #e2e8f0' }}>
+              <h2 style={{ margin: 0, fontSize: '18px', display: 'flex', alignItems: 'center', gap: '8px' }}><History size={20} color="var(--color-primary)" /> Quotation History</h2>
+              <button onClick={() => setShowQuoHistory(false)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', color: '#64748b' }}>
+                <X size={24} />
+              </button>
+            </div>
+
+            <div style={{ padding: '16px 24px', borderBottom: '1px solid #f1f5f9', background: '#fcfdfe' }}>
+              <div style={{ position: 'relative', maxWidth: '300px' }}>
+                <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                <input 
+                  type="text" 
+                  placeholder="Filter by Quo No..." 
+                  value={quoSearchTerm}
+                  onChange={(e) => setQuoSearchTerm(e.target.value)}
+                  style={{ 
+                    width: '100%', 
+                    padding: '8px 12px 8px 36px', 
+                    fontSize: '14px', 
+                    borderRadius: '8px', 
+                    border: '1px solid #e2e8f0',
+                    outline: 'none'
+                  }}
+                />
+              </div>
+            </div>
+
+            <div style={{ overflowY: 'auto', padding: '16px', flex: 1 }}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Quo No</th>
+                    <th>Date</th>
+                    <th>RC No</th>
+                    <th>Colors</th>
+                    <th>Quoted Price</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(() => {
+                    const filtered = customerOrders
+                      .filter(o => o.orderType === 'QUOTATION')
+                      .filter(o => !quoSearchTerm || (o.orderNo && o.orderNo.toLowerCase().includes(quoSearchTerm.toLowerCase())));
+                    
+                    if (filtered.length === 0) {
+                      return (
+                        <tr>
+                          <td colSpan={6} className="empty-state">No matching quotations found.</td>
+                        </tr>
+                      );
+                    }
+
+                    return filtered.map((q) => (
+                      <tr key={q.id}>
+                        <td style={{ fontWeight: 700, color: 'var(--color-primary)' }}>{q.orderNo || '—'}</td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <Clock size={14} color="var(--color-primary)" />
+                            {formatDate(q.createdAt)}
+                          </div>
+                        </td>
+                        <td style={{ fontWeight: 600 }}>{q.mlrMaster?.mlrCode || 'RC-??'}</td>
+                        <td>{q.mlrMaster?.colorMaster?.colorName || '—'}</td>
+                        <td style={{ fontWeight: 800, color: 'var(--color-success)' }}>
+                          {formatCurrency(q.totalCost)}
+                        </td>
+                        <td>
+                          <div className="action-btns">
+                            <button 
+                              className="action-btn"
+                              title="Preview"
+                              onClick={() => setPreviewingQuo(q)}
+                            >
+                              <Eye size={16} />
+                            </button>
+                            <button 
+                              className="action-btn"
+                              title="Edit"
+                              onClick={() => handleLoadQuotation(q)}
+                            >
+                              <Pencil size={16} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ));
+                  })()}
+                </tbody>
+              </table>
+            </div>
+
+            <div style={{ padding: '16px 24px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', background: '#fff', borderRadius: '0 0 8px 8px' }}>
+              <button className="btn btn-secondary" onClick={() => setShowQuoHistory(false)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* History Preview Modal */}
+      {previewingQuo && (
+        <div className="modal-overlay" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
+          <div className="modal-content" style={{ background: '#fff', borderRadius: '8px', width: '100%', maxWidth: '1000px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)' }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 24px', borderBottom: '1px solid #e2e8f0' }}>
+              <h2 style={{ margin: 0, fontSize: '18px', display: 'flex', alignItems: 'center', gap: '8px' }}><Eye size={20} color="var(--color-primary)" /> Preview Quotation</h2>
+              <button onClick={() => setPreviewingQuo(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', color: '#64748b' }}>
+                <X size={24} />
+              </button>
+            </div>
+
+            <div style={{ overflowY: 'auto', padding: '16px', flex: 1, background: '#f8fafc' }}>
+               <RateCalculatorPreview
+                customerName={previewingQuo.customer?.customerName || 'N/A'}
+                colorName={previewingQuo.mlrMaster?.colorMaster?.colorName || 'N/A'}
+                labCode={previewingQuo.mlrMaster?.mlrCode || 'N/A'}
+                computedStages={(() => {
+                  const savedRecipe = previewingQuo.recipe as any[] || [];
+                  const savedBreakdown = (previewingQuo.costBreakdown as any[]) || [];
+                  
+                  return savedRecipe.map((stage, idx) => {
+                    const breakdown = savedBreakdown.find(cb => cb.stage === stage.stageName) || savedBreakdown[idx];
+                    
+                    return {
+                      id: stage.id || String(idx),
+                      stageName: stage.stageName,
+                      stageTotal: breakdown?.cost || 0,
+                      items: (stage.items || []).map((item: any) => ({
+                        ...item,
+                        // If amount is missing (older saves), estimate it for the preview
+                        amount: item.amount || (Number(item.quantity || 0) * Number(item.rate || 0))
+                      }))
+                    };
+                  });
+                })()}
+                totalChemicalCost={0} 
+                totalDyeCost={0}
+                grandTotal={previewingQuo.totalCost || 0}
+              />
+            </div>
+
+
+            <div style={{ padding: '16px 24px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', background: '#fff', borderRadius: '0 0 8px 8px' }}>
+              <button className="btn btn-secondary" onClick={() => setPreviewingQuo(null)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Quotation Choice Modal */}
+      {showEditChoice && (
+        <div className="modal-overlay" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.6)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', backdropFilter: 'blur(4px)' }}>
+          <div className="modal-content" style={{ background: '#fff', borderRadius: '16px', width: '100%', maxWidth: '500px', padding: '32px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)', border: '1px solid #e2e8f0' }}>
+            <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+              <div style={{ width: '64px', height: '64px', background: 'var(--color-bg)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
+                <Pencil size={32} color="var(--color-primary)" />
+              </div>
+              <h2 style={{ margin: 0, fontSize: '24px', fontWeight: 800, color: '#1e293b' }}>Edit Quotation</h2>
+              <p style={{ marginTop: '8px', color: '#64748b', fontSize: '15px' }}>
+                You are about to edit this quotation. Please choose how you want to proceed.
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <button 
+                className="btn btn-primary btn-full" 
+                style={{ justifyContent: 'flex-start', padding: '16px', height: 'auto', textAlign: 'left', background: 'var(--color-primary)', border: 'none' }}
+                onClick={() => confirmLoadAndOption(false)}
+              >
+                <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+                  <div style={{ padding: '10px', background: 'rgba(255,255,255,0.1)', borderRadius: '8px' }}>
+                    <Pencil size={20} />
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '16px' }}>Edit Current Quotation</div>
+                    <div style={{ fontWeight: 400, fontSize: '13px', opacity: 0.9 }}>Update the existing record with your changes.</div>
+                  </div>
+                </div>
+              </button>
+
+              <button 
+                className="btn btn-secondary btn-full" 
+                style={{ justifyContent: 'flex-start', padding: '16px', height: 'auto', textAlign: 'left', background: '#f1f5f9', border: '1px solid #e2e8f0', color: '#1e293b' }}
+                onClick={() => confirmLoadAndOption(true)}
+              >
+                <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+                  <div style={{ padding: '10px', background: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <Plus size={20} color="var(--color-primary)" />
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '16px' }}>Save as New Quotation</div>
+                    <div style={{ fontWeight: 400, fontSize: '13px', color: '#64748b' }}>Create a new separate record with your changes.</div>
+                  </div>
+                </div>
+              </button>
+
+              <button 
+                className="btn btn-secondary btn-full" 
+                style={{ marginTop: '8px' }}
+                onClick={() => {
+                  setShowEditChoice(false);
+                  setPendingQuoToLoad(null);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Edit Quotation Modal (The "Pop") */}
+      {isEditModalOpen && (
+        <div className="modal-overlay" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.7)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', backdropFilter: 'blur(8px)' }}>
+          <div className="modal-content" style={{ background: '#fff', borderRadius: '16px', width: '100%', maxWidth: '1200px', maxHeight: '95vh', display: 'flex', flexDirection: 'column', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '24px 32px', borderBottom: '1px solid #e2e8f0', background: 'var(--color-bg)', borderRadius: '16px 16px 0 0' }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: '22px', display: 'flex', alignItems: 'center', gap: '12px', color: 'var(--color-primary)' }}>
+                  <Pencil size={24} /> {saveAsNewAfterEdit ? 'Duplicating Quotation' : 'Editing Quotation'} — {editModalOrder?.orderNo}
+                </h2>
+                <p style={{ margin: '4px 0 0 36px', fontSize: '14px', color: '#64748b' }}>
+                  {saveAsNewAfterEdit 
+                    ? 'Creating a new version of this calculation. The original will remain unchanged.' 
+                    : 'Updating the existing quotation. Changes will be saved directly to the original record.'}
+                </p>
+              </div>
+              <button 
+                onClick={() => setIsEditModalOpen(false)} 
+                style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '50%', width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#64748b', transition: 'all 0.2s' }}
+              >
+                <X size={24} />
+              </button>
+            </div>
+
+            <div style={{ overflowY: 'auto', padding: '32px', flex: 1, background: '#f8fafc' }}>
+              <RecipeEditor
+                initialStages={editModalStages}
+                chemicals={chemicals}
+                dyes={dyes}
+                allProcessStages={allProcessStages}
+                customerName={editModalOrder?.customer?.customerName || customers.find(c => c.customerId === editModalOrder?.customerId)?.customerName}
+                colorName={editModalOrder?.mlrMaster?.colorMaster?.colorName}
+                mlrCode={editModalOrder?.mlrMaster?.mlrCode}
+                onSave={handleModalSave}
+                onCancel={() => setIsEditModalOpen(false)}
+                isSaving={savingQuotation}
+                saveButtonText={saveAsNewAfterEdit ? "Save as New Quotation" : "Update Existing Quotation"}
+              />
             </div>
           </div>
         </div>

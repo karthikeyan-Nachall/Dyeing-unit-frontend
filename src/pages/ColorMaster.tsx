@@ -130,7 +130,7 @@ export default function ColorMaster() {
         <div className="stats-row" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
           <StatCard label="Active Colors" value={totalCount} icon={<Palette />} />
           <StatCard label="Categories" value={new Set(colors.map(c => c.colorCategory).filter(Boolean)).size || 0} icon={<span style={{ fontSize: '18px' }}>🎨</span>} />
-          <StatCard label="With Lab Formulas" value={colors.filter(c => c.labMasters && c.labMasters.length > 0).length || '—'} icon={<span style={{ fontSize: '18px' }}>🧪</span>} />
+          <StatCard label="With Lab Formulas" value={colors.filter(c => c.mlrMasters && c.mlrMasters.length > 0).length || '—'} icon={<span style={{ fontSize: '18px' }}>🧪</span>} />
         </div>
 
         <div className="table-container">

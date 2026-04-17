@@ -21,7 +21,7 @@ export interface PreviewStage {
 interface RateCalculatorPreviewProps {
   customerName: string;
   colorName: string;
-  labName: string;
+  labCode: string;
   computedStages: PreviewStage[];
   totalChemicalCost: number;
   totalDyeCost: number;
@@ -31,7 +31,7 @@ interface RateCalculatorPreviewProps {
 export default function RateCalculatorPreview({
   customerName,
   colorName,
-  labName,
+  labCode,
   computedStages,
   totalChemicalCost,
   totalDyeCost,
@@ -39,13 +39,13 @@ export default function RateCalculatorPreview({
 }: RateCalculatorPreviewProps) {
   return (
     <div style={{ padding: '24px', background: '#fff', maxWidth: '900px', margin: '0 auto', fontSize: '13px' }}>
-      
+
       {/* Header Info */}
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '24px', paddingBottom: '16px', borderBottom: '2px solid #1a3a6b' }}>
         <div>
           <h2 style={{ fontSize: '20px', color: '#1a3a6b', margin: '0 0 8px 0' }}>Rate Calculation Recipe</h2>
           <p style={{ margin: '4px 0', color: '#475569' }}><strong>Customer:</strong> {customerName || 'N/A'}</p>
-          <p style={{ margin: '4px 0', color: '#475569' }}><strong>Color / Lab:</strong> {colorName || labName || 'N/A'}</p>
+          <p style={{ margin: '4px 0', color: '#475569' }}><strong>Color / MLR:</strong> {colorName || labCode || 'N/A'}</p>
         </div>
       </div>
 
@@ -65,7 +65,7 @@ export default function RateCalculatorPreview({
           <tbody>
             {computedStages.map((stage, sIdx) => {
               if (stage.items.length === 0) return null;
-              
+
               return (
                 <React.Fragment key={stage.id}>
                   {/* Stage Header Row */}
@@ -74,7 +74,7 @@ export default function RateCalculatorPreview({
                       {sIdx + 1}. {stage.stageName}
                     </td>
                   </tr>
-                  
+
                   {/* Stage Items */}
                   {stage.items.map((item) => (
                     <tr key={item.id}>
@@ -98,7 +98,7 @@ export default function RateCalculatorPreview({
                       </td>
                     </tr>
                   ))}
-                  
+
                   {/* Stage Total Row */}
                   <tr style={{ background: '#f8fafc' }}>
                     <td colSpan={5} style={{ padding: '8px 12px', border: '1px solid #cbd5e1', textAlign: 'right', fontWeight: 600, color: '#334155' }}>
@@ -111,7 +111,7 @@ export default function RateCalculatorPreview({
                 </React.Fragment>
               );
             })}
-            
+
             {/* If zero stages have items */}
             {computedStages.every(s => s.items.length === 0) && (
               <tr>
@@ -121,7 +121,7 @@ export default function RateCalculatorPreview({
               </tr>
             )}
           </tbody>
-          
+
           {/* Global Footer Totals */}
           {computedStages.some(s => s.items.length > 0) && (
             <tfoot>

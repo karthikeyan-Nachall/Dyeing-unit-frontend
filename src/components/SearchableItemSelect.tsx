@@ -12,9 +12,9 @@ interface SearchableItemSelectProps {
   options: SelectOption[];
   value: number;
   onChange: (id: number, name: string) => void;
-  placeholder?: string;
   id?: string;
   onKeyDown?: (e: React.KeyboardEvent) => void;
+  transparent?: boolean;
 }
 
 export default function SearchableItemSelect({
@@ -24,6 +24,7 @@ export default function SearchableItemSelect({
   placeholder = 'Select item',
   id,
   onKeyDown,
+  transparent = false,
 }: SearchableItemSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -156,6 +157,12 @@ export default function SearchableItemSelect({
         ref={triggerRef}
         onClick={() => setIsOpen(!isOpen)}
         onKeyDown={handleTriggerKeyDown}
+        style={{
+          background: transparent ? 'transparent' : undefined,
+          border: transparent ? 'none' : undefined,
+          height: transparent ? '100%' : undefined,
+          padding: transparent ? '0 8px' : undefined,
+        }}
         title={selectedOption ? formatLabel(selectedOption) : placeholder}
       >
         {selectedOption ? (

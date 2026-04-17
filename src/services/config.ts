@@ -2,7 +2,7 @@ import api from './api';
 
 
 export interface ConfigOption {
-  id: string;
+  id: number;
   type: string;
   optionValue: string;
   configType?: string; // Some parts use configType
@@ -13,9 +13,26 @@ export const fetchAllConfig = async (): Promise<ConfigOption[]> => {
   try {
     const response = await api.get<{
       success: boolean;
-      data: ConfigOption[];
+      data: ConfigOption[] | Record<string, ConfigOption[]>;
     }>('/api/config');
-    return response.data.success ? response.data.data : [];
+
+    if (!response.data.success) return [];
+
+    const raw = response.data.data;
+
+    // API may return a flat array or an already-grouped object
+    if (Array.isArray(raw)) {
+      return raw;
+    }
+
+    // Flatten grouped object into a flat array, injecting configType
+    const flat: ConfigOption[] = [];
+    for (const [configType, items] of Object.entries(raw)) {
+      if (Array.isArray(items)) {
+        items.forEach(item => flat.push({ ...item, configType }));
+      }
+    }
+    return flat;
   } catch (error) {
     console.error('Error fetching config:', error);
     return [];
@@ -24,7 +41,7 @@ export const fetchAllConfig = async (): Promise<ConfigOption[]> => {
 
 export const fetchConfigByType = async (type: string): Promise<ConfigOption[]> => {
   const data = await fetchAllConfig();
-  return data[type] || [];
+  return data.filter(item => (item.configType === type || item.type === type));
 };
 
 

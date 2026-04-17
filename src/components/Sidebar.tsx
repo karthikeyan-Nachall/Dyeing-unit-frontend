@@ -37,7 +37,6 @@ const masterItems = [
 ];
 
 const labItems = [
-  { to: '/labs', label: 'Lab Master', icon: TestTubes },
   { to: '/chemical-usage', label: 'Process Usage', icon: Beaker },
 ];
 
@@ -169,8 +168,8 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
                 className={`sidebar-nav-item ${labItems.some(item => location.pathname === item.to) ? 'active' : ''}`}
                 onClick={() => setLabOpen(!labOpen)}
               >
-                <TestTubes size={20} />
-                <span>Lab</span>
+                <Beaker size={20} />
+                <span>Process / MLR</span>
                 <ChevronDown size={16} className="dropdown-chevron" />
               </button>
 

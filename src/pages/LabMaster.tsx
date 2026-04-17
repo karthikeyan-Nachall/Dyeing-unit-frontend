@@ -4,8 +4,8 @@ import StatCard from '../components/StatCard';
 import Modal from '../components/Modal';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useToast } from '../components/Toast';
-import { labService, colorService } from '../services/api';
-import type { LabMaster as LabType, ColorMaster } from '../types/types';
+import { mlrService, colorService } from '../services/api';
+import type { MlrMaster as LabType, ColorMaster } from '../types/types';
 import { Pencil, Trash2, TestTubes, Plus } from 'lucide-react';
 
 export default function LabMasterPage() {
@@ -16,16 +16,16 @@ export default function LabMasterPage() {
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<LabType | null>(null);
-  const [form, setForm] = useState({ labName: '', labCode: '', description: '', colorMasterId: '' });
+  const [form, setForm] = useState({ mlrName: '', mlrCode: '', colorMasterId: '' });
 
-  const resetForm = () => { setForm({ labName: '', labCode: '', description: '', colorMasterId: '' }); setEditing(null); };
+  const resetForm = () => { setForm({ mlrName: '', mlrCode: '', colorMasterId: '' }); setEditing(null); };
 
   const fetchLabs = useCallback(async () => {
     setLoading(true);
     try {
       const [data, count, cols] = await Promise.all([
-        labService.getAll({ order: ['labName ASC'], include: ['colorMaster'] }),
-        labService.count(),
+        mlrService.getAll({ order: ['mlrName ASC'], include: ['colorMaster'] }),
+        mlrService.count(),
         colorService.getAll(),
       ]);
       setLabs(data);
@@ -41,23 +41,22 @@ export default function LabMasterPage() {
   useEffect(() => { fetchLabs(); }, [fetchLabs]);
 
   const handleSubmit = async () => {
-    if (!form.labName.trim()) {
-      addToast('error', 'Lab name is required');
+    if (!form.mlrName.trim()) {
+      addToast('error', 'MLR name is required');
       return;
     }
     try {
       const payload = {
-        labName: form.labName,
-        labCode: form.labCode,
-        description: form.description,
+        mlrName: form.mlrName,
+        mlrCode: form.mlrCode,
         colorMasterId: form.colorMasterId ? Number(form.colorMasterId) : undefined,
         isActive: true,
       };
-      if (editing && editing.labMasterId) {
-        await labService.patch(editing.labMasterId, payload);
+      if (editing && editing.id) {
+        await mlrService.patch(editing.id, payload);
         addToast('success', 'Lab updated successfully');
       } else {
-        await labService.create(payload);
+        await mlrService.create(payload);
         addToast('success', 'Lab registered successfully');
       }
       setModalOpen(false);
@@ -69,9 +68,9 @@ export default function LabMasterPage() {
   };
 
   const handleToggleActive = async (item: any) => {
-    if (!item.labMasterId) return;
+    if (!item.id) return;
     try {
-      await labService.patch(item.labMasterId, { isActive: !item.isActive });
+      await mlrService.patch(item.id, { isActive: !item.isActive });
       addToast('success', `Status updated successfully`);
       fetchLabs();
     } catch (err: unknown) {
@@ -82,7 +81,7 @@ export default function LabMasterPage() {
   const handleDelete = async (id: number) => {
     if (!confirm('Delete this lab?')) return;
     try {
-      await labService.delete(id);
+      await mlrService.delete(id);
       addToast('success', 'Lab deleted');
       fetchLabs();
     } catch (err: unknown) {
@@ -93,9 +92,8 @@ export default function LabMasterPage() {
   const openEdit = (l: LabType) => {
     setEditing(l);
     setForm({
-      labName: l.labName || '',
-      labCode: l.labCode || '',
-      description: l.description || '',
+      mlrName: l.mlrName || '',
+      mlrCode: l.mlrCode || '',
       colorMasterId: l.colorMasterId ? String(l.colorMasterId) : '',
     });
     setModalOpen(true);
@@ -104,9 +102,8 @@ export default function LabMasterPage() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredLabs = labs.filter((l) =>
-    l.labName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    l.labCode?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    l.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    l.mlrName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    l.mlrCode?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     (l.colorMaster?.colorName || colors.find(c => c.colorMasterId === l.colorMasterId)?.colorName || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
 
@@ -164,14 +161,11 @@ export default function LabMasterPage() {
                 ) : filteredLabs.map((l) => {
                   const colorName = l.colorMaster?.colorName || colors.find(c => c.colorMasterId === l.colorMasterId)?.colorName || '—';
                   return (
-                    <tr key={l.labMasterId}>
-                      <td style={{ fontWeight: 600 }}>{l.labCode || '—'}</td>
-                      <td>{l.labName}</td>
+                    <tr key={l.id}>
+                      <td style={{ fontWeight: 600 }}>{l.mlrCode || '—'}</td>
+                      <td>{l.mlrName}</td>
                       <td>
                         <span className="badge badge-processing">{colorName}</span>
-                      </td>
-                      <td style={{ maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {l.description || '—'}
                       </td>
                       <td>
                         <span 
@@ -185,7 +179,7 @@ export default function LabMasterPage() {
                       <td>
                         <div className="action-btns">
                           <button className="action-btn" title="Edit" onClick={() => openEdit(l)}><Pencil /></button>
-                          <button className="action-btn danger" title="Delete" onClick={() => l.labMasterId && handleDelete(l.labMasterId)}><Trash2 /></button>
+                          <button className="action-btn danger" title="Delete" onClick={() => l.id && handleDelete(l.id)}><Trash2 /></button>
                         </div>
                       </td>
                     </tr>
@@ -213,12 +207,12 @@ export default function LabMasterPage() {
         }
       >
         <div className="form-group">
-          <label className="form-label">Lab Name</label>
-          <input className="form-input" placeholder="e.g. Lab Formula BB-01" value={form.labName} onChange={(e) => setForm({ ...form, labName: e.target.value })} />
+          <label className="form-label">MLR Name</label>
+          <input className="form-input" placeholder="e.g. Lab Formula BB-01" value={form.mlrName} onChange={(e) => setForm({ ...form, mlrName: e.target.value })} />
         </div>
         <div className="form-group">
-          <label className="form-label">Lab Code</label>
-          <input className="form-input" placeholder="LAB-2024-004" value={form.labCode} onChange={(e) => setForm({ ...form, labCode: e.target.value })} />
+          <label className="form-label">MLR Code</label>
+          <input className="form-input" placeholder="LAB-2024-004" value={form.mlrCode} onChange={(e) => setForm({ ...form, mlrCode: e.target.value })} />
         </div>
         <div className="form-row">
           <div className="form-group">
@@ -229,10 +223,6 @@ export default function LabMasterPage() {
                 <option key={c.colorMasterId} value={c.colorMasterId}>{c.colorName}</option>
               ))}
             </select>
-          </div>
-          <div className="form-group">
-            <label className="form-label">Description</label>
-            <input className="form-input" placeholder="Standard formula description..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           </div>
         </div>
       </Modal>

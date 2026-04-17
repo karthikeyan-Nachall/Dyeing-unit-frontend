@@ -50,25 +50,24 @@ export interface ColorMaster {
   colorCode?: string;
   colorCategory?: string;
   isActive?: boolean;
-  labMasters?: LabMaster[];
+  mlrMasters?: MlrMaster[];
 }
 
-/* ───────────────────────── Lab Master ───────────────────────── */
-export interface LabMaster {
-  labMasterId?: number;
-  labName: string;
-  labCode?: string;
-  description?: string;
-  isActive?: boolean;
+/* ───────────────────────── MLR Master ───────────────────────── */
+export interface MlrMaster {
+  id?: number;
+  mlrCode?: string;
+  mlrName?: string;
   colorMasterId?: number;
+  version?: number;
+  isActive?: boolean;
   colorMaster?: ColorMaster;
-  processStages?: ProcessStageMaster[];
 }
 
 /* ───────────────────────── Process Stage Master ───────────────────────── */
 export interface ProcessStageMaster {
   stageId?: number;
-  labMasterId: number;
+  mlrId?: number;
   stageName: string;
   stageOrder: number;
   description?: string;
@@ -80,7 +79,7 @@ export interface ProcessStageMaster {
 export interface ChemicalUsage {
   usageId?: number;
   stageId: number;
-  labMasterId?: number;
+  mlrId?: number;
   chemicalId?: number;
   dyeId?: number;
   percentage: number;
@@ -92,7 +91,7 @@ export interface ChemicalUsage {
 export interface RateCalculatorRequest {
   customer_id: number;
   color_name?: string;
-  lab_master_id?: number;
+  mlr_id?: number;
   quantity?: number;
   weight?: number;
 }
@@ -118,8 +117,8 @@ export interface Stage {
 
 export interface RateCalculatorResponse {
   customer_id: number;
-  lab_master_id: number;
-  lab_name: string;
+  mlr_id: number;
+  mlr_code: string;
   color_name: string;
   stages: Stage[];
   total_chemical_cost: number;
@@ -132,7 +131,8 @@ export interface Order {
   id?: number;
   customerId: number;
   orderNo: string;
-  labMasterId: number;
+  mlrId?: number;
+  orderType?: string;
   /** Selected color master IDs (from API JSONB; may deserialize as numbers or numeric strings). */
   colorMasterIds?: number[];
   custDcNo?: string;
@@ -140,11 +140,14 @@ export interface Order {
   quantity?: number;
   weight?: number;
   status?: string;
+  totalCost?: number;
+  costBreakdown?: any[];
+  recipe?: any[];
   createdAt?: string;
 
   // Relations
   customer?: CustomerMaster;
-  labMaster?: LabMaster;
+  mlrMaster?: MlrMaster;
 }
 
 /* ───────────────────────── Count Response ───────────────────────── */

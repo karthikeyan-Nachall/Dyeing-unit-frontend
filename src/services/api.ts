@@ -7,7 +7,7 @@ import type {
   DyeMaster,
   BrandMaster,
   ColorMaster,
-  LabMaster,
+  MlrMaster,
   ProcessStageMaster,
   ChemicalUsage,
   RateCalculatorRequest,
@@ -90,10 +90,23 @@ export const chemicalService = createCrudService<ChemicalMaster>('/api/chemical-
 export const dyeService = createCrudService<DyeMaster>('/api/dye-masters');
 export const brandService = createCrudService<BrandMaster>('/api/brand-masters');
 export const colorService = createCrudService<ColorMaster>('/api/color-masters');
-export const labService = createCrudService<LabMaster>('/api/lab-masters');
+export const mlrService = createCrudService<MlrMaster>('/api/mlr-masters');
 export const processStageService = createCrudService<ProcessStageMaster>('/api/process-stage-masters');
 export const chemicalUsageService = createCrudService<ChemicalUsage>('/api/chemical-usages');
-export const orderService = createCrudService<Order>('/api/orders');
+export const orderService = {
+  ...createCrudService<Order>('/api/orders'),
+  createQuotation: async (payload: {
+    customerId: number;
+    colorMasterIds: number[];
+    mlrId: number;
+    totalCost: number;
+    costBreakdown: any[];
+    recipe: any[];
+  }): Promise<Order> => {
+    const { data } = await api.post<Order>('/api/orders/create-quotation', payload);
+    return data;
+  }
+};
 
 /* ───────────── Rate Calculator ───────────── */
 export const rateCalculatorService = {

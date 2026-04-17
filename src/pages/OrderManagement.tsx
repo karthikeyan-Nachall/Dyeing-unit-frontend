@@ -3,9 +3,13 @@ import Header from '../components/Header';
 import Modal from '../components/Modal';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useToast } from '../components/Toast';
-import { customerService, colorService, labService, orderService } from '../services/api';
-import type { CustomerMaster, ColorMaster, LabMaster, Order } from '../types/types';
-import { Eye, Plus, Trash2, Pencil } from 'lucide-react';
+import { customerService, colorService, mlrService, orderService } from '../services/api';
+import type { CustomerMaster, ColorMaster, MlrMaster, Order } from '../types/types';
+import { Eye, Plus, Trash2, Pencil, ClipboardList, Banknote, Clock, X, FileText, FileSpreadsheet } from 'lucide-react';
+import RateCalculatorPreview from '../components/RateCalculatorPreview';
+import * as XLSX from 'xlsx';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 type ModalMode = 'closed' | 'create' | 'view' | 'edit';
 
@@ -15,22 +19,22 @@ function normalizeColorIds(raw: unknown): number[] {
   return raw.map((x) => Number(x)).filter((n) => !Number.isNaN(n));
 }
 
-/** Prefer persisted color_master_ids; otherwise infer from included lab → color. */
+/** Prefer persisted color_master_ids; otherwise infer from included mlr → color. */
 function orderColorIds(o: Order): number[] {
   const fromField = normalizeColorIds((o as Order).colorMasterIds);
   if (fromField.length) return fromField;
   const single =
-    o.labMaster?.colorMaster?.colorMasterId ?? o.labMaster?.colorMasterId;
+    o.mlrMaster?.colorMasterId;
   return single != null ? [Number(single)] : [];
 }
 
 function colorNamesForOrder(o: Order, colorList: ColorMaster[]): string {
   const ids = orderColorIds(o);
-  if (!ids.length) return o.labMaster?.colorMaster?.colorName || '—';
+  if (!ids.length) return o.mlrMaster?.colorMaster?.colorName || '—';
   const names = ids
     .map((id) => colorList.find((c) => c.colorMasterId === id)?.colorName)
     .filter(Boolean) as string[];
-  return names.length ? names.join(', ') : o.labMaster?.colorMaster?.colorName || '—';
+  return names.length ? names.join(', ') : o.mlrMaster?.colorMaster?.colorName || '—';
 }
 
 function numFromApi(v: unknown): number {
@@ -44,7 +48,7 @@ export default function OrderManagement() {
   const { addToast } = useToast();
   const [customers, setCustomers] = useState<CustomerMaster[]>([]);
   const [colors, setColors] = useState<ColorMaster[]>([]);
-  const [labs, setLabs] = useState<LabMaster[]>([]);
+  const [mlrs, setMlrs] = useState<MlrMaster[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
 
   const [loading, setLoading] = useState(false);
@@ -54,30 +58,56 @@ export default function OrderManagement() {
   const [editingOrderId, setEditingOrderId] = useState<number | undefined>();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedColorIds, setSelectedColorIds] = useState<number[]>([]);
+  
+  // Quotation Modal Logic
+  const [quoModalOpen, setQuoModalOpen] = useState(false);
+  const [quoCustomerId, setQuoCustomerId] = useState<number | null>(null);
+  const [previewingQuo, setPreviewingQuo] = useState<Order | null>(null);
 
   const [form, setForm] = useState<Partial<Order>>({
     customerId: undefined,
     orderNo: '',
-    labMasterId: undefined,
+    mlrId: undefined,
     fabricType: '',
     custDcNo: '',
     quantity: 0,
     weight: 0,
   });
 
-  const labsMatchingColors = useMemo(() => {
+  const mlrsMatchingColors = useMemo(() => {
     if (selectedColorIds.length === 0) return [];
-    return labs.filter(
-      (l) =>
-        l.colorMasterId != null && selectedColorIds.includes(Number(l.colorMasterId)),
+    return mlrs.filter(
+      (m) =>
+        m.colorMasterId != null && selectedColorIds.includes(Number(m.colorMasterId)),
     );
-  }, [labs, selectedColorIds]);
+  }, [mlrs, selectedColorIds]);
+  
+  const customerQuos = useMemo(() => {
+    if (quoCustomerId === null) return [];
+    return orders.filter(o => o.customerId === quoCustomerId && o.orderType === 'QUOTATION');
+  }, [orders, quoCustomerId]);
+
+  const formatCurrency = (amount?: number) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+    }).format(amount || 0);
+  };
+
+  const formatDate = (dateStr?: string) => {
+    if (!dateStr) return '—';
+    return new Date(dateStr).toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+  };
+
 
   const clearFormFields = () => {
     setForm({
       customerId: undefined,
       orderNo: '',
-      labMasterId: undefined,
       fabricType: '',
       custDcNo: '',
       quantity: 0,
@@ -140,7 +170,6 @@ export default function OrderManagement() {
     setForm({
       customerId: order.customerId,
       orderNo: order.orderNo,
-      labMasterId: order.labMasterId,
       fabricType: order.fabricType,
       custDcNo: order.custDcNo,
       quantity: numFromApi(order.quantity),
@@ -171,21 +200,13 @@ export default function OrderManagement() {
     );
   };
 
-  /* Clear lab if it no longer matches selected colors (e.g. user unchecked that color). */
-  useEffect(() => {
-    if (!modalOpen || modalMode === 'closed') return;
-    if (!form.labMasterId) return;
-    const stillOk = labsMatchingColors.some((l) => l.labMasterId === form.labMasterId);
-    if (!stillOk) setForm((f) => ({ ...f, labMasterId: undefined }));
-  }, [selectedColorIds, labsMatchingColors, modalOpen, modalMode, form.labMasterId]);
-
   const loadData = () => {
     setLoading(true);
     const filter = {
       include: [
         { relation: 'customer' },
         {
-          relation: 'labMaster',
+          relation: 'mlrMaster',
           scope: { include: [{ relation: 'colorMaster' }] },
         },
       ],
@@ -195,13 +216,13 @@ export default function OrderManagement() {
     Promise.all([
       customerService.getAll(),
       colorService.getAll(),
-      labService.getAll(),
+      mlrService.getAll(),
       orderService.getAll(filter),
     ])
-      .then(([custs, cols, lbs, ords]) => {
-        setCustomers(custs.filter((c) => c.isActive !== false));
-        setColors(cols.filter((c) => c.isActive !== false));
-        setLabs(lbs.filter((l) => l.isActive !== false));
+      .then(([custs, cols, ms, ords]) => {
+        setCustomers(custs.filter((c) => c.customerId != null));
+        setColors(cols.filter((c) => c.colorMasterId != null));
+        setMlrs(ms);
         setOrders(ords);
         setLoading(false);
       })
@@ -212,26 +233,18 @@ export default function OrderManagement() {
       });
   };
 
+
   useEffect(() => {
     loadData();
   }, []);
 
   const validateOrderForm = (): boolean => {
-    if (!form.customerId || !form.quantity || !form.orderNo || !form.labMasterId) {
+    if (!form.customerId || !form.quantity || !form.orderNo) {
       addToast('error', 'Please fill in all required fields');
       return false;
     }
     if (selectedColorIds.length === 0) {
       addToast('error', 'Select at least one color');
-      return false;
-    }
-    const lab = labs.find((l) => l.labMasterId === form.labMasterId);
-    if (
-      !lab ||
-      lab.colorMasterId == null ||
-      !selectedColorIds.includes(Number(lab.colorMasterId))
-    ) {
-      addToast('error', 'Selected lab must match one of the chosen colors');
       return false;
     }
     return true;
@@ -242,8 +255,12 @@ export default function OrderManagement() {
 
     try {
       setSaving(true);
+      
+      // Destructure to EXPLICITLY remove mlrId if it somehow snuck into form
+      const { mlrId, ...cleanForm } = form as any;
+      
       await orderService.create({
-        ...form,
+        ...cleanForm,
         colorMasterIds: selectedColorIds,
       } as Order);
       addToast('success', 'Order created successfully');
@@ -265,7 +282,6 @@ export default function OrderManagement() {
       setSaving(true);
       await orderService.patch(editingOrderId, {
         customerId: form.customerId,
-        labMasterId: form.labMasterId,
         fabricType: form.fabricType,
         quantity: form.quantity,
         weight: form.weight,
@@ -295,15 +311,168 @@ export default function OrderManagement() {
     }
   };
 
+  const formatExportNumber = (num: number) => {
+    return new Intl.NumberFormat('en-IN', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }).format(num);
+  };
+
+  const exportOrderToExcel = (order: Order) => {
+    try {
+      const savedRecipe = order.recipe as any[] || [];
+      const savedBreakdown = (order.costBreakdown as any[]) || [];
+      const customerName = order.customer?.customerName || customers.find(c => c.customerId === order.customerId)?.customerName || 'N/A';
+      const colorName = order.mlrMaster?.colorMaster?.colorName || 'N/A';
+      const mlrCode = order.mlrMaster?.mlrCode || 'N/A';
+
+      const wsData: any[][] = [
+        ["Ganapathy Process"],
+        ["123 Industrial Area, Tirupur - 641652"],
+        ["Email: contact@Ganapathyprocess.com"],
+        [],
+        ["Rate Calculation Recipe"],
+        [`Customer: ${customerName}`],
+        [`Color: ${colorName}`],
+        [`MLR No: ${mlrCode}`],
+        [`Date: ${formatDate(order.createdAt)}`],
+        [],
+        ["Stage / Type", "Item Name", "Quantity (KG)", "Rate (Rs)", "Amount (Rs)"]
+      ];
+
+      savedRecipe.forEach((stage, sIdx) => {
+        wsData.push([`${sIdx + 1}. ${stage.stageName}`]);
+        const breakdown = savedBreakdown.find(cb => cb.stage === stage.stageName) || savedBreakdown[sIdx];
+
+        (stage.items || []).forEach((item: any) => {
+          wsData.push([
+            item.type.charAt(0).toUpperCase() + item.type.slice(1),
+            item.itemName || "—",
+            Number(item.quantity || 0),
+            Number(item.rate || 0),
+            Number(item.amount || (Number(item.quantity || 0) * Number(item.rate || 0)))
+          ]);
+        });
+
+        wsData.push(["", "", "", "Stage Total", Number(breakdown?.cost || 0)]);
+        wsData.push([]);
+      });
+
+      wsData.push(["", "", "", "Grand Total", Number(order.totalCost || 0)]);
+
+      const ws = XLSX.utils.aoa_to_sheet(wsData);
+      ws['!cols'] = [{ wch: 25 }, { wch: 30 }, { wch: 15 }, { wch: 15 }, { wch: 20 }];
+      
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Quotation");
+      XLSX.writeFile(wb, `Quotation_${order.orderNo || 'Recipe'}.xlsx`);
+      addToast('success', 'Exported to Excel successfully!');
+    } catch (err) {
+      addToast('error', 'Failed to export to Excel');
+    }
+  };
+
+  const exportOrderToPdf = (order: Order) => {
+    try {
+      const doc = new jsPDF();
+      const pageWidth = doc.internal.pageSize.width;
+      const customerName = order.customer?.customerName || customers.find(c => c.customerId === order.customerId)?.customerName || 'N/A';
+      const colorName = order.mlrMaster?.colorMaster?.colorName || 'N/A';
+      const mlrCode = order.mlrMaster?.mlrCode || 'N/A';
+
+      doc.setFontSize(16);
+      doc.setFont("helvetica", "bold");
+      doc.text("Ganapathy Process", pageWidth / 2, 15, { align: "center" });
+
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      doc.text("123 Industrial Area, Tirupur - 641652", pageWidth / 2, 21, { align: "center" });
+      doc.text("Email: contact@Ganapathyprocess.com", pageWidth / 2, 26, { align: "center" });
+
+      doc.setDrawColor(200, 200, 200);
+      doc.setLineWidth(0.5);
+      doc.line(14, 30, pageWidth - 14, 30);
+
+      doc.setFontSize(12);
+      doc.setFont("helvetica", "bold");
+      doc.text("Rate Calculation Recipe", 14, 38);
+
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      doc.text(`Customer: ${customerName}`, 14, 45);
+      doc.text(`Color: ${colorName}`, 14, 50);
+      doc.text(`MLR No: ${mlrCode}`, 14, 55);
+      doc.text(`Quo No: ${order.orderNo || '—'}`, pageWidth - 60, 45);
+      doc.text(`Date: ${formatDate(order.createdAt)}`, pageWidth - 60, 50);
+
+      const tableColumn = ["Stage / Type", "Item Name", "Quantity (KG)", "Rate (Rs)", "Amount (Rs)"];
+      const tableRows: any[][] = [];
+
+      const savedRecipe = order.recipe as any[] || [];
+      const savedBreakdown = (order.costBreakdown as any[]) || [];
+
+      savedRecipe.forEach((stage, sIdx) => {
+        tableRows.push([
+          { content: `${sIdx + 1}. ${stage.stageName}`, colSpan: 5, styles: { fillColor: [226, 232, 240], fontStyle: 'bold' } }
+        ]);
+
+        const breakdown = savedBreakdown.find(cb => cb.stage === stage.stageName) || savedBreakdown[sIdx];
+
+        (stage.items || []).forEach((item: any) => {
+          tableRows.push([
+            item.type.charAt(0).toUpperCase() + item.type.slice(1),
+            item.itemName || "—",
+            formatExportNumber(Number(item.quantity || 0)),
+            formatExportNumber(Number(item.rate || 0)),
+            formatExportNumber(Number(item.amount || (Number(item.quantity || 0) * Number(item.rate || 0))))
+          ]);
+        });
+
+        tableRows.push([
+          { content: `${stage.stageName} Total`, colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } },
+          { content: formatExportNumber(Number(breakdown?.cost || 0)), styles: { halign: 'right', fontStyle: 'bold' } }
+        ]);
+      });
+
+      tableRows.push([
+        { content: 'Grand Total Cost', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold', fillColor: [254, 243, 199], textColor: [146, 64, 14] } },
+        { content: formatExportNumber(Number(order.totalCost || 0)), styles: { halign: 'right', fontStyle: 'bold', fillColor: [254, 243, 199], textColor: [146, 64, 14] } }
+      ]);
+
+      autoTable(doc, {
+        head: [tableColumn],
+        body: tableRows,
+        startY: 65,
+        theme: 'grid',
+        styles: { fontSize: 9, cellPadding: 4 },
+        headStyles: { fillColor: [26, 58, 107], textColor: [255, 255, 255] }
+      });
+
+      doc.save(`Quotation_${order.orderNo || 'Recipe'}.pdf`);
+      addToast('success', 'Exported to PDF successfully!');
+    } catch (err) {
+      console.error(err);
+      addToast('error', 'Failed to export to PDF');
+    }
+  };
+
   const filteredOrders = orders.filter(
-    (o) =>
-      o.orderNo?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      o.customer?.customerName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      colorNamesForOrder(o, colors).toLowerCase().includes(searchQuery.toLowerCase()),
+    (o) => {
+      // Always hide quotations from main list
+      if (o.orderType === 'QUOTATION') return false;
+      
+      const searchMatch = (
+        o.orderNo?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        o.customer?.customerName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        colorNamesForOrder(o, colors).toLowerCase().includes(searchQuery.toLowerCase())
+      );
+      
+      return searchMatch;
+    }
   );
 
   const selectedCustomer = customers.find((c) => c.customerId === form.customerId);
-  const selectedLab = labs.find((l) => l.labMasterId === form.labMasterId);
+  const selectedMlr = mlrs.find((m) => m.id === form.mlrId);
   const isReadOnly = modalMode === 'view';
 
   const modalTitle =
@@ -334,12 +503,14 @@ export default function OrderManagement() {
           <div>
             <h1 className="page-title">Order Management</h1>
             <p className="page-subtitle">
-              Track and manage production cycles and customer batches.
+              Manage production cycles and customer recipes.
             </p>
           </div>
-          <button className="btn btn-primary" onClick={handleOpenCreateModal}>
-            <Plus size={18} /> Create New Order
-          </button>
+          <div style={{ display: 'flex', gap: '12px' }}>
+            <button className="btn btn-primary" onClick={handleOpenCreateModal}>
+              <Plus size={18} /> Create New Order
+            </button>
+          </div>
         </div>
 
         <div className="page-grid" style={{ gridTemplateColumns: '1fr' }}>
@@ -365,8 +536,9 @@ export default function OrderManagement() {
                   <thead>
                     <tr>
                       <th>Order No</th>
+                      <th>Type</th>
                       <th>Customer</th>
-                      <th>Color / Lab</th>
+                      <th>Color</th>
                       <th>Quantity (KG)</th>
                       <th>Fabric</th>
                       <th>Actions</th>
@@ -387,24 +559,32 @@ export default function OrderManagement() {
                       filteredOrders.map((o) => (
                         <tr key={o.id}>
                           <td style={{ fontWeight: 600 }}>{o.orderNo}</td>
+                          <td>
+                            <span className={`badge ${o.orderType === 'QUOTATION' ? 'badge-warning' : 'badge-success'}`}>
+                              {o.orderType === 'QUOTATION' ? 'Quotation' : 'Order'}
+                            </span>
+                          </td>
                           <td>{o.customer?.customerName}</td>
                           <td>
                             <div style={{ fontWeight: 600 }}>
                               {colorNamesForOrder(o, colors)}
-                            </div>
-                            <div
-                              style={{
-                                fontSize: '11px',
-                                color: 'var(--color-accent)',
-                              }}
-                            >
-                              {o.labMaster?.labCode || o.labMaster?.labName}
                             </div>
                           </td>
                           <td style={{ fontWeight: 700 }}>{numFromApi(o.quantity)} kg</td>
                           <td>{o.fabricType}</td>
                           <td>
                             <div className="action-btns">
+                              <button
+                                className="action-btn"
+                                style={{ color: 'var(--color-warning)' }}
+                                title="Customer Quotations"
+                                onClick={() => {
+                                  setQuoCustomerId(o.customerId);
+                                  setQuoModalOpen(true);
+                                }}
+                              >
+                                <Banknote size={16} />
+                              </button>
                               <button
                                 className="action-btn"
                                 title="View details"
@@ -414,7 +594,7 @@ export default function OrderManagement() {
                               </button>
                               <button
                                 className="action-btn"
-                                title="Edit order"
+                                title="Edit"
                                 onClick={() => handleEditOrder(o)}
                               >
                                 <Pencil size={16} />
@@ -564,28 +744,6 @@ export default function OrderManagement() {
               </div>
             </div>
 
-            <div className="form-row" style={{ marginBottom: '4px' }}>
-              <div className="form-group">
-                <label className="form-label">Lab No</label>
-                <select
-                  className="form-select"
-                  value={form.labMasterId || ''}
-                  onChange={(e) =>
-                    setForm({ ...form, labMasterId: Number(e.target.value) })
-                  }
-                  disabled={selectedColorIds.length === 0 || isReadOnly}
-                >
-                  <option value="">
-                    {selectedColorIds.length ? 'Select lab' : 'Select color(s) first…'}
-                  </option>
-                  {labsMatchingColors.map((l) => (
-                    <option key={l.labMasterId} value={l.labMasterId}>
-                      {l.labCode || l.labName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
 
             <div className="form-row">
               <div className="form-group">
@@ -710,17 +868,6 @@ export default function OrderManagement() {
                             .join(', ')
                         : '—'}
                     </strong>
-                    {selectedLab && (
-                      <div
-                        style={{
-                          fontSize: '11px',
-                          color: 'var(--color-accent)',
-                          marginTop: '4px',
-                        }}
-                      >
-                        Lab: {selectedLab.labCode || selectedLab.labName}
-                      </div>
-                    )}
                   </div>
                 </div>
                 <div className="rc-cost-row">
@@ -786,6 +933,123 @@ export default function OrderManagement() {
           </div>
         </div>
       </Modal>
+      
+      {/* Customer Quotation Modal */}
+      <Modal
+        isOpen={quoModalOpen}
+        onClose={() => {
+          setQuoModalOpen(false);
+          setQuoCustomerId(null);
+        }}
+        title={`Quotations: ${customers.find(c => c.customerId === quoCustomerId)?.customerName || 'Customer'}`}
+        width="800px"
+      >
+        <div className="table-container" style={{ maxHeight: '450px', overflowY: 'auto' }}>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Quo No</th>
+                <th>Date</th>
+                <th>RC No</th>
+                <th>Colors</th>
+                <th>Quoted Price</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {customerQuos.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="empty-state">No quotations found.</td>
+                </tr>
+              ) : (
+                customerQuos.map((q) => (
+                  <tr key={q.id}>
+                    <td style={{ fontWeight: 700, color: 'var(--color-primary)' }}>{q.orderNo || '—'}</td>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Clock size={14} color="var(--color-primary)" />
+                        {formatDate(q.createdAt)}
+                      </div>
+                    </td>
+                    <td style={{ fontWeight: 600 }}>{q.mlrMaster?.mlrCode || 'RC-??'}</td>
+                    <td>{colorNamesForOrder(q, colors)}</td>
+                    <td style={{ fontWeight: 800, color: 'var(--color-success)' }}>
+                      {formatCurrency(q.totalCost)}
+                    </td>
+                    <td>
+                      <div className="action-btns">
+                        <button
+                          className="action-btn"
+                          title="Preview Recipe"
+                          onClick={() => setPreviewingQuo(q)}
+                        >
+                          <Eye size={16} />
+                        </button>
+
+                        <button
+                          className="action-btn danger"
+                          onClick={() => q.id && handleDeleteOrder(q.id)}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Modal>
+
+      {/* History Preview Modal */}
+      {previewingQuo && (
+        <div className="modal-overlay" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
+          <div className="modal-content" style={{ background: '#fff', borderRadius: '8px', width: '100%', maxWidth: '1000px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)' }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 24px', borderBottom: '1px solid #e2e8f0' }}>
+              <h2 style={{ margin: 0, fontSize: '18px', display: 'flex', alignItems: 'center', gap: '8px' }}><Eye size={20} color="var(--color-primary)" /> View Quotation Recipe</h2>
+              <button onClick={() => setPreviewingQuo(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', color: '#64748b' }}>
+                <X size={24} />
+              </button>
+            </div>
+
+            <div style={{ overflowY: 'auto', padding: '16px', flex: 1, background: '#f8fafc' }}>
+               <RateCalculatorPreview
+                customerName={previewingQuo.customer?.customerName || customers.find(c => c.customerId === previewingQuo.customerId)?.customerName || 'N/A'}
+                colorName={previewingQuo.mlrMaster?.colorMaster?.colorName || 'N/A'}
+                labCode={previewingQuo.mlrMaster?.mlrCode || 'N/A'}
+                computedStages={(() => {
+                  const savedRecipe = previewingQuo.recipe as any[] || [];
+                  const savedBreakdown = (previewingQuo.costBreakdown as any[]) || [];
+                  
+                  return savedRecipe.map((stage, idx) => {
+                    const breakdown = savedBreakdown.find(cb => cb.stage === stage.stageName) || savedBreakdown[idx];
+                    
+                    return {
+                      id: stage.id || String(idx),
+                      stageName: stage.stageName,
+                      stageTotal: breakdown?.cost || 0,
+                      items: (stage.items || []).map((item: any) => ({
+                        ...item,
+                        amount: item.amount || (Number(item.quantity || 0) * Number(item.rate || 0))
+                      }))
+                    };
+                  });
+                })()}
+                totalChemicalCost={0} 
+                totalDyeCost={0}
+                grandTotal={previewingQuo.totalCost || 0}
+              />
+            </div>
+
+            <div style={{ padding: '16px 24px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: '12px', background: '#fff', borderRadius: '0 0 8px 8px' }}>
+              <button className="btn btn-secondary" onClick={() => setPreviewingQuo(null)}>Close</button>
+              <button className="btn btn-secondary" onClick={() => exportOrderToPdf(previewingQuo)}><FileText size={16} /> Export PDF</button>
+              <button className="btn btn-success" onClick={() => exportOrderToExcel(previewingQuo)}><FileSpreadsheet size={16} /> Export Excel</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

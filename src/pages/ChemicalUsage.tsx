@@ -3,9 +3,9 @@ import Header from '../components/Header';
 import { useToast } from '../components/Toast';
 import SearchableItemSelect from '../components/SearchableItemSelect';
 import type { SelectOption } from '../components/SearchableItemSelect';
-import api, { labService, processStageService, chemicalService, dyeService, chemicalUsageService } from '../services/api';
-import type { LabMaster, ChemicalMaster, DyeMaster, ProcessStageMaster } from '../types/types';
-import { Plus, Trash2, Save, RotateCcw, ChevronDown, ChevronUp, Beaker } from 'lucide-react';
+import api, { mlrService, processStageService, chemicalService, dyeService, chemicalUsageService, colorService } from '../services/api';
+import type { MlrMaster, ChemicalMaster, DyeMaster, ProcessStageMaster, ColorMaster } from '../types/types';
+import { Plus, Trash2, Save, RotateCcw, ChevronDown, ChevronUp, Beaker, ArrowLeft } from 'lucide-react';
 
 interface UsageItem {
   id: string;
@@ -31,18 +31,20 @@ function numericFieldFromApi(v: unknown): number | '' {
   if (v === null || v === undefined || v === '') return '';
   if (typeof v === 'number' && !Number.isNaN(v)) return v;
   const n = Number(v);
-  return Number.isNaN(n) ? '' : n;
+  return Number.isNaN(n) || v === null ? '' : n;
 }
 
 export default function ChemicalUsage() {
   const { addToast } = useToast();
 
-  const [labs, setLabs] = useState<LabMaster[]>([]);
+  const [colors, setColors] = useState<ColorMaster[]>([]);
   const [chemicals, setChemicals] = useState<ChemicalMaster[]>([]);
   const [dyes, setDyes] = useState<DyeMaster[]>([]);
   const [allProcessStages, setAllProcessStages] = useState<ProcessStageMaster[]>([]);
-
-  const [selectedLabId, setSelectedLabId] = useState<number | ''>('');
+  const [selectedColorId, setSelectedColorId] = useState<number | ''>('');
+  const [colorMlrs, setColorMlrs] = useState<MlrMaster[]>([]);
+  const [activeMlr, setActiveMlr] = useState<MlrMaster | null>(null);
+  const [isNewMlr, setIsNewMlr] = useState(false);
   const [stages, setStages] = useState<StageData[]>([]);
   const [initialUsageIds, setInitialUsageIds] = useState<number[]>([]);
   const [loading, setLoading] = useState(false);
@@ -73,13 +75,13 @@ export default function ChemicalUsage() {
   useEffect(() => {
     const fetchMasters = async () => {
       try {
-        const [labData, chemData, dyeData, allStagesData] = await Promise.all([
-          labService.getAll({ order: ['labName ASC'] }),
+        const [colorData, chemData, dyeData, allStagesData] = await Promise.all([
+          colorService.getAll({ order: ['colorName ASC'] }),
           chemicalService.getAll({ order: ['chemicalName ASC'], include: [{ relation: 'brand' }] }),
           dyeService.getAll({ order: ['dyeName ASC'], include: [{ relation: 'brand' }] }),
           processStageService.getAll()
         ]);
-        setLabs(labData.filter(l => l.isActive !== false));
+        setColors(colorData.filter(c => c.isActive !== false));
         setChemicals(chemData.filter(c => c.isActive !== false));
         setDyes(dyeData.filter(d => d.isActive !== false));
         setAllProcessStages(allStagesData.filter(s => s.isActive !== false));
@@ -90,77 +92,135 @@ export default function ChemicalUsage() {
     fetchMasters();
   }, [addToast]);
 
-  // Load process stages when lab is selected
+  // Load MLR and process stages when color is selected
+  const fetchMlrAndStages = async (mlrId?: number) => {
+    if (!selectedColorId || isNewMlr) return;
+    setLoading(true);
+    try {
+      let currentMlr: MlrMaster | undefined;
+
+      const refreshRcList = async (colorId: number) => {
+        const existingMlrs = await mlrService.getAll({
+          where: { colorMasterId: colorId },
+          order: ['id DESC']
+        });
+        setColorMlrs(existingMlrs);
+        return existingMlrs;
+      };
+
+      if (mlrId) {
+        currentMlr = colorMlrs.find(m => m.id === mlrId);
+      } else {
+        const existingMlrs = await refreshRcList(Number(selectedColorId));
+        currentMlr = existingMlrs[0];
+      }
+
+      if (!currentMlr) {
+        setActiveMlr(null);
+        setStages([]);
+        setInitialUsageIds([]);
+        setIsNewMlr(true);
+        setLoading(false);
+        return;
+      }
+
+      setActiveMlr(currentMlr);
+      setIsNewMlr(false);
+
+      const existingUsages = await chemicalUsageService.getAll({
+        where: { mlrId: currentMlr.id }
+      });
+
+      if (existingUsages.length === 0) {
+        setStages([]);
+        setInitialUsageIds([]);
+        setLoading(false);
+        return;
+      }
+
+      const activeStageIds = Array.from(new Set(existingUsages.map(u => u.stageId)));
+      const stageData = await processStageService.getAll({
+        where: { stageId: { inq: activeStageIds } }
+      });
+
+      setInitialUsageIds(existingUsages.map(u => u.usageId!));
+
+      const initialStagesData = stageData.map((stage, sIdx) => {
+        const stageUsages = existingUsages.filter(u => u.stageId === stage.stageId);
+        return {
+          id: `stage_${stage.stageId}_${Date.now()}_${sIdx}`,
+          stageId: stage.stageId,
+          stageName: stage.stageName,
+          items: stageUsages.map((u, iIdx) => {
+            const isDye = !!u.dyeId;
+            const itemId = isDye ? u.dyeId! : (u.chemicalId || 0);
+            let itemName = '';
+            if (isDye) {
+              const d = dyes.find(dy => dy.dyeId === itemId);
+              itemName = d?.dyeName || '';
+            } else {
+              const c = chemicals.find(ch => ch.chemicalId === itemId);
+              itemName = c?.chemicalName || '';
+            }
+            return {
+              id: `item_${sIdx}_${iIdx}_${Date.now()}_${iIdx}`,
+              usageId: u.usageId,
+              type: (isDye ? 'dye' : 'chemical') as 'chemical' | 'dye',
+              itemId,
+              itemName,
+              percentage: numericFieldFromApi(u.percentage),
+              quantity: numericFieldFromApi(u.quantity),
+              remarks: u.remarks || '',
+            };
+          }),
+          collapsed: false
+        };
+      });
+
+      setStages(initialStagesData);
+    } catch (err: any) {
+      addToast('error', err.message || 'Failed to load MLR data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    if (!selectedLabId) {
-      setStages([]);
+    if (!selectedColorId || isNewMlr) return;
+    fetchMlrAndStages();
+  }, [selectedColorId]);
+
+  const handleGoBack = () => {
+    if (stages.length > 0 && !confirm("Discard current changes and go back to selection?")) return;
+    setActiveMlr(null);
+    setIsNewMlr(false);
+    setStages([]);
+    setInitialUsageIds([]);
+    addToast('info', 'Returned to selection');
+  };
+
+  const handleMlrChange = async (val: string) => {
+    if (val) {
+      setIsNewMlr(false);
+      fetchMlrAndStages(Number(val));
+    }
+  };
+
+  const handleStartNewRc = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (!selectedColorId) {
+      addToast('error', 'Please select a color first');
       return;
     }
+    const msg = stages.length > 0 ? "Start a fresh recipe for this color? (Current changes will be overwritten)" : "Start a new recipe?";
+    if (!confirm(msg)) return;
 
-    const fetchProcessStages = async () => {
-      setLoading(true);
-      try {
-        const existingUsages = await chemicalUsageService.getAll({
-          where: { labMasterId: selectedLabId }
-        });
-
-        if (existingUsages.length === 0) {
-          setStages([]);
-          setInitialUsageIds([]);
-          return;
-        }
-
-        const activeStageIds = Array.from(new Set(existingUsages.map(u => u.stageId)));
-
-        const stageData = await processStageService.getAll({
-          where: { stageId: { inq: activeStageIds } }
-        });
-
-        setInitialUsageIds(existingUsages.map(u => u.usageId!));
-
-        const initialStagesData = stageData.map((stage, sIdx) => {
-          const stageUsages = existingUsages.filter(u => u.stageId === stage.stageId);
-
-          return {
-            id: `stage_${stage.stageId}_${Date.now()}`,
-            stageId: stage.stageId,
-            stageName: stage.stageName,
-            items: stageUsages.map((u, iIdx) => {
-              const isDye = !!u.dyeId;
-              const itemId = isDye ? u.dyeId! : (u.chemicalId || 0);
-              let itemName = '';
-              if (isDye) {
-                const d = dyes.find(dy => dy.dyeId === itemId);
-                itemName = d?.dyeName || '';
-              } else {
-                const c = chemicals.find(ch => ch.chemicalId === itemId);
-                itemName = c?.chemicalName || '';
-              }
-              return {
-                id: `item_${sIdx}_${iIdx}_${Date.now()}`,
-                usageId: u.usageId,
-                type: (isDye ? 'dye' : 'chemical') as 'chemical' | 'dye',
-                itemId,
-                itemName,
-                percentage: numericFieldFromApi(u.percentage),
-                quantity: numericFieldFromApi(u.quantity),
-                remarks: u.remarks || '',
-              };
-            }),
-            collapsed: false
-          };
-        });
-
-        setStages(initialStagesData);
-      } catch (err: any) {
-        addToast('error', err.message || 'Failed to load process stages');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchProcessStages();
-  }, [selectedLabId, addToast, chemicals, dyes]);
+    setActiveMlr(null);
+    setIsNewMlr(true);
+    setStages([]);
+    setInitialUsageIds([]);
+    addToast('info', 'Ready to create a new RC number. Please add stages.');
+  };
 
   /* ═══ Smart Stage Selection ═══ */
   const selectedStageIds = useMemo(() => {
@@ -287,13 +347,17 @@ export default function ChemicalUsage() {
 
   /* ═══ Save ═══ */
   const handleSave = async () => {
-    if (!selectedLabId) {
-      addToast('error', 'Please select a lab');
+    if (!selectedColorId) {
+      addToast('error', 'Please select a color');
       return;
     }
 
     // Validation
     for (const stage of stages) {
+      if (!stage.stageId) {
+        addToast('error', `Please select a process stage name for "${stage.stageName}"`);
+        return;
+      }
       for (let i = 0; i < stage.items.length; i++) {
         const item = stage.items[i];
         if (!item.itemId) {
@@ -309,6 +373,29 @@ export default function ChemicalUsage() {
 
     setSaving(true);
     try {
+      let mlrId = activeMlr?.id;
+
+      // Create MLR if it doesn't exist
+      if (!mlrId) {
+        const color = colors.find(c => c.colorMasterId === selectedColorId);
+        const newMlr = await mlrService.create({
+          colorMasterId: Number(selectedColorId),
+          mlrName: `MLR for ${color?.colorName || 'Color'}`,
+          isActive: true
+        });
+        mlrId = newMlr.id;
+
+        // Refresh the list for the dropdown
+        await mlrService.getAll({
+          where: { colorMasterId: selectedColorId },
+          order: ['id DESC']
+        }).then(data => setColorMlrs(data));
+
+        setActiveMlr(newMlr);
+        setIsNewMlr(false);
+        addToast('success', `Created new Recipe with Code: ${newMlr.mlrCode}`);
+      }
+
       const promises: Promise<any>[] = [];
       const currentUsageIds = new Set<number>();
 
@@ -316,16 +403,10 @@ export default function ChemicalUsage() {
         const stage = stages[i];
         const actualStageId = stage.stageId;
 
-        if (!actualStageId) {
-          addToast('error', `Stage "${stage.stageName}" has no valid Process Stage selected. Please select an existing stage.`);
-          setSaving(false);
-          return;
-        }
-
         for (const item of stage.items) {
           const chemicalUsagePayload: any = {
             stageId: actualStageId,
-            labMasterId: selectedLabId,
+            mlrId: mlrId,
             percentage: item.percentage === '' ? 0 : Number(item.percentage),
             quantity: item.quantity === '' ? 0 : Number(item.quantity),
           };
@@ -333,7 +414,7 @@ export default function ChemicalUsage() {
           if (remarkTrim) {
             chemicalUsagePayload.remarks = remarkTrim;
           } else if (item.usageId) {
-            chemicalUsagePayload.remarks = null;
+            chemicalUsagePayload.remarks = ''; // Use empty string instead of null
           }
 
           if (item.type === 'chemical') {
@@ -344,16 +425,16 @@ export default function ChemicalUsage() {
 
           if (item.usageId) {
             currentUsageIds.add(item.usageId);
-            promises.push(api.patch(`/chemical-usages/${item.usageId}`, chemicalUsagePayload));
+            promises.push(api.patch(`/api/chemical-usages/${item.usageId}`, chemicalUsagePayload));
           } else {
-            promises.push(api.post('/chemical-usages', chemicalUsagePayload));
+            promises.push(api.post('/api/chemical-usages', chemicalUsagePayload));
           }
         }
       }
 
       for (const id of initialUsageIds) {
         if (!currentUsageIds.has(id)) {
-          promises.push(api.delete(`/chemical-usages/${id}`));
+          promises.push(api.delete(`/api/chemical-usages/${id}`));
         }
       }
 
@@ -368,7 +449,7 @@ export default function ChemicalUsage() {
 
       // Refresh
       const freshUsages = await chemicalUsageService.getAll({
-        where: { labMasterId: selectedLabId }
+        where: { mlrId: mlrId }
       });
 
       if (freshUsages.length === 0) {
@@ -434,43 +515,83 @@ export default function ChemicalUsage() {
     <>
       <Header
         title="Ganapathy Process"
-        breadcrumbs={[{ label: 'Usage' }, { label: 'Process Usage', active: true }]}
+        breadcrumbs={[{ label: 'Usage' }, { label: 'Process / MLR', active: true }]}
         showSearch={false}
       />
       <div className="page-content">
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '8px' }}>
-          <h1 className="page-title" style={{ fontSize: '26px' }}>Chemical & Dye Usage</h1>
+          <h1 className="page-title" style={{ fontSize: '26px' }}>Recipe Management (MLR)</h1>
         </div>
 
         <div className="page-grid-wide" style={{ gridTemplateColumns: '1fr 300px' }}>
           {/* ═══ LEFT: Parameters + Stages ═══ */}
           <div>
-            {/* Lab Selection Card */}
+            {/* Color Selection Card */}
             <div className="rc-params-card">
               <div className="rc-params-header">
                 <div className="rc-params-title">
                   <Beaker size={22} color="var(--color-primary)" />
-                  Usage Configuration
+                  Master Lab Recipe Config
                 </div>
-                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600 }}>Recipe Setup</span>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600 }}>Color Setup</span>
               </div>
 
-              <div className="rc-params-grid">
+              <div className="rc-params-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px' }}>
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Select Lab</label>
+                  <label className="form-label">Select Color</label>
                   <select
                     className="form-select"
-                    value={selectedLabId}
-                    onChange={e => setSelectedLabId(e.target.value ? Number(e.target.value) : '')}
+                    value={selectedColorId}
+                    onChange={e => setSelectedColorId(e.target.value ? Number(e.target.value) : '')}
                   >
-                    <option value="" className='form-option'>Choose a Lab</option>
-                    {labs.map(lab => (
-                      <option key={lab.labMasterId} value={lab.labMasterId}>
-                        {lab.labName} {lab.labCode ? `(${lab.labCode})` : ''}
+                    <option value="" className='form-option'>Choose a Color</option>
+                    {colors.map(color => (
+                      <option key={color.colorMasterId} value={color.colorMasterId}>
+                        {color.colorName}
                       </option>
                     ))}
                   </select>
                 </div>
+
+                {selectedColorId && (
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">Select RC Number</label>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <select
+                        className="form-select"
+                        style={{ flex: 1 }}
+                        value={isNewMlr ? '' : (activeMlr?.id || '')}
+                        onChange={e => handleMlrChange(e.target.value)}
+                        disabled={isNewMlr}
+                      >
+                        <option value="">{isNewMlr ? 'New RC Pending...' : 'Choose RC...'}</option>
+                        {colorMlrs.map(m => (
+                          <option key={m.id} value={m.id}>{m.mlrCode}</option>
+                        ))}
+                      </select>
+                      
+                      {(isNewMlr || activeMlr) ? (
+                        <button
+                          className="btn btn-secondary"
+                          onClick={handleGoBack}
+                          title="Back to selection"
+                          style={{ padding: '0 12px', height: '42px', display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap', background: '#f1f5f9', border: '1px solid #e2e8f0', color: '#64748b', fontWeight: 600 }}
+                        >
+                          <ArrowLeft size={16} /> Back
+                        </button>
+                      ) : (
+                        <button
+                          className="btn btn-secondary"
+                          onClick={handleStartNewRc}
+                          title="Create a new RC number"
+                          style={{ padding: '0 12px', height: '42px', display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap', background: 'var(--color-bg-secondary)', border: '1px solid var(--color-border)', color: 'var(--color-primary)', fontWeight: 600 }}
+                        >
+                          <Plus size={16} /> New RC
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -478,18 +599,18 @@ export default function ChemicalUsage() {
             {loading && (
               <div className="card" style={{ textAlign: 'center', padding: '40px' }}>
                 <div className="spinner spinner-sm" style={{ margin: '0 auto 16px' }} />
-                <p style={{ color: 'var(--color-text-muted)' }}>Loading stages...</p>
+                <p style={{ color: 'var(--color-text-muted)' }}>Loading recipe...</p>
               </div>
             )}
 
             {/* Stages */}
-            {!loading && selectedLabId && (
+            {!loading && selectedColorId && (
               <div className="stages-container">
                 {stages.length === 0 ? (
                   <div className="empty-state">
-                    <p>No process stages found for the selected lab.</p>
+                    <p>No recipe stages found for this color.</p>
                     <button className="btn btn-primary" style={{ marginTop: '16px' }} onClick={handleAddStage}>
-                      <Plus size={16} /> Add Process Stage
+                      <Plus size={16} /> Create Initial Stage
                     </button>
                   </div>
                 ) : (
@@ -671,14 +792,14 @@ export default function ChemicalUsage() {
             )}
 
             {/* Empty initial state */}
-            {!loading && !selectedLabId && (
+            {!loading && !selectedColorId && (
               <div className="card" style={{ textAlign: 'center', padding: '60px 24px', color: 'var(--color-text-muted)' }}>
                 <Beaker size={48} style={{ margin: '0 auto 16px', opacity: 0.3 }} />
                 <p style={{ fontSize: '16px', fontWeight: 600, marginBottom: '8px', color: 'var(--color-text-secondary)' }}>
-                  Ready to Configure
+                  Ready to Configure MLR
                 </p>
                 <p style={{ fontSize: '13px' }}>
-                  Select a lab to configure its chemical and dye usage recipe. You can add, edit, and remove items per process stage.
+                  Select a color to manage its Master Lab Recipe (MLR). You can define process stages and exact chemical/dye percentages.
                 </p>
               </div>
             )}
@@ -692,8 +813,12 @@ export default function ChemicalUsage() {
                 <h3>Usage Summary</h3>
               </div>
               <div className="rc-cost-body">
-                {selectedLabId && stages.length > 0 ? (
+                {selectedColorId && stages.length > 0 ? (
                   <>
+                    <div className="rc-cost-row">
+                      <span className="rc-cost-label">MLR Code</span>
+                      <span className="rc-cost-value">{activeMlr?.mlrCode || 'Pending'}</span>
+                    </div>
                     <div className="rc-cost-row">
                       <span className="rc-cost-label">Total Stages</span>
                       <span className="rc-cost-value">{stages.length}</span>
@@ -723,10 +848,10 @@ export default function ChemicalUsage() {
 
             {/* Action Buttons */}
             <div className="rc-sidebar-actions">
-              <button className="btn btn-primary btn-full" onClick={handleSave} disabled={saving || !selectedLabId}>
-                <Save size={16} /> {saving ? 'Saving...' : 'Save Usage'}
+              <button className="btn btn-primary btn-full" onClick={handleSave} disabled={saving || !selectedColorId}>
+                <Save size={16} /> {saving ? 'Saving...' : 'Save MLR Recipe'}
               </button>
-              <button className="btn btn-secondary btn-full" onClick={handleReset} disabled={saving || !selectedLabId}>
+              <button className="btn btn-secondary btn-full" onClick={handleReset} disabled={saving || !selectedColorId}>
                 <RotateCcw size={16} /> Reset All
               </button>
             </div>
