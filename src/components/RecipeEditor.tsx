@@ -43,7 +43,7 @@ interface RecipeEditorProps {
   customerName?: string;
   colorName?: string;
   mlrCode?: string;
-  onSave: (updatedStages: StageData[]) => void;
+  onSave: (updatedStages: StageData[], totals: any) => void;
   onCancel: () => void;
   isSaving?: boolean;
   saveButtonText?: string;

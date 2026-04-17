@@ -12,6 +12,7 @@ interface SearchableItemSelectProps {
   options: SelectOption[];
   value: number;
   onChange: (id: number, name: string) => void;
+  placeholder?: string;
   id?: string;
   onKeyDown?: (e: React.KeyboardEvent) => void;
   transparent?: boolean;

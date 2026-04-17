@@ -278,13 +278,20 @@ export default function RateCalculator() {
     }
   };
 
-  const performSaveNewQuotation = async (passedStages?: any[]) => {
+  const performSaveNewQuotation = async (passedStages?: any[], totals?: any) => {
     setSavingQuotation(true);
     setShowEditChoice(false);
     try {
       const payload = {
         ...getQuotationPayload(),
-        recipe: passedStages || stages
+        recipe: passedStages || stages,
+        totalCost: totals?.grandTotal ?? grandTotal,
+        costBreakdown: totals 
+          ? (passedStages || stages).map((s: any) => ({ 
+              stage: s.stageName, 
+              cost: s.stageTotal || 0 
+            }))
+          : getQuotationPayload().costBreakdown
       };
       await orderService.createQuotation(payload);
       addToast('success', 'Quotation saved as a new record');
@@ -299,14 +306,21 @@ export default function RateCalculator() {
     }
   };
 
-  const performUpdateQuotation = async (passedStages?: any[]) => {
+  const performUpdateQuotation = async (passedStages?: any[], totals?: any) => {
     if (!editingQuoId) return;
     setSavingQuotation(true);
     setShowEditChoice(false);
     try {
       const payload = {
         ...getQuotationPayload(),
-        recipe: passedStages || stages
+        recipe: passedStages || stages,
+        totalCost: totals?.grandTotal ?? grandTotal,
+        costBreakdown: totals 
+          ? (passedStages || stages).map((s: any) => ({ 
+              stage: s.stageName, 
+              cost: s.stageTotal || 0 
+            }))
+          : getQuotationPayload().costBreakdown
       };
       await orderService.patch(editingQuoId, payload as any);
       addToast('success', 'Quotation updated successfully');
@@ -746,8 +760,8 @@ export default function RateCalculator() {
                   customerName={getCustomerName()}
                   colorName={getColorName()}
                   mlrCode={getMlrCode()}
-                  onSave={(updatedStages) => {
-                    performSaveNewQuotation(updatedStages);
+                  onSave={(updatedStages, totals) => {
+                    performSaveNewQuotation(updatedStages, totals);
                   }}
                   onCancel={() => {
                     setStages([]);

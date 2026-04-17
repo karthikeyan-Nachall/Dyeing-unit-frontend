@@ -16,9 +16,9 @@ export default function ProcessStageMaster() {
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ProcessStageType | null>(null);
-  const [form, setForm] = useState({ stageName: '', description: '' });
+  const [form, setForm] = useState({ stageName: '', description: '', stageOrder: 0 });
 
-  const resetForm = () => { setForm({ stageName: '', description: '' }); setEditing(null); };
+  const resetForm = () => { setForm({ stageName: '', description: '', stageOrder: stages.length + 1 }); setEditing(null); };
 
   const fetchStages = useCallback(async () => {
     setLoading(true);
@@ -47,6 +47,7 @@ export default function ProcessStageMaster() {
       const payload: Partial<ProcessStageType> = {
         stageName: form.stageName,
         description: form.description,
+        stageOrder: Number(form.stageOrder),
       };
       if (editing && editing.stageId) {
         await processStageService.patch(editing.stageId, payload);
@@ -90,6 +91,7 @@ export default function ProcessStageMaster() {
     setForm({
       stageName: s.stageName || '',
       description: s.description || '',
+      stageOrder: s.stageOrder || 0,
     });
     setModalOpen(true);
   };
