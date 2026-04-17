@@ -94,6 +94,32 @@ export default function OrderManagement() {
     }).format(amount || 0);
   };
 
+  const formatDateTime = (dateVal?: string | Date | number) => {
+    if (!dateVal) return '—';
+    
+    try {
+      const d = new Date(dateVal);
+      if (isNaN(d.getTime())) return '—';
+
+      // FIX: The pg driver reads TIMESTAMP WITHOUT TIMEZONE as local IST time,
+      // subtracting 5:30h when converting to UTC. Add 5:30h to recover real UTC,
+      // then toLocaleString converts real UTC → IST.
+      const corrected = new Date(d.getTime() + (5.5 * 60 * 60 * 1000));
+
+      return corrected.toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+        timeZone: 'Asia/Kolkata'
+      });
+    } catch (e) {
+      return '—';
+    }
+  };
+
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return '—';
     return new Date(dateStr).toLocaleDateString('en-GB', {
@@ -558,7 +584,14 @@ export default function OrderManagement() {
                     ) : (
                       filteredOrders.map((o) => (
                         <tr key={o.id}>
-                          <td style={{ fontWeight: 600 }}>{o.orderNo}</td>
+                          <td style={{ fontWeight: 600 }}>
+                            <div style={{ display: 'flex', flexDirection: 'column' }}>
+                              <span>{o.orderNo}</span>
+                              <span style={{ fontSize: '10px', color: 'var(--color-text-muted)', fontWeight: 400 }}>
+                                {formatDateTime(o.createdAt)}
+                              </span>
+                            </div>
+                          </td>
                           <td>
                             <span className={`badge ${o.orderType === 'QUOTATION' ? 'badge-warning' : 'badge-success'}`}>
                               {o.orderType === 'QUOTATION' ? 'Quotation' : 'Order'}

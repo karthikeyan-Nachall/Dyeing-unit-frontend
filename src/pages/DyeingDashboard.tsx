@@ -183,6 +183,7 @@ export function Dashboard() {
 
   const loadWeightStats = async () => {
     try {
+      setChartsLoading(true)
       const dailyData = await fetchDailyWeight(selectedDate)
       const weeklyData = await fetchWeeklyWeight(weekStartDate)
 
@@ -208,7 +209,7 @@ export function Dashboard() {
         dailyTotal: parseFloat((dailyData.totalWeight || 0).toFixed(2)),
         weeklyTotal: parseFloat((weeklyData.totalWeight || 0).toFixed(2)),
       })
-    } catch (err) { console.error(err) }
+    } catch (err) { console.error(err) } finally { setChartsLoading(false) }
   }
 
   const loadAvailableMonths = async () => {
@@ -284,6 +285,7 @@ export function Dashboard() {
   const loadMonthlyWeightData = async () => {
     try {
       if (!monthlyChartYear) return
+      setChartsLoading(true)
       const all = await fetchEntries()
       const yrEntries = all.filter(e => getYearMonth(e.date).year === monthlyChartYear)
 
@@ -295,7 +297,7 @@ export function Dashboard() {
           .reduce((s, e) => s + (parseFloat(e.weight?.toString()) || 0), 0)
         return { month: name, weight: parseFloat(weight.toFixed(2)) }
       }))
-    } catch { }
+    } catch { } finally { setChartsLoading(false) }
   }
 
   const loadDailyWeightChart = async () => {
@@ -306,6 +308,7 @@ export function Dashboard() {
       else if (customStartDate && customEndDate) { start = new Date(customStartDate); end = new Date(customEndDate) }
       else return
 
+      setChartsLoading(true)
       const dates = []
       let d = new Date(start)
       while (d <= end) { dates.push(d.toISOString().split('T')[0]); d.setDate(d.getDate() + 1) }
@@ -315,7 +318,7 @@ export function Dashboard() {
         catch { return { date, weight: 0 } }
       }))
       setDailyWeightData(data)
-    } catch { }
+    } catch { } finally { setChartsLoading(false) }
   }
 
   const customerColorData = useMemo(() => {
@@ -567,34 +570,40 @@ export function Dashboard() {
 
                 <div className="mb-10" style={{ padding: '0 10px' }}>
                   <div style={{ width: '100%', height: 320 }}>
-                    <ResponsiveContainer width="100%" height="100%" key={`${activeTab}-${monthlyChartYear}-${monthlyWeightData.length}`}>
-                      <LineChart data={monthlyWeightData} margin={{ top: 10, right: 30, left: 10, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" vertical={true} stroke="#f3f4f6" />
-                        <XAxis
-                          dataKey="month"
-                          axisLine={false}
-                          tickLine={false}
-                          tick={{ fontSize: 12, fill: '#64748b' }}
-                        />
-                        <YAxis
-                          axisLine={false}
-                          tickLine={false}
-                          tick={{ fontSize: 12, fill: '#64748b' }}
-                          label={{ value: 'Weight (kg)', angle: -90, position: 'insideLeft', style: { textAnchor: 'middle', fill: '#64748b', fontSize: '11px', fontWeight: 500 } }}
-                        />
-                        <Tooltip
-                          contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="weight"
-                          stroke="#10b981"
-                          strokeWidth={3}
-                          dot={{ r: 4, fill: '#10b981', strokeWidth: 2, stroke: '#fff' }}
-                          activeDot={{ r: 6, strokeWidth: 0 }}
-                        />
-                      </LineChart>
-                    </ResponsiveContainer>
+                    {chartsLoading ? (
+                      <div className="flex items-center justify-center h-full"><LoadingSpinner /></div>
+                    ) : monthlyWeightData.length === 0 ? (
+                      <div className="text-center py-20 text-gray-500 italic">No data available for the selected year</div>
+                    ) : (
+                      <ResponsiveContainer width="100%" height="100%" key={`${activeTab}-${monthlyChartYear}-${monthlyWeightData.length}`}>
+                        <LineChart data={monthlyWeightData} margin={{ top: 10, right: 30, left: 10, bottom: 20 }}>
+                          <CartesianGrid strokeDasharray="3 3" vertical={true} stroke="#f3f4f6" />
+                          <XAxis
+                            dataKey="month"
+                            axisLine={false}
+                            tickLine={false}
+                            tick={{ fontSize: 12, fill: '#64748b' }}
+                          />
+                          <YAxis
+                            axisLine={false}
+                            tickLine={false}
+                            tick={{ fontSize: 12, fill: '#64748b' }}
+                            label={{ value: 'Weight (kg)', angle: -90, position: 'insideLeft', style: { textAnchor: 'middle', fill: '#64748b', fontSize: '11px', fontWeight: 500 } }}
+                          />
+                          <Tooltip
+                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
+                          />
+                          <Line
+                            type="monotone"
+                            dataKey="weight"
+                            stroke="#10b981"
+                            strokeWidth={3}
+                            dot={{ r: 4, fill: '#10b981', strokeWidth: 2, stroke: '#fff' }}
+                            activeDot={{ r: 6, strokeWidth: 0 }}
+                          />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    )}
                   </div>
                 </div>
 
@@ -605,18 +614,22 @@ export function Dashboard() {
                       <FlaskConical size={14} /> Process Distribution
                     </h4>
                     <div style={{ width: '100%', height: 280 }}>
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={processDistribution}
-                            cx="50%" cy="50%" innerRadius={60} outerRadius={90} paddingAngle={5}
-                            dataKey="totalWeight" nameKey="process"
-                          >
-                            {processDistribution.map((_, index) => <Cell key={`cell-${index}`} fill={getPieColorForIndex(index)} />)}
-                          </Pie>
-                          <Tooltip />
-                        </PieChart>
-                      </ResponsiveContainer>
+                      {chartsLoading ? (
+                        <div className="flex items-center justify-center h-full"><LoadingSpinner /></div>
+                      ) : (
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie
+                              data={processDistribution}
+                              cx="50%" cy="50%" innerRadius={60} outerRadius={90} paddingAngle={5}
+                              dataKey="totalWeight" nameKey="process"
+                            >
+                              {processDistribution.map((_, index) => <Cell key={`cell-${index}`} fill={getPieColorForIndex(index)} />)}
+                            </Pie>
+                            <Tooltip />
+                          </PieChart>
+                        </ResponsiveContainer>
+                      )}
                     </div>
                   </div>
 
@@ -637,20 +650,24 @@ export function Dashboard() {
                       </select>
                     </div>
                     <div style={{ width: '100%', height: 220 }}>
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={customerColorData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                          <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#64748b' }} />
-                          <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#64748b' }} />
-                          <Tooltip
-                            cursor={{ fill: '#f1f5f9' }}
-                            contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}
-                          />
-                          <Bar dataKey="weight" radius={[4, 4, 0, 0]} barSize={30}>
-                            {customerColorData.map((entry, index) => <Cell key={`cell-${index}`} fill={getColorHex(entry.name)} />)}
-                          </Bar>
-                        </BarChart>
-                      </ResponsiveContainer>
+                      {chartsLoading ? (
+                        <div className="flex items-center justify-center h-full"><LoadingSpinner /></div>
+                      ) : (
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={customerColorData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#64748b' }} />
+                            <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#64748b' }} />
+                            <Tooltip
+                              cursor={{ fill: '#f1f5f9' }}
+                              contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}
+                            />
+                            <Bar dataKey="weight" radius={[4, 4, 0, 0]} barSize={30}>
+                              {customerColorData.map((entry, index) => <Cell key={`cell-${index}`} fill={getColorHex(entry.name)} />)}
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -667,7 +684,12 @@ export function Dashboard() {
                       {showAllCustomers ? "Top 10 Customers" : "All Customers"}
                     </button>
                   </div>
-                  <div className="table-container">
+                  <div className="table-container" style={{ position: 'relative', minHeight: '200px' }}>
+                    {chartsLoading && (
+                      <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,255,255,0.6)', zIndex: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <LoadingSpinner />
+                      </div>
+                    )}
                     <table className="data-table">
                       <thead>
                         <tr>

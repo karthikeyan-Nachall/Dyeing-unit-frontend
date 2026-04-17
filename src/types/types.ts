@@ -144,6 +144,7 @@ export interface Order {
   costBreakdown?: any[];
   recipe?: any[];
   createdAt?: string;
+  updatedAt?: string;
 
   // Relations
   customer?: CustomerMaster;

@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { fetchConfigByType, type ConfigOption } from "@/services/config"
 import { TimePicker } from "@/components/TimePicker"
+import SearchableItemSelect from "@/components/SearchableItemSelect"
 
 function FilterPopover({
   column,
@@ -210,6 +211,16 @@ export function DyeingOverview() {
   const [selectedProcessOptions, setSelectedProcessOptions] = useState<Set<string>>(new Set())
   const [machineOptions, setMachineOptions] = useState<ConfigOption[]>([])
   const [customerOptions, setCustomerOptions] = useState<ConfigOption[]>([])
+
+  const machineSelectOptions = useMemo(() => 
+    machineOptions.map(m => ({ id: m.id, name: m.optionValue })),
+    [machineOptions]
+  );
+  
+  const customerSelectOptions = useMemo(() => 
+    customerOptions.map(c => ({ id: c.id, name: c.optionValue })),
+    [customerOptions]
+  );
 
   useEffect(() => {
     const loadOptions = async () => {
@@ -562,73 +573,25 @@ export function DyeingOverview() {
                     <input name="date" type="date" className="spreadsheet-cell-input w-full" value={editFormData.date} onChange={handleInputChange} />
                   </td>
                   <td>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <button className="spreadsheet-cell-input w-full text-left flex justify-between items-center group">
-                          <span className={!editFormData.machine ? "text-gray-400" : ""}>
-                            {editFormData.machine || "Select Machine"}
-                          </span>
-                          <ChevronDown size={14} className="text-gray-400 group-hover:text-blue-500 transition-colors" />
-                        </button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-[200px] p-0" align="start">
-                        <div className="p-2 border-b bg-gray-50/50">
-                          <div className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1 px-1">Machine Selection</div>
-                        </div>
-                        <div className="max-h-64 overflow-y-auto process-dropdown-scrollable p-1">
-                          {machineOptions.length === 0 ? (
-                            <div className="p-4 text-center text-xs text-gray-400 italic">No machines configured</div>
-                          ) : (
-                            machineOptions.map(m => (
-                              <div
-                                key={m.id}
-                                className={`popover-item text-sm ${editFormData.machine === m.optionValue ? 'active bg-blue-50 text-blue-700' : ''}`}
-                                onClick={() => setEditFormData(prev => ({ ...prev, machine: m.optionValue }))}
-                              >
-                                {m.optionValue}
-                                {editFormData.machine === m.optionValue && <Check size={14} className="ml-auto" />}
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      </PopoverContent>
-                    </Popover>
+                    <SearchableItemSelect
+                      options={machineSelectOptions}
+                      value={machineSelectOptions.find(o => o.name === editFormData.machine)?.id || 0}
+                      onChange={(id, name) => setEditFormData(prev => ({ ...prev, machine: name }))}
+                      placeholder="Machine"
+                      transparent
+                    />
                   </td>
                   <td>
                     <input name="color" className="spreadsheet-cell-input w-full" placeholder="Color" value={editFormData.color} onChange={handleInputChange} />
                   </td>
                   <td>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <button className="spreadsheet-cell-input w-full text-left flex justify-between items-center group">
-                          <span className={!editFormData.customer ? "text-gray-400" : ""}>
-                            {editFormData.customer || "Select Customer"}
-                          </span>
-                          <ChevronDown size={14} className="text-gray-400 group-hover:text-blue-500 transition-colors" />
-                        </button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-[240px] p-0" align="start">
-                        <div className="p-2 border-b bg-gray-50/50">
-                          <div className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1 px-1">Customer Selection</div>
-                        </div>
-                        <div className="max-h-64 overflow-y-auto process-dropdown-scrollable p-1">
-                          {customerOptions.length === 0 ? (
-                            <div className="p-4 text-center text-xs text-gray-400 italic">No customers configured</div>
-                          ) : (
-                            customerOptions.map(c => (
-                              <div
-                                key={c.id}
-                                className={`popover-item text-sm ${editFormData.customer === c.optionValue ? 'active bg-blue-50 text-blue-700' : ''}`}
-                                onClick={() => setEditFormData(prev => ({ ...prev, customer: c.optionValue }))}
-                              >
-                                {c.optionValue}
-                                {editFormData.customer === c.optionValue && <Check size={14} className="ml-auto" />}
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      </PopoverContent>
-                    </Popover>
+                    <SearchableItemSelect
+                      options={customerSelectOptions}
+                      value={customerSelectOptions.find(o => o.name === editFormData.customer)?.id || 0}
+                      onChange={(id, name) => setEditFormData(prev => ({ ...prev, customer: name }))}
+                      placeholder="Customer"
+                      transparent
+                    />
                   </td>
                   <td>
                     <input name="dcNo" className="spreadsheet-cell-input w-24" placeholder="DC No" value={editFormData.dcNo} onChange={handleInputChange} />
@@ -699,51 +662,25 @@ export function DyeingOverview() {
                           <input name="date" type="date" className="spreadsheet-cell-input w-full" value={editFormData.date} onChange={handleInputChange} />
                         </td>
                         <td>
-                          <Popover>
-                            <PopoverTrigger asChild>
-                              <button className="spreadsheet-cell-input w-full text-left">
-                                {editFormData.machine || "Machine"}
-                              </button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-[180px] p-2">
-                              <div className="max-h-64 overflow-y-auto process-dropdown-scrollable">
-                                {machineOptions.map(m => (
-                                  <div
-                                    key={m.id}
-                                    className="popover-item text-sm"
-                                    onClick={() => setEditFormData(prev => ({ ...prev, machine: m.optionValue }))}
-                                  >
-                                    {m.optionValue}
-                                  </div>
-                                ))}
-                              </div>
-                            </PopoverContent>
-                          </Popover>
+                          <SearchableItemSelect
+                            options={machineSelectOptions}
+                            value={machineSelectOptions.find(o => o.name === editFormData.machine)?.id || 0}
+                            onChange={(id, name) => setEditFormData(prev => ({ ...prev, machine: name }))}
+                            placeholder="Machine"
+                            transparent
+                          />
                         </td>
                         <td>
                           <input name="color" className="spreadsheet-cell-input w-full" value={editFormData.color} onChange={handleInputChange} />
                         </td>
                         <td>
-                          <Popover>
-                            <PopoverTrigger asChild>
-                              <button className="spreadsheet-cell-input w-full text-left">
-                                {editFormData.customer || "Customer"}
-                              </button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-[240px] p-2">
-                              <div className="max-h-64 overflow-y-auto process-dropdown-scrollable">
-                                {customerOptions.map(c => (
-                                  <div
-                                    key={c.id}
-                                    className="popover-item text-sm"
-                                    onClick={() => setEditFormData(prev => ({ ...prev, customer: c.optionValue }))}
-                                  >
-                                    {c.optionValue}
-                                  </div>
-                                ))}
-                              </div>
-                            </PopoverContent>
-                          </Popover>
+                          <SearchableItemSelect
+                            options={customerSelectOptions}
+                            value={customerSelectOptions.find(o => o.name === editFormData.customer)?.id || 0}
+                            onChange={(id, name) => setEditFormData(prev => ({ ...prev, customer: name }))}
+                            placeholder="Customer"
+                            transparent
+                          />
                         </td>
                         <td>
                           <input name="dcNo" className="spreadsheet-cell-input w-24" value={editFormData.dcNo} onChange={handleInputChange} />

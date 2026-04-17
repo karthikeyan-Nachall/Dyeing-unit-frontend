@@ -107,14 +107,14 @@ export default function ProcessStageMaster() {
     <>
       <Header
         title="Ganapathy Process"
-        breadcrumbs={[{ label: 'Master' }, { label: 'Process Stage Master', active: true }]}
+        breadcrumbs={[{ label: 'Master' }, { label: 'MLR Stage Master', active: true }]}
         searchPlaceholder="Filter stages..."
         onSearch={setSearchQuery}
       />
       <div className="page-content">
         <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <div>
-            <h1 className="page-title">Process Stage Master</h1>
+            <h1 className="page-title">MLR Stage Master</h1>
             <p className="page-subtitle">Manage process workflows and sequencing parameters.</p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -131,7 +131,7 @@ export default function ProcessStageMaster() {
         <div className="table-container">
           <div className="table-header">
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Process Stages</h3>
+              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Stages</h3>
               <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
                 {searchQuery ? `Showing ${filteredStages.length} results` : `Total ${totalCount} records found`}
               </span>

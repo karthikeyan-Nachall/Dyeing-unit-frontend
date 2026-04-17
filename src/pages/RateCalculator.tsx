@@ -37,7 +37,8 @@ import {
   History,
   Clock,
   Pencil,
-  Search
+  Search,
+  Download
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
@@ -118,12 +119,31 @@ export default function RateCalculator() {
   const [editModalOrder, setEditModalOrder] = useState<Order | null>(null);
   const [quoSearchTerm, setQuoSearchTerm] = useState('');
 
-  const formatDate = (dateStr?: string) => {
-    if (!dateStr) return '—';
-    return new Date(dateStr).toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-    });
+  const formatDateTime = (dateVal?: string | Date | number) => {
+    if (!dateVal) return '—';
+    
+    try {
+      const d = new Date(dateVal);
+      if (isNaN(d.getTime())) return '—';
+
+      // FIX: The pg driver reads TIMESTAMP WITHOUT TIMEZONE as local IST time,
+      // subtracting 5:30h when converting to UTC. This means the API value
+      // is off by -5:30h. Add 5:30h to recover the real UTC, then let
+      // toLocaleString convert real UTC → IST (+5:30h again).
+      const corrected = new Date(d.getTime() + (5.5 * 60 * 60 * 1000));
+
+      return corrected.toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+        timeZone: 'Asia/Kolkata'
+      });
+    } catch (e) {
+      return '—';
+    }
   };
 
   const loadCustomerOrders = async (custId: number) => {
@@ -521,9 +541,37 @@ export default function RateCalculator() {
   };
 
   const exportToPdf = () => {
+    exportToPdfWithData({
+      customerId: Number(customerId),
+      colorMasterId: selectedColorId!,
+      mlrId: selectedMlrId!,
+      orderNo: 'Recipe',
+      createdAt: new Date().toISOString(),
+      computedStages,
+      totalChemicalCost,
+      totalDyeCost,
+      grandTotal
+    });
+  };
+
+  const exportToPdfWithData = (data: {
+    customerId: number,
+    colorMasterId: number,
+    mlrId: number,
+    orderNo?: string,
+    createdAt?: string,
+    computedStages: any[],
+    totalChemicalCost: number,
+    totalDyeCost: number,
+    grandTotal: number
+  }) => {
     try {
       const doc = new jsPDF();
       const pageWidth = doc.internal.pageSize.width;
+
+      const custName = customers.find(c => c.customerId === data.customerId)?.customerName || 'N/A';
+      const colName = colors.find(c => c.colorMasterId === data.colorMasterId)?.colorName || 'N/A';
+      const mlrCode = mlrs.find(m => m.id === data.mlrId)?.mlrCode || '—';
 
       // Company Header (Centered)
       doc.setFontSize(16);
@@ -546,47 +594,53 @@ export default function RateCalculator() {
 
       doc.setFontSize(10);
       doc.setFont("helvetica", "normal");
-      doc.text(`Customer: ${getCustomerName()}`, 14, 45);
-      doc.text(`Color: ${getColorName()}`, 14, 50);
-      doc.text(`MLR No: ${getMlrCode()}`, 14, 55);
+      doc.text(`Customer: ${custName}`, 14, 45);
+      doc.text(`Color: ${colName}`, 14, 50);
+      doc.text(`MLR No: ${mlrCode}`, 14, 55);
+      doc.text(`Quo No: ${data.orderNo || '—'}`, pageWidth - 60, 45);
+      doc.text(`Date: ${formatDateTime(data.createdAt)}`, pageWidth - 60, 50);
 
       const tableColumn = ["Stage / Type", "Item Name", "Quantity (KG)", "Rate (Rs)", "Amount (Rs)"];
       const tableRows: any[][] = [];
 
-      computedStages.forEach((stage, sIdx) => {
+      data.computedStages.forEach((stage, sIdx) => {
         if (stage.items.length === 0) return;
 
         tableRows.push([
-          { content: `${sIdx + 1}. ${stage.stageName}`, colSpan: 5, styles: { fillColor: [226, 232, 240], fontStyle: 'bold', halign: 'left' } }
+          { 
+            content: `${sIdx + 1}. ${stage.stageName}`, 
+            colSpan: 5, 
+            styles: { fillColor: [241, 245, 249], fontStyle: 'bold', halign: 'left' } 
+          }
         ]);
 
-        stage.items.forEach(item => {
+        stage.items.forEach((item: any) => {
           tableRows.push([
             item.type.charAt(0).toUpperCase() + item.type.slice(1),
             item.itemName || "—",
             formatExportNumber(Number(item.quantity || 0)),
             formatExportNumber(Number(item.rate || 0)),
-            formatExportNumber(item.amount)
+            formatExportNumber(item.amount || (Number(item.quantity || 0) * Number(item.rate || 0)))
           ]);
         });
 
         tableRows.push([
           { content: `${stage.stageName} Total`, colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } },
-          { content: formatExportNumber(stage.stageTotal), styles: { halign: 'right', fontStyle: 'bold' } }
+          { content: formatExportNumber(stage.stageTotal || 0), styles: { halign: 'right', fontStyle: 'bold' } }
         ]);
       });
 
       tableRows.push([
         { content: 'Chemical Total', colSpan: 4, styles: { halign: 'right' } },
-        { content: formatExportNumber(totalChemicalCost), styles: { halign: 'right' } }
+        { content: formatExportNumber(data.totalChemicalCost || 0), styles: { halign: 'right' } }
       ]);
       tableRows.push([
         { content: 'Dye Total', colSpan: 4, styles: { halign: 'right' } },
-        { content: formatExportNumber(totalDyeCost), styles: { halign: 'right' } }
+        { content: formatExportNumber(data.totalDyeCost || 0), styles: { halign: 'right' } }
       ]);
       tableRows.push([
         { content: 'Grand Total Cost', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold', fillColor: [254, 243, 199], textColor: [146, 64, 14] } },
-        { content: formatExportNumber(grandTotal), styles: { halign: 'right', fontStyle: 'bold', fillColor: [254, 243, 199], textColor: [146, 64, 14] } }
+        { content: formatExportNumber(data.grandTotal || 0), styles: { halign: 'right', fontStyle: 'bold', fillColor: [254, 243, 199], textColor: [146, 64, 14] } }
       ]);
 
       autoTable(doc, {
@@ -594,33 +648,24 @@ export default function RateCalculator() {
         body: tableRows,
         startY: 60,
         theme: 'grid',
-        styles: {
-          fontSize: 9,
-          overflow: 'linebreak',
-          cellPadding: 4
-        },
-        headStyles: {
-          fillColor: [241, 245, 249],
-          textColor: 20,
-          fontStyle: 'bold'
-        },
+        styles: { fontSize: 9, cellPadding: 4 },
+        headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255] },
         columnStyles: {
-          0: { cellWidth: 35 },
-          1: { cellWidth: 'auto' },
-          2: { halign: 'right', cellWidth: 30 },
-          3: { halign: 'right', cellWidth: 30 },
-          4: { halign: 'right', cellWidth: 35 }
+          2: { halign: 'right' },
+          3: { halign: 'right' },
+          4: { halign: 'right' }
         }
       });
 
-      const generateY = (doc as any).lastAutoTable?.finalY || 55;
+      const finalY = (doc as any).lastAutoTable?.finalY || 60;
       doc.setFontSize(8);
       doc.setTextColor(150);
-      doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, generateY + 10);
+      doc.text(`Generated (IST): ${new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', hour12: true })}`, 14, finalY + 10);
 
-      doc.save(`Rate_Calculation_${getColorName()}.pdf`);
+      doc.save(`Quotation_${data.orderNo || 'Recipe'}.pdf`);
       addToast('success', 'Exported to PDF successfully!');
     } catch (err) {
+      console.error(err);
       addToast('error', 'Failed to export to PDF');
     }
   };
@@ -695,7 +740,7 @@ export default function RateCalculator() {
                   </select>
                 </div>
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label" style={{ color: '#94a3b8', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', marginBottom: '8px', display: 'block' }}>Lab Number</label>
+                  <label className="form-label" style={{ color: '#94a3b8', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', marginBottom: '8px', display: 'block' }}>MLR Number</label>
                   <select
                     className="form-select"
                     value={selectedMlrId || ''}
@@ -913,7 +958,7 @@ export default function RateCalculator() {
                   <tr>
                     <th>Quo No</th>
                     <th>Date</th>
-                    <th>RC No</th>
+                    <th>MLR No</th>
                     <th>Colors</th>
                     <th>Quoted Price</th>
                     <th>Actions</th>
@@ -937,18 +982,46 @@ export default function RateCalculator() {
                       <tr key={q.id}>
                         <td style={{ fontWeight: 700, color: 'var(--color-primary)' }}>{q.orderNo || '—'}</td>
                         <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <Clock size={14} color="var(--color-primary)" />
-                            {formatDate(q.createdAt)}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px' }}>
+                            <Clock size={12} color="var(--color-primary)" />
+                            {formatDateTime(q.updatedAt || q.createdAt)}
                           </div>
                         </td>
-                        <td style={{ fontWeight: 600 }}>{q.mlrMaster?.mlrCode || 'RC-??'}</td>
+                        <td style={{ fontWeight: 600 }}>{q.mlrMaster?.mlrCode || 'MLR-??'}</td>
                         <td>{q.mlrMaster?.colorMaster?.colorName || '—'}</td>
                         <td style={{ fontWeight: 800, color: 'var(--color-success)' }}>
                           {formatCurrency(q.totalCost)}
                         </td>
                         <td>
                           <div className="action-btns">
+                            <button
+                              className="action-btn"
+                              title="Download PDF"
+                              onClick={() => {
+                                // Extract required data from historical record
+                                const recipe = q.recipe as any[] || [];
+                                const breakdown = q.costBreakdown as any[] || [];
+                                const totalChem = recipe.reduce((sum, s) => sum + (s.items || []).filter((i: any) => i.type === 'chemical').reduce((iSum: number, i: any) => iSum + (Number(i.quantity) * Number(i.rate) || 0), 0), 0);
+                                const totalDye = recipe.reduce((sum, s) => sum + (s.items || []).filter((i: any) => i.type === 'dye').reduce((iSum: number, i: any) => iSum + (Number(i.quantity) * Number(i.rate) || 0), 0), 0);
+
+                                exportToPdfWithData({
+                                  customerId: q.customerId,
+                                  colorMasterId: q.mlrMaster?.colorMasterId!,
+                                  mlrId: q.mlrId!,
+                                  orderNo: q.orderNo,
+                                  createdAt: q.createdAt,
+                                  computedStages: recipe.map(s => ({
+                                    ...s,
+                                    stageTotal: breakdown.find(cb => cb.stage === s.stageName)?.cost || 0
+                                  })),
+                                  totalChemicalCost: totalChem,
+                                  totalDyeCost: totalDye,
+                                  grandTotal: q.totalCost || 0
+                                });
+                              }}
+                            >
+                              <Download size={16} />
+                            </button>
                             <button 
                               className="action-btn"
                               title="Preview"

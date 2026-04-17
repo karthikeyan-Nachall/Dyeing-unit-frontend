@@ -219,7 +219,7 @@ export default function ChemicalUsage() {
     setIsNewMlr(true);
     setStages([]);
     setInitialUsageIds([]);
-    addToast('info', 'Ready to create a new RC number. Please add stages.');
+    addToast('info', 'Ready to create a new MLR number. Please add stages.');
   };
 
   /* ═══ Smart Stage Selection ═══ */
@@ -555,7 +555,7 @@ export default function ChemicalUsage() {
 
                 {selectedColorId && (
                   <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label className="form-label">Select RC Number</label>
+                    <label className="form-label">Select MLR Number</label>
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                       <select
                         className="form-select"
@@ -564,7 +564,7 @@ export default function ChemicalUsage() {
                         onChange={e => handleMlrChange(e.target.value)}
                         disabled={isNewMlr}
                       >
-                        <option value="">{isNewMlr ? 'New RC Pending...' : 'Choose RC...'}</option>
+                        <option value="">{isNewMlr ? 'New MLR Generating...' : 'Choose MLR...'}</option>
                         {colorMlrs.map(m => (
                           <option key={m.id} value={m.id}>{m.mlrCode}</option>
                         ))}
@@ -583,10 +583,10 @@ export default function ChemicalUsage() {
                         <button
                           className="btn btn-secondary"
                           onClick={handleStartNewRc}
-                          title="Create a new RC number"
+                          title="Create a new MLR number"
                           style={{ padding: '0 12px', height: '42px', display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap', background: 'var(--color-bg-secondary)', border: '1px solid var(--color-border)', color: 'var(--color-primary)', fontWeight: 600 }}
                         >
-                          <Plus size={16} /> New RC
+                          <Plus size={16} /> New MLR
                         </button>
                       )}
                     </div>
