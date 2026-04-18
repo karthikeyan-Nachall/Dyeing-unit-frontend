@@ -65,6 +65,33 @@ function colorMasterIdsFromOrders(orders: Order[]): number[] {
   return Array.from(set).sort((a, b) => a - b);
 }
 
+/** Amount for one saved recipe line (preview / PDF / totals). */
+function lineAmountFromRecipeItem(item: any): number {
+  if (item?.amount != null && item.amount !== '') {
+    const a = Number(item.amount);
+    if (!Number.isNaN(a)) return a;
+  }
+  return Number(item.quantity || 0) * Number(item.rate || 0);
+}
+
+/** Sum chemical vs dye cost from a persisted quotation `recipe` array. */
+function chemicalDyeTotalsFromRecipe(recipe: any[]): {
+  totalChemicalCost: number;
+  totalDyeCost: number;
+} {
+  let totalChemicalCost = 0;
+  let totalDyeCost = 0;
+  for (const stage of recipe || []) {
+    for (const item of stage.items || []) {
+      const amt = lineAmountFromRecipeItem(item);
+      const t = String(item.type || '').toLowerCase();
+      if (t === 'dye') totalDyeCost += amt;
+      else if (t === 'chemical') totalChemicalCost += amt;
+    }
+  }
+  return { totalChemicalCost, totalDyeCost };
+}
+
 interface UsageItem {
   id: string; // unique item id for UI tracking
   type: 'chemical' | 'dye';
@@ -1002,8 +1029,8 @@ export default function RateCalculator() {
                                 // Extract required data from historical record
                                 const recipe = q.recipe as any[] || [];
                                 const breakdown = q.costBreakdown as any[] || [];
-                                const totalChem = recipe.reduce((sum, s) => sum + (s.items || []).filter((i: any) => i.type === 'chemical').reduce((iSum: number, i: any) => iSum + (Number(i.quantity) * Number(i.rate) || 0), 0), 0);
-                                const totalDye = recipe.reduce((sum, s) => sum + (s.items || []).filter((i: any) => i.type === 'dye').reduce((iSum: number, i: any) => iSum + (Number(i.quantity) * Number(i.rate) || 0), 0), 0);
+                                const { totalChemicalCost: totalChem, totalDyeCost: totalDye } =
+                                  chemicalDyeTotalsFromRecipe(recipe);
 
                                 exportToPdfWithData({
                                   customerId: q.customerId,
@@ -1065,33 +1092,37 @@ export default function RateCalculator() {
             </div>
 
             <div style={{ overflowY: 'auto', padding: '16px', flex: 1, background: '#f8fafc' }}>
-               <RateCalculatorPreview
-                customerName={previewingQuo.customer?.customerName || 'N/A'}
-                colorName={previewingQuo.mlrMaster?.colorMaster?.colorName || 'N/A'}
-                labCode={previewingQuo.mlrMaster?.mlrCode || 'N/A'}
-                computedStages={(() => {
-                  const savedRecipe = previewingQuo.recipe as any[] || [];
-                  const savedBreakdown = (previewingQuo.costBreakdown as any[]) || [];
-                  
-                  return savedRecipe.map((stage, idx) => {
-                    const breakdown = savedBreakdown.find(cb => cb.stage === stage.stageName) || savedBreakdown[idx];
-                    
-                    return {
-                      id: stage.id || String(idx),
-                      stageName: stage.stageName,
-                      stageTotal: breakdown?.cost || 0,
-                      items: (stage.items || []).map((item: any) => ({
-                        ...item,
-                        // If amount is missing (older saves), estimate it for the preview
-                        amount: item.amount || (Number(item.quantity || 0) * Number(item.rate || 0))
-                      }))
-                    };
-                  });
-                })()}
-                totalChemicalCost={0} 
-                totalDyeCost={0}
-                grandTotal={previewingQuo.totalCost || 0}
-              />
+              {(() => {
+                const savedRecipe = previewingQuo.recipe as any[] || [];
+                const savedBreakdown = (previewingQuo.costBreakdown as any[]) || [];
+                const { totalChemicalCost, totalDyeCost } = chemicalDyeTotalsFromRecipe(savedRecipe);
+
+                const computedStages = savedRecipe.map((stage, idx) => {
+                  const breakdown = savedBreakdown.find(cb => cb.stage === stage.stageName) || savedBreakdown[idx];
+
+                  return {
+                    id: stage.id || String(idx),
+                    stageName: stage.stageName,
+                    stageTotal: breakdown?.cost || 0,
+                    items: (stage.items || []).map((item: any) => ({
+                      ...item,
+                      amount: lineAmountFromRecipeItem(item),
+                    })),
+                  };
+                });
+
+                return (
+                  <RateCalculatorPreview
+                    customerName={previewingQuo.customer?.customerName || 'N/A'}
+                    colorName={previewingQuo.mlrMaster?.colorMaster?.colorName || 'N/A'}
+                    labCode={previewingQuo.mlrMaster?.mlrCode || 'N/A'}
+                    computedStages={computedStages}
+                    totalChemicalCost={totalChemicalCost}
+                    totalDyeCost={totalDyeCost}
+                    grandTotal={previewingQuo.totalCost || 0}
+                  />
+                );
+              })()}
             </div>
 
 
