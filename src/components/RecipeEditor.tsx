@@ -124,15 +124,25 @@ export default function RecipeEditor({
             if (field === 'itemId') {
               const id = Number(value);
               if (updated.type === 'chemical') {
-                const chem = chemicals.find(c => c.chemicalId === id);
+                const chem = chemicals.find(
+                  (c) => Number(c.chemicalId) === id,
+                );
                 if (chem) {
-                  updated.rate = chem.baseRate || '';
+                  const br = chem.baseRate as number | string | null | undefined;
+                  updated.rate =
+                    br != null && String(br).trim() !== ''
+                      ? Number(br)
+                      : '';
                   updated.itemName = chem.chemicalName;
                 }
               } else {
-                const dye = dyes.find(d => d.dyeId === id);
+                const dye = dyes.find((d) => Number(d.dyeId) === id);
                 if (dye) {
-                  updated.rate = dye.baseRate || '';
+                  const br = dye.baseRate as number | string | null | undefined;
+                  updated.rate =
+                    br != null && String(br).trim() !== ''
+                      ? Number(br)
+                      : '';
                   updated.itemName = dye.dyeName;
                 }
               }
@@ -341,9 +351,8 @@ export default function RecipeEditor({
                             <SearchableItemSelect
                               options={item.type === 'chemical' ? chemicalOptions : dyeOptions}
                               value={item.itemId}
-                              onChange={(id, name) => {
+                              onChange={(id) => {
                                 handleItemChange(stage.id, item.id, 'itemId', id);
-                                handleItemChange(stage.id, item.id, 'itemName', name);
                               }}
                               placeholder={`Search ${item.type}...`}
                               transparent={true}

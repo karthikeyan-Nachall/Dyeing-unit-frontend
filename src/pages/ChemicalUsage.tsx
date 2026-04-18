@@ -92,9 +92,9 @@ export default function ChemicalUsage() {
     fetchMasters();
   }, [addToast]);
 
-  // Load MLR and process stages when color is selected
+  // Load MLR and process stages when color is selected (automatic load skips while user is drafting "New MLR" on same color — see useEffect)
   const fetchMlrAndStages = async (mlrId?: number) => {
-    if (!selectedColorId || isNewMlr) return;
+    if (!selectedColorId) return;
     setLoading(true);
     try {
       let currentMlr: MlrMaster | undefined;
@@ -188,7 +188,18 @@ export default function ChemicalUsage() {
   useEffect(() => {
     if (!selectedColorId || isNewMlr) return;
     fetchMlrAndStages();
-  }, [selectedColorId]);
+  }, [selectedColorId, isNewMlr]);
+
+  /** Changing color exits "New MLR" mode and clears stale MLR/stage state so the correct recipe loads for the new color. */
+  const handleColorChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const v = e.target.value ? Number(e.target.value) : '';
+    setIsNewMlr(false);
+    setActiveMlr(null);
+    setColorMlrs([]);
+    setStages([]);
+    setInitialUsageIds([]);
+    setSelectedColorId(v);
+  };
 
   const handleGoBack = () => {
     if (stages.length > 0 && !confirm("Discard current changes and go back to selection?")) return;
@@ -542,7 +553,7 @@ export default function ChemicalUsage() {
                   <select
                     className="form-select"
                     value={selectedColorId}
-                    onChange={e => setSelectedColorId(e.target.value ? Number(e.target.value) : '')}
+                    onChange={handleColorChange}
                   >
                     <option value="" className='form-option'>Choose a Color</option>
                     {colors.map(color => (
