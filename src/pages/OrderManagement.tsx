@@ -7,6 +7,10 @@ import { customerService, colorService, mlrService, orderService } from '../serv
 import type { CustomerMaster, ColorMaster, MlrMaster, Order } from '../types/types';
 import { Eye, Plus, Trash2, Pencil, ClipboardList, Banknote, Clock, X, FileText, FileSpreadsheet } from 'lucide-react';
 import RateCalculatorPreview from '../components/RateCalculatorPreview';
+import {
+  lineAmountFromRecipeItem,
+  chemicalDyeTotalsFromRecipe,
+} from '../utils/quotationRecipeTotals';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -1047,32 +1051,37 @@ export default function OrderManagement() {
             </div>
 
             <div style={{ overflowY: 'auto', padding: '16px', flex: 1, background: '#f8fafc' }}>
-               <RateCalculatorPreview
-                customerName={previewingQuo.customer?.customerName || customers.find(c => c.customerId === previewingQuo.customerId)?.customerName || 'N/A'}
-                colorName={previewingQuo.mlrMaster?.colorMaster?.colorName || 'N/A'}
-                labCode={previewingQuo.mlrMaster?.mlrCode || 'N/A'}
-                computedStages={(() => {
-                  const savedRecipe = previewingQuo.recipe as any[] || [];
-                  const savedBreakdown = (previewingQuo.costBreakdown as any[]) || [];
-                  
-                  return savedRecipe.map((stage, idx) => {
-                    const breakdown = savedBreakdown.find(cb => cb.stage === stage.stageName) || savedBreakdown[idx];
-                    
-                    return {
-                      id: stage.id || String(idx),
-                      stageName: stage.stageName,
-                      stageTotal: breakdown?.cost || 0,
-                      items: (stage.items || []).map((item: any) => ({
-                        ...item,
-                        amount: item.amount || (Number(item.quantity || 0) * Number(item.rate || 0))
-                      }))
-                    };
-                  });
-                })()}
-                totalChemicalCost={0} 
-                totalDyeCost={0}
-                grandTotal={previewingQuo.totalCost || 0}
-              />
+              {(() => {
+                const savedRecipe = previewingQuo.recipe as any[] || [];
+                const savedBreakdown = (previewingQuo.costBreakdown as any[]) || [];
+                const { totalChemicalCost, totalDyeCost } = chemicalDyeTotalsFromRecipe(savedRecipe);
+
+                const computedStages = savedRecipe.map((stage, idx) => {
+                  const breakdown = savedBreakdown.find(cb => cb.stage === stage.stageName) || savedBreakdown[idx];
+
+                  return {
+                    id: stage.id || String(idx),
+                    stageName: stage.stageName,
+                    stageTotal: breakdown?.cost || 0,
+                    items: (stage.items || []).map((item: any) => ({
+                      ...item,
+                      amount: lineAmountFromRecipeItem(item),
+                    })),
+                  };
+                });
+
+                return (
+                  <RateCalculatorPreview
+                    customerName={previewingQuo.customer?.customerName || customers.find(c => c.customerId === previewingQuo.customerId)?.customerName || 'N/A'}
+                    colorName={previewingQuo.mlrMaster?.colorMaster?.colorName || 'N/A'}
+                    labCode={previewingQuo.mlrMaster?.mlrCode || 'N/A'}
+                    computedStages={computedStages}
+                    totalChemicalCost={totalChemicalCost}
+                    totalDyeCost={totalDyeCost}
+                    grandTotal={previewingQuo.totalCost || 0}
+                  />
+                );
+              })()}
             </div>
 
             <div style={{ padding: '16px 24px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: '12px', background: '#fff', borderRadius: '0 0 8px 8px' }}>
