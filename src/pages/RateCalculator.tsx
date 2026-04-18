@@ -798,7 +798,8 @@ export default function RateCalculator() {
             {hasCalculated && (
               <div className="calculation-results" style={{ marginTop: '24px' }}>
                 <RecipeEditor
-                  initialStages={stages as any}
+                  stages={stages as any}
+                  onChange={(updatedStages) => setStages(updatedStages as any)}
                   chemicals={chemicals}
                   dyes={dyes}
                   allProcessStages={allProcessStages}
@@ -1187,7 +1188,8 @@ export default function RateCalculator() {
 
             <div style={{ overflowY: 'auto', padding: '32px', flex: 1, background: '#f8fafc' }}>
               <RecipeEditor
-                initialStages={editModalStages}
+                stages={editModalStages as any}
+                onChange={(updatedStages) => setEditModalStages(updatedStages as any)}
                 chemicals={chemicals}
                 dyes={dyes}
                 allProcessStages={allProcessStages}

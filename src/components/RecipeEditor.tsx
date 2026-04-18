@@ -36,7 +36,8 @@ export interface StageData {
 }
 
 interface RecipeEditorProps {
-  initialStages: StageData[];
+  stages: StageData[];
+  onChange: (stages: StageData[]) => void;
   chemicals: ChemicalMaster[];
   dyes: DyeMaster[];
   allProcessStages: ProcessStageMaster[];
@@ -51,7 +52,8 @@ interface RecipeEditorProps {
 }
 
 export default function RecipeEditor({
-  initialStages,
+  stages,
+  onChange,
   chemicals,
   dyes,
   allProcessStages,
@@ -64,17 +66,11 @@ export default function RecipeEditor({
   saveButtonText = "Save Changes",
   showSummarySideBar = true
 }: RecipeEditorProps) {
-  const [stages, setStages] = useState<StageData[]>(initialStages);
-
-  // Sync with initial stages if they change (e.g. when opening modal with new data)
-  useEffect(() => {
-    setStages(JSON.parse(JSON.stringify(initialStages)));
-  }, [initialStages]);
 
   /* ═══ Handlers ═══ */
 
   const handleAddStage = () => {
-    setStages(prev => [...prev, {
+    onChange([...stages, {
       id: `stage_${Date.now()}`,
       stageName: 'New Stage',
       items: [],
@@ -83,15 +79,15 @@ export default function RecipeEditor({
   };
 
   const handleRemoveStage = (id: string) => {
-    setStages(prev => prev.filter(s => s.id !== id));
+    onChange(stages.filter(s => s.id !== id));
   };
 
   const toggleStageCollapse = (id: string) => {
-    setStages(prev => prev.map(s => s.id === id ? { ...s, collapsed: !s.collapsed } : s));
+    onChange(stages.map(s => s.id === id ? { ...s, collapsed: !s.collapsed } : s));
   };
 
   const handleAddRow = (stageId: string) => {
-    setStages(prev => prev.map(s => {
+    onChange(stages.map(s => {
       if (s.id === stageId) {
         return {
           ...s,
@@ -100,9 +96,9 @@ export default function RecipeEditor({
             type: 'chemical',
             itemId: 0,
             itemName: '',
-            percentage: '',
-            quantity: '',
-            rate: ''
+            percentage: 0,
+            quantity: 0,
+            rate: 0
           }]
         };
       }
@@ -111,7 +107,7 @@ export default function RecipeEditor({
   };
 
   const handleRemoveRow = (stageId: string, itemId: string) => {
-    setStages(prev => prev.map(s => {
+    onChange(stages.map(s => {
       if (s.id === stageId) {
         return { ...s, items: s.items.filter(i => i.id !== itemId) };
       }
@@ -120,7 +116,7 @@ export default function RecipeEditor({
   };
 
   const handleItemChange = (stageId: string, itemId: string, field: keyof UsageItem, value: any) => {
-    setStages(prev => prev.map(s => {
+    onChange(stages.map(s => {
       if (s.id === stageId) {
         const newItems = s.items.map(i => {
           if (i.id === itemId) {
@@ -157,7 +153,7 @@ export default function RecipeEditor({
 
   const handleStageNameChange = (stageId: string, value: string) => {
     const selectedStage = allProcessStages.find(s => s.stageId === Number(value));
-    setStages(prev => prev.map(s => {
+    onChange(stages.map(s => {
       if (s.id === stageId) {
         return {
           ...s,

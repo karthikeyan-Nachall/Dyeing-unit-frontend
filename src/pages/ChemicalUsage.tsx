@@ -271,8 +271,8 @@ export default function ChemicalUsage() {
             type: 'chemical',
             itemId: 0,
             itemName: '',
-            percentage: '',
-            quantity: '',
+            percentage: 0,
+            quantity: 0,
             remarks: '',
           }]
         };
