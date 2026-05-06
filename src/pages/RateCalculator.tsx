@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
+import { useAuth } from '../contexts/AuthContext';
 import Header from '../components/Header';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useToast } from '../components/Toast';
@@ -89,6 +90,12 @@ interface StageData {
 
 export default function RateCalculator() {
   const { addToast } = useToast();
+  const { hasPermission } = useAuth();
+  
+  const canRead = hasPermission('RateCalculator', 'read');
+  const canCalculate = hasPermission('RateCalculator', 'create') || hasPermission('RateCalculator', 'update');
+  const canSave = hasPermission('RateCalculator', 'create');
+  const canUpdate = hasPermission('RateCalculator', 'update');
 
   /* dropdown data */
   const [customers, setCustomers] = useState<CustomerMaster[]>([]);
@@ -756,7 +763,7 @@ export default function RateCalculator() {
                  <button
                   className="rc-calculate-btn"
                   onClick={handleCalculate}
-                  disabled={calculating}
+                  disabled={calculating || !canCalculate}
                   style={{
                     marginTop: 0,
                     height: '46px',
@@ -848,18 +855,21 @@ export default function RateCalculator() {
 
               {/* Action Buttons */}
               <div className="rc-sidebar-actions" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <button
-                  className="btn btn-primary btn-full"
-                  style={{ background: 'var(--color-success)', borderColor: 'var(--color-success)' }}
-                  onClick={handleSaveQuotation}
-                  disabled={savingQuotation || !hasCalculated}
-                >
-                  <Save size={16} /> {savingQuotation ? 'Saving...' : 'Save as Quotation'}
-                </button>
+                {canSave && (
+                  <button
+                    className="btn btn-primary btn-full"
+                    style={{ background: 'var(--color-success)', borderColor: 'var(--color-success)' }}
+                    onClick={handleSaveQuotation}
+                    disabled={savingQuotation || !hasCalculated}
+                  >
+                    <Save size={16} /> {savingQuotation ? 'Saving...' : 'Save as Quotation'}
+                  </button>
+                )}
                 {customerId && (
                   <button
                     className="btn btn-secondary btn-full"
                     onClick={() => setShowQuoHistory(true)}
+                    disabled={!canRead}
                   >
                     <History size={16} /> Quotation History
                   </button>
@@ -1019,13 +1029,15 @@ export default function RateCalculator() {
                             >
                               <Eye size={16} />
                             </button>
-                            <button 
-                              className="action-btn"
-                              title="Edit"
-                              onClick={() => handleLoadQuotation(q)}
-                            >
-                              <Pencil size={16} />
-                            </button>
+                            {canUpdate && (
+                              <button 
+                                className="action-btn"
+                                title="Edit"
+                                onClick={() => handleLoadQuotation(q)}
+                              >
+                                <Pencil size={16} />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1193,6 +1205,16 @@ export default function RateCalculator() {
                 onCancel={() => setIsEditModalOpen(false)}
                 isSaving={savingQuotation}
                 saveButtonText={saveAsNewAfterEdit ? "Save as New Quotation" : "Update Existing Quotation"}
+                footer={
+                  <div className="flex justify-end gap-3 p-4 border-t">
+                    <button className="btn btn-secondary" onClick={() => setIsEditModalOpen(false)}>Cancel</button>
+                    {hasPermission('RateCalculator', 'update') && (
+                      <button className="btn btn-primary" onClick={() => (document.getElementById('save-recipe-trigger') as any)?.click()}>
+                        Save Recipe Changes
+                      </button>
+                    )}
+                  </div>
+                }
               />
             </div>
           </div>

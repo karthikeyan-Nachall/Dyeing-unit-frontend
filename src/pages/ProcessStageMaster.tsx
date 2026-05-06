@@ -1,11 +1,11 @@
 import { useEffect, useState, useCallback } from 'react';
 import Header from '../components/Header';
-import Modal from '../components/Modal';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useToast } from '../components/Toast';
 import { processStageService } from '../services/api';
 import type { ProcessStageMaster as ProcessStageType } from '../types/types';
-import { Pencil, Trash2, ListOrdered, Plus, Info } from 'lucide-react';
+import { Pencil, Trash2, ListOrdered, Plus, Info, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 
 const stageColors = ['#1565c0', '#2e7d32', '#e65100', '#7b1fa2', '#c62828', '#00838f', '#4e342e'];
 
@@ -14,18 +14,39 @@ export default function ProcessStageMaster() {
   const [stages, setStages] = useState<ProcessStageType[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
   const [editing, setEditing] = useState<ProcessStageType | null>(null);
   const [form, setForm] = useState({ stageName: '', description: '', stageOrder: 0 });
+  const { hasPermission } = useAuth();
+  
+  const canCreate = hasPermission('Masters', 'create');
+  const canUpdate = hasPermission('Masters', 'update');
+  const canDelete = hasPermission('Masters', 'delete');
 
-  const resetForm = () => { setForm({ stageName: '', description: '', stageOrder: stages.length + 1 }); setEditing(null); };
+  const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 8;
+
+  const resetForm = () => { setForm({ stageName: '', description: '', stageOrder: stages.length + 1 }); setEditing(null); setIsCreating(false); };
 
   const fetchStages = useCallback(async () => {
     setLoading(true);
     try {
+      const whereClause = searchQuery ? {
+        or: [
+          { stageName: { ilike: `%${searchQuery}%` } },
+          { description: { ilike: `%${searchQuery}%` } }
+        ]
+      } : {};
+
       const [data, count] = await Promise.all([
-        processStageService.getAll({ order: ['stageName ASC'] }),
-        processStageService.count(),
+        processStageService.getAll({ 
+          where: whereClause,
+          order: ['stageName ASC'],
+          limit: PAGE_SIZE,
+          skip: page * PAGE_SIZE 
+        }),
+        processStageService.count(whereClause),
       ]);
       setStages(data);
       setTotalCount(count);
@@ -34,9 +55,18 @@ export default function ProcessStageMaster() {
     } finally {
       setLoading(false);
     }
-  }, [addToast]);
+  }, [addToast, searchQuery, page]);
 
-  useEffect(() => { fetchStages(); }, [fetchStages]);
+  useEffect(() => { 
+    const timer = setTimeout(() => {
+      fetchStages(); 
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [fetchStages]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [searchQuery]);
 
   const handleSubmit = async () => {
     if (!form.stageName.trim()) {
@@ -56,7 +86,6 @@ export default function ProcessStageMaster() {
         await processStageService.create(payload as ProcessStageType);
         addToast('success', 'Process stage created successfully');
       }
-      setModalOpen(false);
       resetForm();
       fetchStages();
     } catch (err: unknown) {
@@ -93,15 +122,10 @@ export default function ProcessStageMaster() {
       description: s.description || '',
       stageOrder: s.stageOrder || 0,
     });
-    setModalOpen(true);
+    setIsCreating(false);
   };
 
-  const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredStages = stages.filter((s) =>
-    s.stageName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    s.description?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
 
   return (
     <>
@@ -114,76 +138,112 @@ export default function ProcessStageMaster() {
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <ListOrdered size={14} /> {totalCount} Items
             </span>
-            <button type="button" className="btn btn-primary" onClick={() => { resetForm(); setModalOpen(true); }}>
-              <Plus size={16} /> New Stage
-            </button>
+            {!editing && !isCreating && canCreate && (
+              <button type="button" className="btn btn-primary" onClick={() => { resetForm(); setIsCreating(true); }}>
+                <Plus size={16} /> New Stage
+              </button>
+            )}
           </>
         }
       />
       <div className="page-content">
-        {/* Stages Table */}
-        <div className="table-container">
-          <div className="table-header">
-            <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0 }}>Stages</h3>
+        <div className={editing || isCreating ? "page-grid" : ""} style={editing || isCreating ? { gridTemplateColumns: '1fr 400px' } : {}}>
+          {/* Stages Table */}
+          <div className="table-container">
+            <div className="table-header">
+              <div>
+                <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Stages</h3>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+                  {searchQuery ? `Showing ${stages.length} results` : `Total ${totalCount} records found`}
+                </span>
+              </div>
             </div>
-          </div>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Stage Name</th>
-                <th>Description</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan={3}><LoadingSpinner /></td></tr>
-              ) : filteredStages.length === 0 ? (
-                <tr><td colSpan={3} className="empty-state"><p>{searchQuery ? 'No stages match your search.' : 'No stages found. Add your first process stage.'}</p></td></tr>
-              ) : filteredStages.map((s, i) => (
-                <tr key={s.stageId}>
-                  <td style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: stageColors[i % stageColors.length], flexShrink: 0 }} />
-                    <span style={{ fontWeight: 600 }}>{s.stageName}</span>
-                  </td>
-                  <td>{s.description || '—'}</td>
-                  <td>
-                    <div className="action-btns">
-                      <button className="action-btn" title="Edit" onClick={() => openEdit(s)}><Pencil /></button>
-                      <button className="action-btn danger" title="Delete" onClick={() => s.stageId && handleDelete(s.stageId)}><Trash2 /></button>
-                    </div>
-                  </td>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Stage Name</th>
+                  <th>Description</th>
+                  <th>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr><td colSpan={3}><LoadingSpinner /></td></tr>
+                ) : stages.length === 0 ? (
+                  <tr><td colSpan={3} className="empty-state"><p>{searchQuery ? 'No stages match your search.' : 'No stages found. Add your first process stage.'}</p></td></tr>
+                ) : stages.map((s, i) => (
+                  <tr key={s.stageId} className={editing?.stageId === s.stageId ? "active-row" : ""}>
+                    <td style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: stageColors[i % stageColors.length], flexShrink: 0 }} />
+                      <span style={{ fontWeight: 600 }}>{s.stageName}</span>
+                    </td>
+                    <td>{s.description || '—'}</td>
+                    <td>
+                      {(canUpdate || canDelete) && (
+                        <div className="action-btns">
+                          {canUpdate && <button className="action-btn" title="Edit" onClick={() => openEdit(s)}><Pencil size={14} /></button>}
+                          {canDelete && <button className="action-btn danger" title="Delete" onClick={() => s.stageId && handleDelete(s.stageId)}><Trash2 size={14} /></button>}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            {Math.ceil(totalCount / PAGE_SIZE) > 1 && (
+              <div className="table-pagination">
+                <span className="table-pagination-info">
+                  Page {page + 1} of {Math.ceil(totalCount / PAGE_SIZE)}
+                </span>
+                <div className="table-pagination-btns">
+                  <button disabled={page === 0} onClick={() => setPage(page - 1)}>
+                    <ChevronLeft size={14} />
+                  </button>
+                  <button disabled={page >= Math.ceil(totalCount / PAGE_SIZE) - 1} onClick={() => setPage(page + 1)}>
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Create/Edit Panel */}
+          {(editing || isCreating) && (
+            <div className="card" style={{ position: 'sticky', top: '24px', maxHeight: 'calc(100vh - 48px)', overflowY: 'auto', padding: '24px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+                <div>
+                  <h3 style={{ fontSize: '20px', fontWeight: 800 }}>
+                    {editing ? 'Edit Stage' : 'Add New Stage'}
+                  </h3>
+                  <span className="text-muted" style={{ fontSize: '12px' }}>
+                    Configure workflow process properties
+                  </span>
+                </div>
+                <button className="action-btn" onClick={resetForm}><X size={20} /></button>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div className="form-group">
+                  <label className="form-label">Stage Name <span style={{ color: 'red' }}>*</span></label>
+                  <input className="form-input" placeholder="e.g. Scouring, Bleaching" value={form.stageName} onChange={(e) => setForm({ ...form, stageName: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Description (Optional)</label>
+                  <input className="form-input" placeholder="e.g. Initial wash to remove impurities" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '12px', marginTop: '32px', paddingTop: '24px', borderTop: '1px solid #e2e8f0' }}>
+                <button className="btn btn-secondary btn-full" onClick={resetForm}>Discard</button>
+                <button className="btn btn-primary btn-full" onClick={handleSubmit}>
+                  Confirm {editing ? 'Update' : 'Add'}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
-
-      {/* Add / Edit Modal */}
-      <Modal
-        isOpen={modalOpen}
-        onClose={() => { setModalOpen(false); resetForm(); }}
-        title={editing ? 'Edit Stage' : 'Add New Stage'}
-        subtitle="Configure workflow process properties"
-        footer={
-          <>
-            <button className="btn btn-secondary" onClick={() => { setModalOpen(false); resetForm(); }}>Discard</button>
-            <button className="btn btn-primary" onClick={handleSubmit}>Confirm {editing ? 'Update' : 'Add'}</button>
-          </>
-        }
-      >
-        <div className="form-group">
-          <label className="form-label">Stage Name</label>
-          <input className="form-input" placeholder="e.g. Scouring, Bleaching" value={form.stageName} onChange={(e) => setForm({ ...form, stageName: e.target.value })} />
-        </div>
-        <div className="form-group">
-          <label className="form-label">Description (Optional)</label>
-          <input className="form-input" placeholder="e.g. Initial wash to remove impurities" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-        </div>
-        
-      </Modal>
     </>
   );
 }

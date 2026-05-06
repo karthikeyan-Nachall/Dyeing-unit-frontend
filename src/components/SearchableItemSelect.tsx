@@ -16,6 +16,7 @@ interface SearchableItemSelectProps {
   id?: string;
   onKeyDown?: (e: React.KeyboardEvent) => void;
   transparent?: boolean;
+  disabled?: boolean;
 }
 
 export default function SearchableItemSelect({
@@ -26,6 +27,7 @@ export default function SearchableItemSelect({
   id,
   onKeyDown,
   transparent = false,
+  disabled = false,
 }: SearchableItemSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -163,7 +165,10 @@ export default function SearchableItemSelect({
           border: transparent ? 'none' : undefined,
           height: transparent ? '100%' : undefined,
           padding: transparent ? '0 8px' : undefined,
+          opacity: disabled ? 0.6 : undefined,
+          cursor: disabled ? 'not-allowed' : undefined,
         }}
+        disabled={disabled}
         title={selectedOption ? formatLabel(selectedOption) : placeholder}
       >
         {selectedOption ? (

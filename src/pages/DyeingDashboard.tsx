@@ -9,7 +9,11 @@ import {
   FlaskConical,
   Activity,
   ArrowUpRight,
-  ArrowDownRight
+  ArrowDownRight,
+  Clock,
+  PauseCircle,
+  XCircle,
+  CheckCircle
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/contexts/AuthContext"
@@ -31,6 +35,8 @@ import {
 import {
   fetchDailyWeight,
   fetchWeeklyWeight,
+  calculateDailyWeight,
+  calculateWeeklyWeight,
   fetchProcessDistribution,
   fetchMachineUtilization,
   type ProcessDistribution,
@@ -40,6 +46,7 @@ import { fetchEntries, type DyeingEntry } from "@/services/dyeingApi"
 import StatCard from "@/components/StatCard"
 import LoadingSpinner from "@/components/LoadingSpinner"
 import Header from "@/components/Header"
+import { enquiryService } from "@/services/api"
 
 // Color palette for charts
 const getPieColorForIndex = (index: number): string => {
@@ -96,6 +103,13 @@ export function Dashboard() {
     weeklyTotal: 0,
   })
 
+  const [enquiryStats, setEnquiryStats] = useState({
+    proceeding: 0,
+    pending: 0,
+    onHold: 0,
+    cancelled: 0
+  })
+
   const [yesterdayData, setYesterdayData] = useState<any>(null)
   const [previousWeekData, setPreviousWeekData] = useState<any>(null)
 
@@ -107,6 +121,8 @@ export function Dashboard() {
   const [availableMonths, setAvailableMonths] = useState<string[]>([])
   const [availableYears, setAvailableYears] = useState<string[]>([])
   const [availableMonthsForYear, setAvailableMonthsForYear] = useState<string[]>([])
+
+  const [allEntries, setAllEntries] = useState<DyeingEntry[]>([])
 
   const { isAuthenticated, isLoading: authLoading } = useAuth()
   const [chartsLoading, setChartsLoading] = useState(false)
@@ -123,101 +139,16 @@ export function Dashboard() {
   const [monthlyWeightData, setMonthlyWeightData] = useState<Array<{ month: string, weight: number }>>([])
   const [monthlyChartYear, setMonthlyChartYear] = useState<string>('')
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      loadWeightStats()
-    }
-  }, [selectedDate, weekStartDate, isAuthenticated])
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      loadDailyWeightChart()
-    }
-  }, [chartDateRange, customStartDate, customEndDate, isAuthenticated])
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      loadAvailableMonths()
-      loadChartData()
-    }
-  }, [isAuthenticated])
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      loadChartData()
-    }
-  }, [selectedYear, selectedMonth, activeTab, isAuthenticated])
-
-  useEffect(() => {
-    if (!monthlyChartYear) {
-      const currentYear = new Date().getFullYear().toString()
-      if (availableYears.length > 0) {
-        setMonthlyChartYear(availableYears.includes(currentYear) ? currentYear : availableYears[0])
-      } else {
-        setMonthlyChartYear(currentYear)
-      }
-    }
-  }, [availableYears, monthlyChartYear])
-
-  useEffect(() => {
-    if (activeTab === 'monthly' && isAuthenticated) {
-      loadMonthlyWeightData()
-    }
-  }, [monthlyChartYear, activeTab, isAuthenticated])
-
-  const customerWeights = useMemo(() => {
-    const weights: Record<string, number> = {}
-    entries.forEach(entry => {
-      if (!entry.customer || !entry.weight) return
-      const weightNum = parseFloat(entry.weight.toString().replace(/[^0-9.]/g, '')) || 0
-      weights[entry.customer] = (weights[entry.customer] || 0) + weightNum
-    })
-    return weights
-  }, [entries])
-
-  const topCustomers = useMemo(() => {
-    return Object.entries(customerWeights)
-      .map(([customer, weight]) => ({ customer, weight: parseFloat(weight.toFixed(2)) }))
-      .sort((a, b) => b.weight - a.weight)
-  }, [customerWeights])
-
-  const loadWeightStats = async () => {
+  // Single source of truth for entries fetching
+  const loadAllEntries = async () => {
     try {
       setChartsLoading(true)
-      const dailyData = await fetchDailyWeight(selectedDate)
-      const weeklyData = await fetchWeeklyWeight(weekStartDate)
-
-      const yesterday = new Date(selectedDate)
-      yesterday.setDate(yesterday.getDate() - 1)
-      const yDateStr = yesterday.toISOString().split('T')[0]
-      try {
-        const yData = await fetchDailyWeight(yDateStr)
-        setYesterdayData({ ...yData, date: yDateStr })
-      } catch { setYesterdayData(null) }
-
-      const pWeek = new Date(weekStartDate)
-      pWeek.setDate(pWeek.getDate() - 7)
-      const pWeekStr = pWeek.toISOString().split('T')[0]
-      try {
-        const pwData = await fetchWeeklyWeight(pWeekStr)
-        setPreviousWeekData({ totalWeight: pwData.totalWeight, weekStartDate: pWeekStr })
-      } catch { setPreviousWeekData(null) }
-
-      setWeightStats({
-        dayShift: parseFloat((dailyData.dayShiftWeight || 0).toFixed(2)),
-        nightShift: parseFloat((dailyData.nightShiftWeight || 0).toFixed(2)),
-        dailyTotal: parseFloat((dailyData.totalWeight || 0).toFixed(2)),
-        weeklyTotal: parseFloat((weeklyData.totalWeight || 0).toFixed(2)),
-      })
-    } catch (err) { console.error(err) } finally { setChartsLoading(false) }
-  }
-
-  const loadAvailableMonths = async () => {
-    try {
       const data = await fetchEntries()
+      setAllEntries(data)
+
+      // Calculate derived info that doesn't depend on other state
       const years = new Set<string>()
       const months = new Set<string>()
-
       data.forEach((e: any) => {
         const { year, month } = getYearMonth(e.date);
         if (year) {
@@ -234,43 +165,170 @@ export function Dashboard() {
       if (!selectedYear) {
         setSelectedYear(sortedYears.includes(cy) ? cy : sortedYears[0] || cy)
       }
+      if (sortedYears.length === 0) setAvailableYears([cy])
 
-      if (sortedYears.length === 0) {
-        setAvailableYears([cy])
-      }
-    } catch { }
+    } catch (err) {
+      console.error('Failed to fetch dashboard entries:', err)
+    } finally {
+      setChartsLoading(false)
+    }
   }
 
   useEffect(() => {
-    if (selectedYear) {
-      const yrMonths = availableMonths.filter(m => m.startsWith(selectedYear)).map(m => m.substring(5, 7)).sort().reverse()
-      setAvailableMonthsForYear(yrMonths)
-      if (selectedMonth && !yrMonths.includes(selectedMonth)) setSelectedMonth(yrMonths[0] || '')
-      else if (!selectedMonth) setSelectedMonth(yrMonths[0] || '')
+    if (isAuthenticated) {
+      loadAllEntries()
+      loadEnquiryStats()
     }
-  }, [selectedYear, availableMonths, selectedMonth])
+  }, [isAuthenticated])
 
-  const loadChartData = async () => {
-    try {
-      setChartsLoading(true)
-      const all = await fetchEntries()
-      const filtered = (selectedYear && selectedMonth)
-        ? all.filter(e => {
-          const { year: eYear, month: eMonth } = getYearMonth(e.date);
-          return eYear === selectedYear && eMonth === selectedMonth.padStart(2, '0');
-        })
-        : all;
+  // Calculate weight stats when primary dates change
+  useEffect(() => {
+    if (allEntries.length > 0) {
+      processWeightStats()
+    }
+  }, [allEntries, selectedDate, weekStartDate])
 
-      setEntries(filtered)
+  // Calculate daily chart when range changes (Zero API calls)
+  useEffect(() => {
+    if (allEntries.length > 0) {
+      processDailyWeightChart()
+    }
+  }, [allEntries, chartDateRange, customStartDate, customEndDate])
 
-      const monthStr = (selectedYear && selectedMonth) ? `${selectedYear}-${selectedMonth.padStart(2, '0')}` : undefined;
-      if (!selectedCustomerForColorChart && filtered.length > 0) {
-        const custs = Array.from(new Set(filtered.map(e => e.customer).filter(Boolean)))
-        if (custs.length > 0) setSelectedCustomerForColorChart(custs[0])
+  // Filter entries and fetch analytics (Minimal API calls)
+  useEffect(() => {
+    if (allEntries.length > 0) {
+      processFilteredEntries()
+    }
+  }, [allEntries, selectedYear, selectedMonth, activeTab])
+
+  // Monthly breakdown
+  useEffect(() => {
+    if (allEntries.length > 0 && activeTab === 'monthly') {
+      processMonthlyWeightData()
+    }
+  }, [allEntries, monthlyChartYear, activeTab])
+
+  const customerWeights = useMemo(() => {
+    const weights: Record<string, number> = {}
+    allEntries.forEach(entry => {
+      if (!entry.customer || !entry.weight) return
+      const weightNum = parseFloat(entry.weight.toString().replace(/[^0-9.]/g, '')) || 0
+      weights[entry.customer] = (weights[entry.customer] || 0) + weightNum
+    })
+    return weights
+  }, [allEntries])
+
+  const topCustomers = useMemo(() => {
+    return Object.entries(customerWeights)
+      .map(([customer, weight]) => ({ customer, weight: parseFloat(weight.toFixed(2)) }))
+      .sort((a, b) => b.weight - a.weight)
+  }, [customerWeights])
+
+  useEffect(() => {
+    if (!monthlyChartYear) {
+      const currentYear = new Date().getFullYear().toString()
+      if (availableYears.length > 0) {
+        setMonthlyChartYear(availableYears.includes(currentYear) ? currentYear : availableYears[0])
+      } else {
+        setMonthlyChartYear(currentYear)
       }
+    }
+  }, [availableYears, monthlyChartYear])
+
+  const loadEnquiryStats = async () => {
+    try {
+      const [proceeding, pending, onHold, cancelled] = await Promise.all([
+        enquiryService.count({ status: 0 }),
+        enquiryService.count({ status: 1 }),
+        enquiryService.count({ status: 2 }),
+        enquiryService.count({ status: 3 })
+      ])
+      setEnquiryStats({ proceeding, pending, onHold, cancelled })
+    } catch (err) {
+      console.error('Failed to load enquiry stats:', err)
+    }
+  }
+
+  const processWeightStats = () => {
+    const dailyData = calculateDailyWeight(allEntries, selectedDate)
+    const weeklyData = calculateWeeklyWeight(allEntries, weekStartDate)
+
+    const yesterday = new Date(selectedDate)
+    yesterday.setDate(yesterday.getDate() - 1)
+    const yDateStr = yesterday.toISOString().split('T')[0]
+    const yData = calculateDailyWeight(allEntries, yDateStr)
+    setYesterdayData({ ...yData, date: yDateStr })
+
+    const pWeek = new Date(weekStartDate)
+    pWeek.setDate(pWeek.getDate() - 7)
+    const pWeekStr = pWeek.toISOString().split('T')[0]
+    const pwData = calculateWeeklyWeight(allEntries, pWeekStr)
+    setPreviousWeekData({ totalWeight: pwData.totalWeight, weekStartDate: pWeekStr })
+
+    setWeightStats({
+      dayShift: parseFloat((dailyData.dayShiftWeight || 0).toFixed(2)),
+      nightShift: parseFloat((dailyData.nightShiftWeight || 0).toFixed(2)),
+      dailyTotal: parseFloat((dailyData.totalWeight || 0).toFixed(2)),
+      weeklyTotal: parseFloat((weeklyData.totalWeight || 0).toFixed(2)),
+    })
+  }
+
+  const processFilteredEntries = async () => {
+    const filtered = (selectedYear && selectedMonth)
+      ? allEntries.filter(e => {
+        const { year: eYear, month: eMonth } = getYearMonth(e.date);
+        return eYear === selectedYear && eMonth === selectedMonth.padStart(2, '0');
+      })
+      : allEntries;
+
+    setEntries(filtered)
+
+    const monthStr = (selectedYear && selectedMonth) ? `${selectedYear}-${selectedMonth.padStart(2, '0')}` : undefined;
+    if (!selectedCustomerForColorChart && filtered.length > 0) {
+      const custs = Array.from(new Set(filtered.map(e => e.customer).filter(Boolean)))
+      if (custs.length > 0) setSelectedCustomerForColorChart(custs[0])
+    }
+
+    // Process analytics data
+    try {
       setProcessDistribution(await fetchProcessDistribution(monthStr ? [monthStr] : undefined))
       setMachineUtilization(await fetchMachineUtilization(activeTab === 'monthly' && monthStr ? [monthStr] : undefined))
-    } catch { } finally { setChartsLoading(false) }
+    } catch (err) {
+      console.error('Failed to load analytics data:', err)
+    }
+  }
+
+  const processMonthlyWeightData = () => {
+    if (!monthlyChartYear) return
+    const yrEntries = allEntries.filter(e => getYearMonth(e.date).year === monthlyChartYear)
+
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    setMonthlyWeightData(months.map((name, i) => {
+      const targetMonth = (i + 1).toString().padStart(2, '0');
+      const weight = yrEntries
+        .filter(e => getYearMonth(e.date).month === targetMonth)
+        .reduce((s, e) => s + (parseFloat(e.weight?.toString()) || 0), 0)
+      return { month: name, weight: parseFloat(weight.toFixed(2)) }
+    }))
+  }
+
+  const processDailyWeightChart = () => {
+    let start: Date, end = new Date()
+    if (chartDateRange === '7days') (start = new Date()).setDate(start.getDate() - 7)
+    else if (chartDateRange === '30days') (start = new Date()).setDate(start.getDate() - 30)
+    else if (customStartDate && customEndDate) { start = new Date(customStartDate); end = new Date(customEndDate) }
+    else return
+
+    const dates = []
+    let d = new Date(start)
+    while (d <= end) { dates.push(d.toISOString().split('T')[0]); d.setDate(d.getDate() + 1) }
+
+    const data = dates.map(date => {
+      const res = calculateDailyWeight(allEntries, date)
+      return { date, weight: parseFloat(res.totalWeight.toFixed(2)) }
+    })
+    setDailyWeightData(data)
   }
 
   // Effect to sync selectedCustomerForColorChart when entries change
@@ -281,45 +339,6 @@ export function Dashboard() {
       }
     }
   }, [entries, topCustomers])
-
-  const loadMonthlyWeightData = async () => {
-    try {
-      if (!monthlyChartYear) return
-      setChartsLoading(true)
-      const all = await fetchEntries()
-      const yrEntries = all.filter(e => getYearMonth(e.date).year === monthlyChartYear)
-
-      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-      setMonthlyWeightData(months.map((name, i) => {
-        const targetMonth = (i + 1).toString().padStart(2, '0');
-        const weight = yrEntries
-          .filter(e => getYearMonth(e.date).month === targetMonth)
-          .reduce((s, e) => s + (parseFloat(e.weight?.toString()) || 0), 0)
-        return { month: name, weight: parseFloat(weight.toFixed(2)) }
-      }))
-    } catch { } finally { setChartsLoading(false) }
-  }
-
-  const loadDailyWeightChart = async () => {
-    try {
-      let start: Date, end = new Date()
-      if (chartDateRange === '7days') (start = new Date()).setDate(start.getDate() - 7)
-      else if (chartDateRange === '30days') (start = new Date()).setDate(start.getDate() - 30)
-      else if (customStartDate && customEndDate) { start = new Date(customStartDate); end = new Date(customEndDate) }
-      else return
-
-      setChartsLoading(true)
-      const dates = []
-      let d = new Date(start)
-      while (d <= end) { dates.push(d.toISOString().split('T')[0]); d.setDate(d.getDate() + 1) }
-
-      const data = await Promise.all(dates.map(async date => {
-        try { const res = await fetchDailyWeight(date); return { date, weight: parseFloat(res.totalWeight.toFixed(2)) } }
-        catch { return { date, weight: 0 } }
-      }))
-      setDailyWeightData(data)
-    } catch { } finally { setChartsLoading(false) }
-  }
 
   const customerColorData = useMemo(() => {
     if (!selectedCustomerForColorChart) return []
@@ -346,6 +365,7 @@ export function Dashboard() {
   return (
     <div className="w-full pb-6">
       <Header
+        title="Ganapathy Process"
         breadcrumbs={[{ label: 'Dyeing' }, { label: 'Dashboard', active: true }]}
         showSearch={false}
         toolbarBeforeSearch={
@@ -430,6 +450,30 @@ export function Dashboard() {
       <div className="page-content page-content--dyeing-dashboard">
         {/* Unified Dashboard Container */}
         <div className="dashboard-wrapper">
+
+          {/* Enquiry Stats Grid */}
+          <div className="stat-cards-grid" style={{ marginBottom: '24px' }}>
+            <StatCard
+              label="Proceeding Enquiries"
+              value={enquiryStats.proceeding}
+              icon={<CheckCircle size={24} className="text-green-500" />}
+            />
+            <StatCard
+              label="Pending Enquiries"
+              value={enquiryStats.pending}
+              icon={<Clock size={24} className="text-blue-500" />}
+            />
+            <StatCard
+              label="On Hold Enquiries"
+              value={enquiryStats.onHold}
+              icon={<PauseCircle size={24} className="text-yellow-500" />}
+            />
+            <StatCard
+              label="Cancelled Enquiries"
+              value={enquiryStats.cancelled}
+              icon={<XCircle size={24} className="text-red-500" />}
+            />
+          </div>
 
           {/* Weight Stats Grid — colored chrome: .dashboard-weight-stats in index.css */}
           <div className="stat-cards-grid dashboard-weight-stats">

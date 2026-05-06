@@ -145,7 +145,12 @@ const PROCESS_OPTIONS = [
 
 
 export function DyeingOverview() {
-  const { isAdmin } = useAuth()
+  const { isAdmin, hasPermission } = useAuth()
+  
+  const canRead = hasPermission('DyeingOverview', 'read')
+  const canCreate = hasPermission('DyeingOverview', 'create')
+  const canUpdate = hasPermission('DyeingOverview', 'update')
+  const canDelete = hasPermission('DyeingOverview', 'delete')
 
   const getShift = (loadingTime: string): 'day' | 'night' => {
     if (!loadingTime) return 'day'
@@ -462,9 +467,11 @@ export function DyeingOverview() {
               <Table2 size={14} /> {filteredEntries.length} Entries
             </span>
             <ExportPDFDialog entries={filteredEntries} />
-            <button type="button" className="btn btn-primary" onClick={handleStartCreate} disabled={editingId !== null}>
-              <Plus size={16} /> Create Entry
-            </button>
+            {canCreate && (
+              <button type="button" className="btn btn-primary" onClick={handleStartCreate} disabled={editingId !== null}>
+                <Plus size={16} /> Create Entry
+              </button>
+            )}
           </>
         }
       />
@@ -748,33 +755,35 @@ export function DyeingOverview() {
                       <td className="text-gray-500 text-xs italic">{entry.remarks || '-'}</td>
                       <td className="text-right">
                         <div className="flex justify-end gap-2">
-                          <button
-                            className="action-btn"
-                            onClick={() => handleStartEdit(entry)}
-                            title="Edit Entry"
-                            disabled={editingId !== null}
-                          >
-                            <Pencil size={14} />
-                          </button>
-                          {isAdmin && (
-                            <>
-                              <button
-                                className="action-btn"
-                                onClick={() => handleToggleEditPermission(entry.id, entry.editable ?? false)}
-                                title={entry.editable ? "Lock entry" : "Unlock entry"}
-                                style={{ color: entry.editable ? '#c62828' : '#2e7d32' }}
-                              >
-                                {entry.editable ? <Lock size={14} /> : <Unlock size={14} />}
-                              </button>
-                              <button
-                                className="action-btn"
-                                onClick={() => handleDeleteEntry(entry.id)}
-                                title="Delete entry"
-                                style={{ color: '#ef4444' }}
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </>
+                          {(canUpdate || entry.editable) && (
+                            <button
+                              className="action-btn"
+                              onClick={() => handleStartEdit(entry)}
+                              title="Edit Entry"
+                              disabled={editingId !== null || (!entry.editable && !canUpdate)}
+                            >
+                              <Pencil size={14} />
+                            </button>
+                          )}
+                          {canUpdate && (
+                            <button
+                              className="action-btn"
+                              onClick={() => handleToggleEditPermission(entry.id, entry.editable ?? false)}
+                              title={entry.editable ? "Lock entry" : "Unlock entry"}
+                              style={{ color: entry.editable ? '#c62828' : '#2e7d32' }}
+                            >
+                              {entry.editable ? <Lock size={14} /> : <Unlock size={14} />}
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              className="action-btn"
+                              onClick={() => handleDeleteEntry(entry.id)}
+                              title="Delete entry"
+                              style={{ color: '#ef4444' }}
+                            >
+                              <Trash2 size={14} />
+                            </button>
                           )}
                         </div>
                       </td>

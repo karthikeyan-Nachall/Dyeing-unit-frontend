@@ -1,10 +1,11 @@
-export type UserRole = 'admin' | 'data_entry';
+export type UserRole = string; // Supports dynamic roles like 'admin', 'data_entry', 'supervisor', etc.
 
 export interface User {
   id: string;
   username: string;
   email?: string;
   role: UserRole;
+  permissions: Record<string, Record<string, boolean>>;
   createdAt: string;
 }
 

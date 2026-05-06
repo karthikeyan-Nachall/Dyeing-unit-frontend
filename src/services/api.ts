@@ -14,11 +14,17 @@ import type {
   RateCalculatorResponse,
   CountResponse,
   Order,
+  FabricMaster,
+  LightSourceMaster,
+  Enquiry,
+  ProcessRoute,
+  FinishRoute,
 } from '../types/types';
 
 /* ───────────── Axios Instance ───────────── */
 const api = axios.create({
-  baseURL : `${window.location.origin}`,
+  // baseURL: `${window.location.origin}`,
+  baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:3000",
   headers: { 'Content-Type': 'application/json' },
   timeout: 15000,
 });
@@ -92,8 +98,13 @@ export const brandService = createCrudService<BrandMaster>('/api/brand-masters')
 export const colorService = createCrudService<ColorMaster>('/api/color-masters');
 export const mlrService = createCrudService<MlrMaster>('/api/mlr-masters');
 export const processStageService = createCrudService<ProcessStageMaster>('/api/process-stage-masters');
+export const fabricService = createCrudService<FabricMaster>('/api/fabric-masters');
+export const lightSourceService = createCrudService<LightSourceMaster>('/api/light-source-masters');
 export const chemicalUsageService = createCrudService<ChemicalUsage>('/api/chemical-usages');
+export const processRouteService = createCrudService<ProcessRoute>('/api/process-routes');
+export const finishRouteService = createCrudService<FinishRoute>('/api/finish-routes');
 export const orderService = {
+
   ...createCrudService<Order>('/api/orders'),
   createQuotation: async (payload: {
     customerId: number;
@@ -114,6 +125,55 @@ export const rateCalculatorService = {
     const { data } = await api.post<RateCalculatorResponse>('/api/rate-calculator', params);
     return data;
   },
+};
+
+/* ───────────── RBAC Service ───────────── */
+export const rbacService = {
+  getRoles: async (): Promise<any> => {
+    const { data } = await api.get('/api/roles');
+    return data;
+  },
+  createRole: async (body: { name: string; description?: string }): Promise<any> => {
+    const { data } = await api.post('/api/roles', body);
+    return data;
+  },
+  updateRole: async (id: number, body: { name?: string; description?: string }): Promise<any> => {
+    const { data } = await api.put(`/api/roles/${id}`, body);
+    return data;
+  },
+  deleteRole: async (id: number): Promise<any> => {
+    const { data } = await api.delete(`/api/roles/${id}`);
+    return data;
+  },
+  getRolePermissions: async (id: number): Promise<any> => {
+    const { data } = await api.get(`/api/roles/${id}/permissions`);
+    return data;
+  },
+  updateRolePermissions: async (
+    id: number,
+    modules: Array<{ module: string; permissions: Record<string, boolean> }>
+  ): Promise<any> => {
+    const { data } = await api.put(`/api/roles/${id}/permissions`, { modules });
+    return data;
+  },
+  getModules: async (): Promise<any> => {
+    const { data } = await api.get('/api/permissions/modules');
+    return data;
+  },
+};
+
+/* ───────────── User Service ───────────── */
+export const userService = {
+  getAssignable: async (): Promise<any> => {
+    const { data } = await api.get('/api/users/assignable');
+    return data;
+  },
+};
+
+/* ───────────── Enquiry Service ───────────── */
+export const enquiryService = {
+  ...createCrudService<Enquiry>('/api/enquiries'),
+  // Add any custom enquiry methods here
 };
 
 export default api;

@@ -45,8 +45,7 @@ export function normalizeDate(dateStr: string): string {
   return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
 }
 
-export const fetchDailyWeight = async (date: string) => {
-  const entries = await fetchEntries();
+export const calculateDailyWeight = (entries: any[], date: string) => {
   const dayEntries = entries.filter(e => normalizeDate(e.date) === date);
   
   let dayShiftWeight = 0;
@@ -69,8 +68,12 @@ export const fetchDailyWeight = async (date: string) => {
   };
 };
 
-export const fetchWeeklyWeight = async (startDate: string) => {
+export const fetchDailyWeight = async (date: string) => {
   const entries = await fetchEntries();
+  return calculateDailyWeight(entries, date);
+};
+
+export const calculateWeeklyWeight = (entries: any[], startDate: string) => {
   const start = new Date(startDate);
   const end = new Date(start);
   end.setDate(end.getDate() + 6);
@@ -84,6 +87,11 @@ export const fetchWeeklyWeight = async (startDate: string) => {
   
   const totalWeight = weekEntries.reduce((sum, e) => sum + (parseFloat(e.weight) || 0), 0);
   return { totalWeight };
+};
+
+export const fetchWeeklyWeight = async (startDate: string) => {
+  const entries = await fetchEntries();
+  return calculateWeeklyWeight(entries, startDate);
 };
 
 export const fetchProcessDistribution = async (months?: string[]): Promise<ProcessDistribution[]> => {

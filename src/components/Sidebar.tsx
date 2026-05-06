@@ -21,27 +21,36 @@ import {
   Menu,
   ChevronLeft,
   Tag,
+  Layers,
+  Sun,
+  Shield,
+  MessageSquare,
+  Route,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import type { UserRole } from '@/types/user';
 
 const masterItems = [
-  { to: '/customers', label: 'Customer Master', icon: Users },
-  { to: '/brands', label: 'Brand Master', icon: Tag },
-  { to: '/chemicals', label: 'Chemical Master', icon: FlaskConical },
-  { to: '/dyes', label: 'Dye Master', icon: Droplets },
-  { to: '/colors', label: 'Color Master', icon: Palette },
-  { to: '/process-stages', label: 'Process Stages', icon: ListOrdered },
-  { to: '/dyeing/config', label: 'Config', icon: Settings },
-  { to: '/dyeing/users', label: 'User Management', icon: Users },
+  { to: '/customers', label: 'Customer Master', icon: Users, module: 'Masters' },
+  { to: '/brands', label: 'Brand Master', icon: Tag, module: 'Masters' },
+  { to: '/fabrics', label: 'Fabric Master', icon: Layers, module: 'Masters' },
+  { to: '/light-sources', label: 'Light Source Master', icon: Sun, module: 'Masters' },
+  { to: '/chemicals', label: 'Chemical Master', icon: FlaskConical, module: 'Masters' },
+  { to: '/dyes', label: 'Dye Master', icon: Droplets, module: 'Masters' },
+  { to: '/colors', label: 'Color Master', icon: Palette, module: 'Masters' },
+  { to: '/process-stages', label: 'Process Stages', icon: ListOrdered, module: 'Masters' },
+  { to: '/process-routes', label: 'Process Route Master', icon: Route, module: 'Masters' },
+  { to: '/finish-routes', label: 'Finish Route Master', icon: Route, module: 'Masters' },
+  { to: '/dyeing/config', label: 'Config', icon: Settings, module: 'Masters' },
+  { to: '/user-management', label: 'User Management', icon: Shield, module: 'User' },
 ];
 
 const labItems = [
-  { to: '/chemical-usage', label: 'Process Usage', icon: Beaker },
+  { to: '/chemical-usage', label: 'Process Usage', icon: Beaker, module: 'Lab' },
 ];
 
 const dyeingItems = [
-  { to: '/dyeing', label: 'Data Entry', icon: Table2, roles: ['admin', 'data_entry'] as const },
+  { to: '/dyeing', label: 'Data Entry', icon: Table2, module: 'DyeingOverview' },
 ];
 
 interface SidebarProps {
@@ -55,16 +64,24 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
   const [masterOpen, setMasterOpen] = useState(false);
   const [labOpen, setLabOpen] = useState(false);
   const [dyeingOpen, setDyeingOpen] = useState(false);
-  const { user, logout, hasRole } = useAuth();
+  const { user, logout, hasRole, hasPermission } = useAuth();
 
   const handleLogout = () => {
     logout();
     navigate('/login');
   };
 
-  // Filter dyeing nav items based on user role
+  // Filter nav items based on user permissions
   const visibleDyeingItems = dyeingItems.filter(item =>
-    user && (item.roles as readonly UserRole[]).some(role => hasRole(role))
+    hasPermission('DyeingOverview', 'read')
+  );
+
+  const visibleMasterItems = masterItems.filter(item =>
+    hasPermission(item.module as any, 'read')
+  );
+
+  const visibleLabItems = labItems.filter(item =>
+    hasPermission('Lab', 'read')
   );
 
   // Auto-expand menus if any sub-item is active
@@ -107,131 +124,151 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
       </div>
 
       <nav className="sidebar-nav" style={{ flex: 1, overflowY: 'auto' }}>
-        {hasRole('admin') && (
-          <>
-            <NavLink
-              to="/"
-              end
-              className={({ isActive }) =>
-                `sidebar-nav-item${isActive ? ' active' : ''}`
-              }
+        {hasPermission('DyeingOverview', 'read') && (
+          <NavLink
+            to="/"
+            end
+            className={({ isActive }) =>
+              `sidebar-nav-item${isActive ? ' active' : ''}`
+            }
+          >
+            <LayoutDashboard size={20} />
+            <span>Dashboard</span>
+          </NavLink>
+        )}
+
+        {hasPermission('Orders', 'read') && (
+          <NavLink
+            to="/orders"
+            className={({ isActive }) =>
+              `sidebar-nav-item${isActive ? ' active' : ''}`
+            }
+          >
+            <ClipboardList size={20} />
+            <span>Order</span>
+          </NavLink>
+        )}
+
+        {hasPermission('Enquiry', 'read') && (
+          <NavLink
+            to="/enquiry-management"
+            className={({ isActive }) =>
+              `sidebar-nav-item${isActive ? ' active' : ''}`
+            }
+          >
+            <MessageSquare size={20} />
+            <span>Enquiry</span>
+          </NavLink>
+        )}
+
+        {/* Master Dropdown */}
+        {visibleMasterItems.length > 0 && (
+          <div className={`sidebar-nav-group ${masterOpen ? 'open' : ''}`}>
+            <button
+              className={`sidebar-nav-item ${masterItems.some(item => location.pathname === item.to) ? 'active' : ''}`}
+              onClick={() => setMasterOpen(!masterOpen)}
             >
-              <LayoutDashboard size={20} />
-              <span>Dashboard</span>
-            </NavLink>
+              <Database size={20} />
+              <span>Master</span>
+              <ChevronDown size={16} className="dropdown-chevron" />
+            </button>
 
-            <NavLink
-              to="/orders"
-              className={({ isActive }) =>
-                `sidebar-nav-item${isActive ? ' active' : ''}`
-              }
-            >
-              <ClipboardList size={20} />
-              <span>Order Management</span>
-            </NavLink>
-
-            {/* Master Dropdown */}
-            <div className={`sidebar-nav-group ${masterOpen ? 'open' : ''}`}>
-              <button
-                className={`sidebar-nav-item ${masterItems.some(item => location.pathname === item.to) ? 'active' : ''}`}
-                onClick={() => setMasterOpen(!masterOpen)}
-              >
-                <Database size={20} />
-                <span>Master</span>
-                <ChevronDown size={16} className="dropdown-chevron" />
-              </button>
-
-              <div className="sidebar-sub-nav">
-                {masterItems.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      className={({ isActive }) =>
-                        `sidebar-sub-item${isActive ? ' active' : ''}`
-                      }
-                    >
-                      <Icon size={18} />
-                      <span>{item.label}</span>
-                    </NavLink>
-                  );
-                })}
-              </div>
+            <div className="sidebar-sub-nav">
+              {visibleMasterItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    className={({ isActive }) =>
+                      `sidebar-sub-item${isActive ? ' active' : ''}`
+                    }
+                  >
+                    <Icon size={18} />
+                    <span>{item.label}</span>
+                  </NavLink>
+                );
+              })}
             </div>
+          </div>
+        )}
 
-            {/* Lab Dropdown */}
-            <div className={`sidebar-nav-group ${labOpen ? 'open' : ''}`}>
-              <button
-                className={`sidebar-nav-item ${labItems.some(item => location.pathname === item.to) ? 'active' : ''}`}
-                onClick={() => setLabOpen(!labOpen)}
-              >
-                <Beaker size={20} />
-                <span>Process / MLR</span>
-                <ChevronDown size={16} className="dropdown-chevron" />
-              </button>
-
-              <div className="sidebar-sub-nav">
-                {labItems.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      className={({ isActive }) =>
-                        `sidebar-sub-item${isActive ? ' active' : ''}`
-                      }
-                    >
-                      <Icon size={18} />
-                      <span>{item.label}</span>
-                    </NavLink>
-                  );
-                })}
-              </div>
-            </div>
-
-            <NavLink
-              to="/rate-calculator"
-              className={({ isActive }) =>
-                `sidebar-nav-item${isActive ? ' active' : ''}`
-              }
+        {/* Lab Dropdown */}
+        {visibleLabItems.length > 0 && (
+          <div className={`sidebar-nav-group ${labOpen ? 'open' : ''}`}>
+            <button
+              className={`sidebar-nav-item ${labItems.some(item => location.pathname === item.to) ? 'active' : ''}`}
+              onClick={() => setLabOpen(!labOpen)}
             >
-              <Calculator size={20} />
-              <span>Rate Calculator</span>
-            </NavLink>
-          </>
+              <Beaker size={20} />
+              <span>Process / MLR</span>
+              <ChevronDown size={16} className="dropdown-chevron" />
+            </button>
+
+            <div className="sidebar-sub-nav">
+              {visibleLabItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    className={({ isActive }) =>
+                      `sidebar-sub-item${isActive ? ' active' : ''}`
+                    }
+                  >
+                    <Icon size={18} />
+                    <span>{item.label}</span>
+                  </NavLink>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {hasPermission('RateCalculator', 'read') && (
+          <NavLink
+            to="/rate-calculator"
+            className={({ isActive }) =>
+              `sidebar-nav-item${isActive ? ' active' : ''}`
+            }
+          >
+            <Calculator size={20} />
+            <span>Rate Calculator</span>
+          </NavLink>
         )}
 
         {/* Dyeing Unit Dropdown */}
-        <div className={`sidebar-nav-group ${dyeingOpen ? 'open' : ''}`}>
-          <button
-            className={`sidebar-nav-item ${dyeingItems.some(item => location.pathname === item.to) || location.pathname.startsWith('/dyeing') ? 'active' : ''}`}
-            onClick={() => setDyeingOpen(!dyeingOpen)}
-          >
-            <Factory size={20} />
-            <span>Production</span>
-            <ChevronDown size={16} className="dropdown-chevron" />
-          </button>
+        {visibleDyeingItems.length > 0 && (
+          <div className={`sidebar-nav-group ${dyeingOpen ? 'open' : ''}`}>
+            <button
+              className={`sidebar-nav-item ${dyeingItems.some(item => location.pathname === item.to) || location.pathname.startsWith('/dyeing') ? 'active' : ''}`}
+              onClick={() => setDyeingOpen(!dyeingOpen)}
+            >
+              <Factory size={20} />
+              <span>Production</span>
+              <ChevronDown size={16} className="dropdown-chevron" />
+            </button>
 
-          <div className="sidebar-sub-nav">
-            {visibleDyeingItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.to === '/dyeing'}
-                  className={({ isActive }) =>
-                    `sidebar-sub-item${isActive ? ' active' : ''}`
-                  }
-                >
-                  <Icon size={18} />
-                  <span>{item.label}</span>
-                </NavLink>
-              );
-            })}
+            <div className="sidebar-sub-nav">
+              {visibleDyeingItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.to === '/dyeing'}
+                    className={({ isActive }) =>
+                      `sidebar-sub-item${isActive ? ' active' : ''}`
+                    }
+                  >
+                    <Icon size={18} />
+                    <span>{item.label}</span>
+                  </NavLink>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
       </nav>
 
       <div className={`sidebar-footer${isCollapsed ? ' sidebar-footer--collapsed' : ''}`}>

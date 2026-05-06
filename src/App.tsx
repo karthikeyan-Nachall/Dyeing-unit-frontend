@@ -11,8 +11,17 @@ import ChemicalUsage from './pages/ChemicalUsage';
 import BrandMaster from './pages/BrandMaster';
 import RateCalculator from './pages/RateCalculator';
 import DyeingApp from './pages/DyeingApp';
+import FabricMaster from './pages/FabricMaster';
+import LightSourceMaster from './pages/LightSourceMaster';
+import { UserManagement } from './pages/UserManagement';
+import ProcessRouteMaster from './pages/ProcessRouteMaster';
+import FinishRouteMaster from './pages/FinishRouteMaster';
+
 import { ProtectedRoute } from './components/ProtectedRoute';
+import EnquiryManagement from './pages/EnquiryManagement';
+import PublicEnquiry from './pages/PublicEnquiry';
 import { Login } from './modules/dyeing-module/components/Login';
+import RootRedirect from './components/RootRedirect';
 import { useState } from 'react';
 import './App.css';
 
@@ -24,16 +33,22 @@ function MainLayout() {
       <Sidebar isCollapsed={isCollapsed} onToggle={() => setIsCollapsed(!isCollapsed)} />
       <main className="app-main">
         <Routes>
-          <Route path="/" element={<ProtectedRoute requiredRole="admin"><Dashboard /></ProtectedRoute>} />
-          <Route path="/customers" element={<ProtectedRoute requiredRole="admin"><CustomerMaster /></ProtectedRoute>} />
-          <Route path="/orders" element={<ProtectedRoute requiredRole="admin"><OrderManagement /></ProtectedRoute>} />
-          <Route path="/chemicals" element={<ProtectedRoute requiredRole="admin"><ChemicalMaster /></ProtectedRoute>} />
-          <Route path="/dyes" element={<ProtectedRoute requiredRole="admin"><DyeMaster /></ProtectedRoute>} />
-          <Route path="/colors" element={<ProtectedRoute requiredRole="admin"><ColorMaster /></ProtectedRoute>} />
-          <Route path="/process-stages" element={<ProtectedRoute requiredRole="admin"><ProcessStageMaster /></ProtectedRoute>} />
-          <Route path="/brands" element={<ProtectedRoute requiredRole="admin"><BrandMaster /></ProtectedRoute>} />
-          <Route path="/chemical-usage" element={<ProtectedRoute requiredRole="admin"><ChemicalUsage /></ProtectedRoute>} />
-          <Route path="/rate-calculator" element={<ProtectedRoute requiredRole="admin"><RateCalculator /></ProtectedRoute>} />
+          <Route path="/" element={<RootRedirect />} />
+          <Route path="/customers" element={<ProtectedRoute module="Masters" action="read"><CustomerMaster /></ProtectedRoute>} />
+          <Route path="/orders" element={<ProtectedRoute module="Orders" action="read"><OrderManagement /></ProtectedRoute>} />
+          <Route path="/chemicals" element={<ProtectedRoute module="Masters" action="read"><ChemicalMaster /></ProtectedRoute>} />
+          <Route path="/dyes" element={<ProtectedRoute module="Masters" action="read"><DyeMaster /></ProtectedRoute>} />
+          <Route path="/colors" element={<ProtectedRoute module="Masters" action="read"><ColorMaster /></ProtectedRoute>} />
+          <Route path="/process-stages" element={<ProtectedRoute module="Masters" action="read"><ProcessStageMaster /></ProtectedRoute>} />
+          <Route path="/brands" element={<ProtectedRoute module="Masters" action="read"><BrandMaster /></ProtectedRoute>} />
+          <Route path="/fabrics" element={<ProtectedRoute module="Masters" action="read"><FabricMaster /></ProtectedRoute>} />
+          <Route path="/light-sources" element={<ProtectedRoute module="Masters" action="read"><LightSourceMaster /></ProtectedRoute>} />
+          <Route path="/process-routes" element={<ProtectedRoute module="Masters" action="read"><ProcessRouteMaster /></ProtectedRoute>} />
+          <Route path="/finish-routes" element={<ProtectedRoute module="Masters" action="read"><FinishRouteMaster /></ProtectedRoute>} />
+          <Route path="/chemical-usage" element={<ProtectedRoute module="Lab" action="read"><ChemicalUsage /></ProtectedRoute>} />
+          <Route path="/rate-calculator" element={<ProtectedRoute module="RateCalculator" action="read"><RateCalculator /></ProtectedRoute>} />
+          <Route path="/user-management" element={<ProtectedRoute module="User" action="read"><UserManagement /></ProtectedRoute>} />
+          <Route path="/enquiry-management" element={<ProtectedRoute module="Enquiry" action="read"><EnquiryManagement /></ProtectedRoute>} />
           <Route path="/dyeing/*" element={<DyeingApp />} />
         </Routes>
       </main>
@@ -45,6 +60,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/public-enquiry" element={<PublicEnquiry />} />
       <Route
         path="*"
         element={

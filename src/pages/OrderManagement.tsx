@@ -1,11 +1,12 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import Header from '../components/Header';
 import Modal from '../components/Modal';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useToast } from '../components/Toast';
-import { customerService, colorService, mlrService, orderService } from '../services/api';
-import type { CustomerMaster, ColorMaster, MlrMaster, Order } from '../types/types';
-import { Eye, Plus, Trash2, Pencil, ClipboardList, Banknote, Clock, X, FileText, FileSpreadsheet } from 'lucide-react';
+import { customerService, colorService, mlrService, orderService, fabricService } from '../services/api';
+import type { CustomerMaster, ColorMaster, MlrMaster, Order, FabricMaster } from '../types/types';
+import { Eye, Plus, Trash2, Pencil, ClipboardList, Banknote, Clock, X, FileText, FileSpreadsheet, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import RateCalculatorPreview from '../components/RateCalculatorPreview';
 import {
   lineAmountFromRecipeItem,
@@ -54,19 +55,30 @@ export default function OrderManagement() {
   const [colors, setColors] = useState<ColorMaster[]>([]);
   const [mlrs, setMlrs] = useState<MlrMaster[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [fabrics, setFabrics] = useState<FabricMaster[]>([]);
+  
+  const [page, setPage] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
+  const PAGE_SIZE = 8;
 
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<ModalMode>('closed');
   const [editingOrderId, setEditingOrderId] = useState<number | undefined>();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedColorIds, setSelectedColorIds] = useState<number[]>([]);
+  const { hasPermission } = useAuth();
+  
+  const canCreate = hasPermission('Orders', 'create');
+  const canUpdate = hasPermission('Orders', 'update');
+  const canDelete = hasPermission('Orders', 'delete');
+  const canRead = hasPermission('Orders', 'read');
   
   // Quotation Modal Logic
   const [quoModalOpen, setQuoModalOpen] = useState(false);
   const [quoCustomerId, setQuoCustomerId] = useState<number | null>(null);
   const [previewingQuo, setPreviewingQuo] = useState<Order | null>(null);
+  const [quotations, setQuotations] = useState<Order[]>([]);
 
   const [form, setForm] = useState<Partial<Order>>({
     customerId: undefined,
@@ -86,10 +98,20 @@ export default function OrderManagement() {
     );
   }, [mlrs, selectedColorIds]);
   
-  const customerQuos = useMemo(() => {
-    if (quoCustomerId === null) return [];
-    return orders.filter(o => o.customerId === quoCustomerId && o.orderType === 'QUOTATION');
-  }, [orders, quoCustomerId]);
+  useEffect(() => {
+    if (quoCustomerId) {
+      orderService.getAll({
+        where: { customerId: quoCustomerId, orderType: 'QUOTATION' },
+        include: [
+          { relation: 'customer' },
+          { relation: 'mlrMaster', scope: { include: [{ relation: 'colorMaster' }] } }
+        ],
+        order: ['createdAt DESC']
+      }).then(setQuotations).catch(console.error);
+    } else {
+      setQuotations([]);
+    }
+  }, [quoCustomerId]);
 
   const formatCurrency = (amount?: number) => {
     return new Intl.NumberFormat('en-IN', {
@@ -148,7 +170,6 @@ export default function OrderManagement() {
   };
 
   const closeModal = () => {
-    setModalOpen(false);
     setModalMode('closed');
     clearFormFields();
   };
@@ -193,7 +214,6 @@ export default function OrderManagement() {
       custDcNo: getNextDcNo(),
     }));
     setModalMode('create');
-    setModalOpen(true);
   };
 
   const populateFormFromOrder = (order: Order) => {
@@ -212,14 +232,12 @@ export default function OrderManagement() {
     populateFormFromOrder(order);
     setEditingOrderId(undefined);
     setModalMode('view');
-    setModalOpen(true);
   };
 
   const handleEditOrder = (order: Order) => {
     populateFormFromOrder(order);
     setEditingOrderId(order.id);
     setModalMode('edit');
-    setModalOpen(true);
   };
 
   const toggleColorSelection = (colorMasterId: number) => {
@@ -231,42 +249,75 @@ export default function OrderManagement() {
   };
 
   const loadData = () => {
-    setLoading(true);
-    const filter = {
-      include: [
-        { relation: 'customer' },
-        {
-          relation: 'mlrMaster',
-          scope: { include: [{ relation: 'colorMaster' }] },
-        },
-      ],
-      order: ['createdAt DESC'],
-    };
-
     Promise.all([
       customerService.getAll(),
       colorService.getAll(),
       mlrService.getAll(),
-      orderService.getAll(filter),
+      fabricService.getAll(),
     ])
-      .then(([custs, cols, ms, ords]) => {
+      .then(([custs, cols, ms, fabs]) => {
         setCustomers(custs.filter((c) => c.customerId != null));
         setColors(cols.filter((c) => c.colorMasterId != null));
         setMlrs(ms);
-        setOrders(ords);
-        setLoading(false);
+        setFabrics(fabs);
       })
       .catch((err) => {
-        console.error('Error loading data:', err);
+        console.error('Error loading static data:', err);
         addToast('error', 'Failed to load data from server');
-        setLoading(false);
       });
   };
 
+  const fetchOrders = useCallback(async () => {
+    setLoading(true);
+    try {
+      const whereClause: any = { orderType: { neq: 'QUOTATION' } };
+      
+      if (searchQuery) {
+        whereClause.orderNo = { ilike: `%${searchQuery}%` };
+      }
+
+      const filter = {
+        where: whereClause,
+        limit: PAGE_SIZE,
+        skip: page * PAGE_SIZE,
+        include: [
+          { relation: 'customer' },
+          {
+            relation: 'mlrMaster',
+            scope: { include: [{ relation: 'colorMaster' }] },
+          },
+        ],
+        order: ['createdAt DESC'],
+      };
+
+      const [data, count] = await Promise.all([
+        orderService.getAll(filter),
+        orderService.count(whereClause),
+      ]);
+      setOrders(data);
+      setTotalCount(count);
+    } catch (err) {
+      console.error('Error fetching orders:', err);
+      addToast('error', 'Failed to fetch orders');
+    } finally {
+      setLoading(false);
+    }
+  }, [page, searchQuery, addToast]);
 
   useEffect(() => {
     loadData();
   }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchOrders();
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [fetchOrders]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [searchQuery]);
 
   const validateOrderForm = (): boolean => {
     if (!form.customerId || !form.quantity || !form.orderNo) {
@@ -295,7 +346,7 @@ export default function OrderManagement() {
       } as Order);
       addToast('success', 'Order created successfully');
       closeModal();
-      loadData();
+      fetchOrders();
     } catch (err) {
       console.error('Error creating order:', err);
       addToast('error', 'Failed to create order');
@@ -319,7 +370,7 @@ export default function OrderManagement() {
       });
       addToast('success', 'Order updated successfully');
       closeModal();
-      loadData();
+      fetchOrders();
     } catch (err) {
       console.error('Error updating order:', err);
       addToast('error', 'Failed to update order');
@@ -334,7 +385,7 @@ export default function OrderManagement() {
       setLoading(true);
       await orderService.delete(id);
       addToast('success', 'Order deleted');
-      loadData();
+      fetchOrders();
     } catch (err) {
       addToast('error', 'Failed to delete order');
       setLoading(false);
@@ -486,20 +537,7 @@ export default function OrderManagement() {
     }
   };
 
-  const filteredOrders = orders.filter(
-    (o) => {
-      // Always hide quotations from main list
-      if (o.orderType === 'QUOTATION') return false;
-      
-      const searchMatch = (
-        o.orderNo?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        o.customer?.customerName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        colorNamesForOrder(o, colors).toLowerCase().includes(searchQuery.toLowerCase())
-      );
-      
-      return searchMatch;
-    }
-  );
+
 
   const selectedCustomer = customers.find((c) => c.customerId === form.customerId);
   const selectedMlr = mlrs.find((m) => m.id === form.mlrId);
@@ -523,21 +561,27 @@ export default function OrderManagement() {
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <ClipboardList size={14} /> {orders.length} Orders
             </span>
-            <button type="button" className="btn btn-primary" onClick={handleOpenCreateModal}>
-              <Plus size={18} /> Create New Order
-            </button>
+            {canCreate && (
+              <button type="button" className="btn btn-primary" onClick={handleOpenCreateModal}>
+                <Plus size={18} /> Create New Order
+              </button>
+            )}
           </>
         }
       />
       <div className="page-content">
-        <div className="page-grid" style={{ gridTemplateColumns: '1fr' }}>
-          <div>
-            <div className="table-container">
+        <div className={modalMode !== 'closed' ? "page-grid" : ""} style={modalMode !== 'closed' ? { gridTemplateColumns: '1fr 450px' } : {}}>
+          <div className="table-container">
               <div className="table-header">
                 <div>
                   <h3 style={{ fontSize: '18px', fontWeight: 700, margin: 0 }}>
                     Active Production Queue
                   </h3>
+                  <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+                    {searchQuery
+                      ? `Showing ${orders.length} results`
+                      : `Total ${totalCount} orders found`}
+                  </span>
                 </div>
               </div>
 
@@ -557,9 +601,9 @@ export default function OrderManagement() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredOrders.length === 0 ? (
+                    {orders.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="empty-state">
+                        <td colSpan={7} className="empty-state">
                           <p>
                             {searchQuery
                               ? 'No orders match your search.'
@@ -568,8 +612,8 @@ export default function OrderManagement() {
                         </td>
                       </tr>
                     ) : (
-                      filteredOrders.map((o) => (
-                        <tr key={o.id}>
+                      orders.map((o) => (
+                        <tr key={o.id} className={editingOrderId === o.id || (modalMode === 'view' && form.orderNo === o.orderNo) ? "active-row" : ""}>
                           <td style={{ fontWeight: 600 }}>
                             <div style={{ display: 'flex', flexDirection: 'column' }}>
                               <span>{o.orderNo}</span>
@@ -593,38 +637,46 @@ export default function OrderManagement() {
                           <td>{o.fabricType}</td>
                           <td>
                             <div className="action-btns">
-                              <button
-                                className="action-btn"
-                                style={{ color: 'var(--color-warning)' }}
-                                title="Customer Quotations"
-                                onClick={() => {
-                                  setQuoCustomerId(o.customerId);
-                                  setQuoModalOpen(true);
-                                }}
-                              >
-                                <Banknote size={16} />
-                              </button>
-                              <button
-                                className="action-btn"
-                                title="View details"
-                                onClick={() => handleViewOrder(o)}
-                              >
-                                <Eye size={16} />
-                              </button>
-                              <button
-                                className="action-btn"
-                                title="Edit"
-                                onClick={() => handleEditOrder(o)}
-                              >
-                                <Pencil size={16} />
-                              </button>
-                              <button
-                                className="action-btn danger"
-                                title="Delete"
-                                onClick={() => o.id && handleDeleteOrder(o.id)}
-                              >
-                                <Trash2 size={16} />
-                              </button>
+                              {canRead && (
+                                <button
+                                  className="action-btn"
+                                  style={{ color: 'var(--color-warning)' }}
+                                  title="Customer Quotations"
+                                  onClick={() => {
+                                    setQuoCustomerId(o.customerId);
+                                    setQuoModalOpen(true);
+                                  }}
+                                >
+                                  <Banknote color="#16a34a" size={24} /> 
+                                </button>
+                              )}
+                              {canRead && (
+                                <button
+                                  className="action-btn"
+                                  title="View details"
+                                  onClick={() => handleViewOrder(o)}
+                                >
+                                  <Eye size={16} />
+                                </button>
+                              )}
+                              {canUpdate && (
+                                <button
+                                  className="action-btn"
+                                  title="Edit"
+                                  onClick={() => handleEditOrder(o)}
+                                >
+                                  <Pencil size={16} />
+                                </button>
+                              )}
+                              {canDelete && (
+                                <button
+                                  className="action-btn danger"
+                                  title="Delete"
+                                  onClick={() => o.id && handleDeleteOrder(o.id)}
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -633,324 +685,251 @@ export default function OrderManagement() {
                   </tbody>
                 </table>
               )}
-            </div>
-          </div>
-        </div>
-      </div>
 
-      <Modal
-        isOpen={modalOpen}
-        onClose={closeModal}
-        title={modalTitle}
-        width="900px"
-        footer={
-          <>
-            <button className="btn btn-secondary" onClick={closeModal}>
-              {modalMode === 'view' ? 'Close' : 'Cancel'}
-            </button>
-            {modalMode === 'create' && (
-              <button
-                className="btn btn-primary"
-                onClick={handleCreateOrder}
-                disabled={saving}
-              >
-                ✦ Confirm Production Order
-              </button>
-            )}
-            {modalMode === 'edit' && (
-              <button
-                className="btn btn-primary"
-                onClick={handleSaveEdit}
-                disabled={saving}
-              >
-                Save changes
-              </button>
-            )}
-          </>
-        }
-      >
-        <div className="page-grid" style={{ padding: '0', gap: '24px' }}>
-          <div style={{ flex: 1 }}>
-            <h3
-              style={{
-                fontSize: '14px',
-                fontWeight: 700,
-                marginBottom: '16px',
-                color: 'var(--color-primary)',
-              }}
-            >
-              Production Parameters
-            </h3>
-
-            <div className="form-row">
-              <div className="form-group">
-                <label className="form-label">Customer</label>
-                <select
-                  className="form-select"
-                  value={form.customerId || ''}
-                  onChange={(e) =>
-                    setForm({ ...form, customerId: Number(e.target.value) })
-                  }
-                  disabled={isReadOnly}
-                >
-                  <option value="">Select Customer</option>
-                  {customers.map((c) => (
-                    <option key={c.customerId} value={c.customerId}>
-                      {c.customerName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="form-group">
-                <label className="form-label">Order Number</label>
-                <input
-                  className="form-input"
-                  placeholder="ORD10001"
-                  value={form.orderNo}
-                  readOnly
-                  title="Auto-generated"
-                  style={{ backgroundColor: '#f8fafc', cursor: 'not-allowed' }}
-                />
-              </div>
-            </div>
-
-            <div className="form-group" style={{ marginBottom: '12px' }}>
-              <label className="form-label">Colors (select one or more)</label>
-              <div
-                style={{
-                  border: '1px solid var(--color-border)',
-                  borderRadius: '8px',
-                  padding: '10px 12px',
-                  maxHeight: '160px',
-                  overflowY: 'auto',
-                  background: 'var(--color-bg-white)',
-                }}
-              >
-                {colors.length === 0 ? (
-                  <span style={{ color: 'var(--color-text-muted)', fontSize: '13px' }}>
-                    No colors loaded
+              {Math.ceil(totalCount / PAGE_SIZE) > 1 && (
+                <div className="table-pagination">
+                  <span className="table-pagination-info">
+                    Page {page + 1} of {Math.ceil(totalCount / PAGE_SIZE)}
                   </span>
-                ) : (
-                  colors.map((c) => (
-                    <label
-                      key={c.colorMasterId}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        padding: '6px 0',
-                        cursor: isReadOnly ? 'default' : 'pointer',
-                        fontSize: '14px',
-                      }}
+                  <div className="table-pagination-btns">
+                    <button disabled={page === 0} onClick={() => setPage(page - 1)}>
+                      <ChevronLeft size={14} />
+                    </button>
+                    <button disabled={page >= Math.ceil(totalCount / PAGE_SIZE) - 1} onClick={() => setPage(page + 1)}>
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                </div>
+              )}
+          </div>
+          
+          {/* Create/Edit/View Panel */}
+          {modalMode !== 'closed' && (
+            <div className="card" style={{ position: 'sticky', top: '24px', maxHeight: 'calc(100vh - 48px)', overflowY: 'auto', padding: '24px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+                <div>
+                  <h3 style={{ fontSize: '20px', fontWeight: 800 }}>
+                    {modalTitle}
+                  </h3>
+                  <span className="text-muted" style={{ fontSize: '12px' }}>
+                    Production Parameters
+                  </span>
+                </div>
+                <button className="action-btn" onClick={closeModal}><X size={20} /></button>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div className="form-row">
+                  <div className="form-group">
+                    <label className="form-label">Customer</label>
+                    <select
+                      className="form-select"
+                      value={form.customerId || ''}
+                      onChange={(e) =>
+                        setForm({ ...form, customerId: Number(e.target.value) })
+                      }
+                      disabled={isReadOnly}
                     >
+                      <option value="">Select Customer</option>
+                      {customers.map((c) => (
+                        <option key={c.customerId} value={c.customerId}>
+                          {c.customerName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Order Number</label>
+                    <input
+                      className="form-input"
+                      placeholder="ORD10001"
+                      value={form.orderNo}
+                      readOnly
+                      title="Auto-generated"
+                      style={{ backgroundColor: '#f8fafc', cursor: 'not-allowed' }}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Colors (select one or more)</label>
+                  <div
+                    style={{
+                      border: '1px solid var(--color-border)',
+                      borderRadius: '8px',
+                      padding: '10px 12px',
+                      maxHeight: '160px',
+                      overflowY: 'auto',
+                      background: 'var(--color-bg-white)',
+                    }}
+                  >
+                    {colors.length === 0 ? (
+                      <span style={{ color: 'var(--color-text-muted)', fontSize: '13px' }}>
+                        No colors loaded
+                      </span>
+                    ) : (
+                      colors.map((c) => (
+                        <label
+                          key={c.colorMasterId}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '6px 0',
+                            cursor: isReadOnly ? 'default' : 'pointer',
+                            fontSize: '14px',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={
+                              c.colorMasterId != null &&
+                              selectedColorIds.includes(Number(c.colorMasterId))
+                            }
+                            onChange={() =>
+                              c.colorMasterId != null &&
+                              toggleColorSelection(Number(c.colorMasterId))
+                            }
+                            disabled={isReadOnly}
+                          />
+                          <span>{c.colorName}</span>
+                        </label>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group">
+                    <label className="form-label">Order Qty</label>
+                    <div style={{ display: 'flex', alignItems: 'center' }}>
                       <input
-                        type="checkbox"
-                        checked={
-                          c.colorMasterId != null &&
-                          selectedColorIds.includes(Number(c.colorMasterId))
-                        }
-                        onChange={() =>
-                          c.colorMasterId != null &&
-                          toggleColorSelection(Number(c.colorMasterId))
+                        className="form-input"
+                        type="number"
+                        placeholder="0.00"
+                        style={{ borderRadius: '8px 0 0 8px' }}
+                        value={form.quantity || ''}
+                        onChange={(e) =>
+                          setForm({ ...form, quantity: Number(e.target.value) })
                         }
                         disabled={isReadOnly}
                       />
-                      <span>{c.colorName}</span>
-                    </label>
-                  ))
+                      <span style={{ padding: '10px', background: 'var(--color-border)', borderRadius: '0 8px 8px 0', fontSize: '13px', fontWeight: 600, color: 'var(--color-text-muted)' }}>
+                        KG
+                      </span>
+                    </div>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Loading Wt</label>
+                    <div style={{ display: 'flex', alignItems: 'center' }}>
+                      <input
+                        className="form-input"
+                        type="number"
+                        placeholder="0.00"
+                        style={{ borderRadius: '8px 0 0 8px' }}
+                        value={form.weight || ''}
+                        onChange={(e) =>
+                          setForm({ ...form, weight: Number(e.target.value) })
+                        }
+                        disabled={isReadOnly}
+                      />
+                      <span style={{ padding: '10px', background: 'var(--color-border)', borderRadius: '0 8px 8px 0', fontSize: '13px', fontWeight: 600, color: 'var(--color-text-muted)' }}>
+                        KG
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group">
+                    <label className="form-label">Fabric Type</label>
+                    <select
+                      className="form-select"
+                      value={form.fabricType}
+                      onChange={(e) => setForm({ ...form, fabricType: e.target.value })}
+                      disabled={isReadOnly}
+                    >
+                      <option value="">Select Fabric</option>
+                      {fabrics.map((f) => (
+                        <option key={f.fabricId} value={f.fabricName}>
+                          {f.fabricName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Customer DC No.</label>
+                    <input
+                      className="form-input"
+                      placeholder="DC10001"
+                      value={form.custDcNo}
+                      readOnly
+                      title="Auto-generated"
+                      style={{ backgroundColor: '#f8fafc', cursor: 'not-allowed' }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Summary Preview built right into the side panel */}
+              <div className="rc-cost-summary" style={{ marginTop: '24px', background: 'var(--color-bg-white)', border: '1px solid var(--color-border)' }}>
+                <div className="rc-cost-header">
+                  <h3 style={{ fontSize: '14px', fontWeight: 700 }}>Summary Preview</h3>
+                </div>
+                <div className="rc-cost-body" style={{ fontSize: '13px' }}>
+                  <div className="rc-cost-row">
+                    <span className="rc-cost-label">Customer</span>
+                    <strong>{selectedCustomer?.customerName || '—'}</strong>
+                  </div>
+                  <div className="rc-cost-row">
+                    <span className="rc-cost-label">Order No</span>
+                    <strong>{form.orderNo || '—'}</strong>
+                  </div>
+                  <div className="rc-cost-row">
+                    <span className="rc-cost-label">Fabric</span>
+                    <strong>{form.fabricType || '—'}</strong>
+                  </div>
+                  <div className="rc-cost-row">
+                    <span className="rc-cost-label">Colors</span>
+                    <div style={{ textAlign: 'right' }}>
+                      <strong>
+                        {selectedColorIds.length
+                          ? selectedColorIds
+                              .map((id) => colors.find((c) => c.colorMasterId === id)?.colorName)
+                              .filter(Boolean)
+                              .join(', ')
+                          : '—'}
+                      </strong>
+                    </div>
+                  </div>
+                  <div className="rc-cost-row">
+                    <span className="rc-cost-label">DC No</span>
+                    <strong>{form.custDcNo || '—'}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '12px', marginTop: '32px', paddingTop: '24px', borderTop: '1px solid #e2e8f0' }}>
+                <button className="btn btn-secondary btn-full" onClick={closeModal}>
+                  {modalMode === 'view' ? 'Close' : 'Cancel'}
+                </button>
+                {modalMode === 'create' && (
+                  <button className="btn btn-primary btn-full" onClick={handleCreateOrder} disabled={saving}>
+                    Confirm Order
+                  </button>
+                )}
+                {modalMode === 'edit' && (
+                  <button className="btn btn-primary btn-full" onClick={handleSaveEdit} disabled={saving}>
+                    Save Changes
+                  </button>
                 )}
               </div>
             </div>
-
-
-            <div className="form-row">
-              <div className="form-group">
-                <label className="form-label">Order Quantity (KG)</label>
-                <div style={{ display: 'flex', alignItems: 'center' }}>
-                  <input
-                    className="form-input"
-                    type="number"
-                    placeholder="0.00"
-                    style={{ borderRadius: '8px 0 0 8px' }}
-                    value={form.quantity || ''}
-                    onChange={(e) =>
-                      setForm({ ...form, quantity: Number(e.target.value) })
-                    }
-                    disabled={isReadOnly}
-                  />
-                  <span
-                    style={{
-                      padding: '10px 14px',
-                      background: 'var(--color-border)',
-                      borderRadius: '0 8px 8px 0',
-                      fontSize: '13px',
-                      fontWeight: 600,
-                      color: 'var(--color-text-muted)',
-                    }}
-                  >
-                    KG
-                  </span>
-                </div>
-              </div>
-              <div className="form-group">
-                <label className="form-label">Loading Weight (KG)</label>
-                <div style={{ display: 'flex', alignItems: 'center' }}>
-                  <input
-                    className="form-input"
-                    type="number"
-                    placeholder="0.00"
-                    style={{ borderRadius: '8px 0 0 8px' }}
-                    value={form.weight || ''}
-                    onChange={(e) =>
-                      setForm({ ...form, weight: Number(e.target.value) })
-                    }
-                    disabled={isReadOnly}
-                  />
-                  <span
-                    style={{
-                      padding: '10px 14px',
-                      background: 'var(--color-border)',
-                      borderRadius: '0 8px 8px 0',
-                      fontSize: '13px',
-                      fontWeight: 600,
-                      color: 'var(--color-text-muted)',
-                    }}
-                  >
-                    KG
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="form-row">
-              <div className="form-group">
-                <label className="form-label">Fabric Type</label>
-                <input
-                  className="form-input"
-                  placeholder="e.g. Cotton 100%"
-                  value={form.fabricType}
-                  onChange={(e) => setForm({ ...form, fabricType: e.target.value })}
-                  disabled={isReadOnly}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Customer DC No.</label>
-                <input
-                  className="form-input"
-                  placeholder="DC10001"
-                  value={form.custDcNo}
-                  readOnly
-                  title="Auto-generated"
-                  style={{ backgroundColor: '#f8fafc', cursor: 'not-allowed' }}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div style={{ width: '300px' }}>
-            <div
-              className="rc-cost-summary"
-              style={{
-                margin: '0',
-                background: 'var(--color-bg-white)',
-                border: '1px solid var(--color-border)',
-              }}
-            >
-              <div className="rc-cost-header">
-                <h3 style={{ fontSize: '14px', fontWeight: 700 }}>Summary Preview</h3>
-              </div>
-              <div className="rc-cost-body" style={{ fontSize: '13px' }}>
-                <div className="rc-cost-row">
-                  <span className="rc-cost-label">Customer</span>
-                  <strong>{selectedCustomer?.customerName || '—'}</strong>
-                </div>
-                <div className="rc-cost-row">
-                  <span className="rc-cost-label">Order No</span>
-                  <strong>{form.orderNo || '—'}</strong>
-                </div>
-                <div className="rc-cost-row">
-                  <span className="rc-cost-label">Fabric</span>
-                  <strong>{form.fabricType || '—'}</strong>
-                </div>
-                <div className="rc-cost-row">
-                  <span className="rc-cost-label">Colors</span>
-                  <div style={{ textAlign: 'right' }}>
-                    <strong>
-                      {selectedColorIds.length
-                        ? selectedColorIds
-                            .map(
-                              (id) =>
-                                colors.find((c) => c.colorMasterId === id)?.colorName,
-                            )
-                            .filter(Boolean)
-                            .join(', ')
-                        : '—'}
-                    </strong>
-                  </div>
-                </div>
-                <div className="rc-cost-row">
-                  <span className="rc-cost-label">DC No</span>
-                  <strong>{form.custDcNo || '—'}</strong>
-                </div>
-                <hr className="rc-cost-divider" />
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 1fr',
-                    gap: '12px',
-                    marginTop: '8px',
-                  }}
-                >
-                  <div
-                    style={{
-                      textAlign: 'center',
-                      padding: '12px',
-                      background: 'var(--color-bg)',
-                      borderRadius: '8px',
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontSize: '10px',
-                        fontWeight: 600,
-                        color: 'var(--color-text-muted)',
-                        textTransform: 'uppercase',
-                      }}
-                    >
-                      Quantity
-                    </div>
-                    <div style={{ fontSize: '20px', fontWeight: 800 }}>
-                      {form.quantity || '0'}
-                    </div>
-                  </div>
-                  <div
-                    style={{
-                      textAlign: 'center',
-                      padding: '12px',
-                      background: 'var(--color-bg)',
-                      borderRadius: '8px',
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontSize: '10px',
-                        fontWeight: 600,
-                        color: 'var(--color-text-muted)',
-                        textTransform: 'uppercase',
-                      }}
-                    >
-                      Loading
-                    </div>
-                    <div style={{ fontSize: '20px', fontWeight: 800 }}>
-                      {form.weight || '0'}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+          )}
         </div>
-      </Modal>
+      </div>
+
+
       
       {/* Customer Quotation Modal */}
       <Modal
@@ -975,12 +954,12 @@ export default function OrderManagement() {
               </tr>
             </thead>
             <tbody>
-              {customerQuos.length === 0 ? (
+              {quotations.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="empty-state">No quotations found.</td>
                 </tr>
               ) : (
-                customerQuos.map((q) => (
+                quotations.map((q) => (
                   <tr key={q.id}>
                     <td style={{ fontWeight: 700, color: 'var(--color-primary)' }}>{q.orderNo || '—'}</td>
                     <td>

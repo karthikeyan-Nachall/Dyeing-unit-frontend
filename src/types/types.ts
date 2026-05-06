@@ -4,6 +4,7 @@ export interface CustomerMaster {
   customerName: string;
   contactPerson?: string;
   phone?: string;
+  altPhone?: string;
   email?: string;
   address?: string;
   isActive?: boolean;
@@ -15,6 +16,48 @@ export interface BrandMaster {
   brandName: string;
   brandCode?: string;
   isActive?: boolean;
+}
+
+/* ───────────────────────── Fabric Master ───────────────────────── */
+export interface FabricMaster {
+  fabricId?: number;
+  fabricName: string;
+  description?: string;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/* ───────────────────────── Light Source Master ───────────────────────── */
+export interface LightSourceMaster {
+  lightSourceId?: number;
+  lightSourceName: string;
+  description?: string;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/* ───────────────────────── Process Route Master ───────────────────────── */
+export interface ProcessRoute {
+  routeId?: number;
+  routeName: string;
+  description?: string;
+  rate?: number;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/* ───────────────────────── Finish Route Master ───────────────────────── */
+export interface FinishRoute {
+  routeId?: number;
+  routeName: string;
+  description?: string;
+  rate?: number;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 /* ───────────────────────── Chemical Master ───────────────────────── */
@@ -164,3 +207,73 @@ export interface ToastMessage {
   type: ToastType;
   message: string;
 }
+
+/* ───────────────────────── Enquiry ───────────────────────── */
+export interface Enquiry {
+  id?: number;
+  selfService?: boolean;
+  customerName?: string;
+  email: string;
+  phone?: string;
+  priority?: number; // 0-3
+  status?: number;   // 0-3
+  customerMasterId?: number;
+  fabricId?: number;
+  lightSourceId?: number;
+  assignedTo?: number;
+  createdBy?: string;
+  reason?: string;
+  followUpDate?: string;
+  remarks?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  companyName?: string;
+  companyAddress?: string;
+  weight?: number;
+  items?: EnquiryItem[];
+
+  // Relations
+  customerMaster?: CustomerMaster;
+  fabric?: FabricMaster;
+  lightSource?: LightSourceMaster;
+  assignee?: { id: number; username: string; role: string };
+}
+
+export interface EnquiryItem {
+  id?: number;
+  enquiryId?: number;
+  fabricId?: number;
+  colorId?: number;
+  processRouteIds?: number[];
+  finishRouteIds?: number[];
+  pantoneCode?: string;
+  weight?: number;
+  fabric?: FabricMaster;
+  color?: ColorMaster;
+  processRoutes?: ProcessRoute[];
+  finishRoutes?: FinishRoute[];
+}
+
+export const ENQUIRY_PRIORITY = {
+  0: 'Very Low',
+  1: 'Low',
+  2: 'High',
+  3: 'Very High',
+} as const;
+
+export const ENQUIRY_STATUS = {
+  0: 'Open',
+  1: 'Pending Review',
+  2: 'On Hold',
+  3: 'Forwarded to Rate Calculation',
+  4: 'Rate Calculated',
+  5: 'Forwarded to Quotation',
+  6: 'Quotation Sent',
+  7: 'Quotation Approved',
+  8: 'Awaiting Lot',
+  9: 'Lot Received',
+  10: 'Production In Progress',
+  11: 'Delivered',
+  12: 'Cancelled',
+} as const;
+

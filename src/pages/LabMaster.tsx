@@ -1,12 +1,12 @@
 import { useEffect, useState, useCallback } from 'react';
 import Header from '../components/Header';
 import StatCard from '../components/StatCard';
-import Modal from '../components/Modal';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useToast } from '../components/Toast';
 import { mlrService, colorService } from '../services/api';
 import type { MlrMaster as LabType, ColorMaster } from '../types/types';
-import { Pencil, Trash2, TestTubes, Plus } from 'lucide-react';
+import { Pencil, Trash2, TestTubes, Plus, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 
 export default function LabMasterPage() {
   const { addToast } = useToast();
@@ -14,18 +14,40 @@ export default function LabMasterPage() {
   const [colors, setColors] = useState<ColorMaster[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
   const [editing, setEditing] = useState<LabType | null>(null);
   const [form, setForm] = useState({ mlrName: '', mlrCode: '', colorMasterId: '' });
+  const { hasPermission } = useAuth();
 
-  const resetForm = () => { setForm({ mlrName: '', mlrCode: '', colorMasterId: '' }); setEditing(null); };
+  const canCreate = hasPermission('Masters', 'create');
+  const canUpdate = hasPermission('Masters', 'update');
+  const canDelete = hasPermission('Masters', 'delete');
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 8;
+
+  const resetForm = () => { setForm({ mlrName: '', mlrCode: '', colorMasterId: '' }); setEditing(null); setIsCreating(false); };
 
   const fetchLabs = useCallback(async () => {
     setLoading(true);
     try {
+      const whereClause = searchQuery ? {
+        or: [
+          { mlrName: { ilike: `%${searchQuery}%` } },
+          { mlrCode: { ilike: `%${searchQuery}%` } }
+        ]
+      } : {};
+
       const [data, count, cols] = await Promise.all([
-        mlrService.getAll({ order: ['mlrName ASC'], include: ['colorMaster'] }),
-        mlrService.count(),
+        mlrService.getAll({ 
+          where: whereClause,
+          order: ['mlrName ASC'], 
+          limit: PAGE_SIZE,
+          skip: page * PAGE_SIZE,
+          include: ['colorMaster'] 
+        }),
+        mlrService.count(whereClause),
         colorService.getAll(),
       ]);
       setLabs(data);
@@ -36,9 +58,18 @@ export default function LabMasterPage() {
     } finally {
       setLoading(false);
     }
-  }, [addToast]);
+  }, [addToast, searchQuery, page]);
 
-  useEffect(() => { fetchLabs(); }, [fetchLabs]);
+  useEffect(() => { 
+    const timer = setTimeout(() => {
+      fetchLabs(); 
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [fetchLabs]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [searchQuery]);
 
   const handleSubmit = async () => {
     if (!form.mlrName.trim()) {
@@ -59,7 +90,6 @@ export default function LabMasterPage() {
         await mlrService.create(payload);
         addToast('success', 'Lab registered successfully');
       }
-      setModalOpen(false);
       resetForm();
       fetchLabs();
     } catch (err: unknown) {
@@ -96,16 +126,10 @@ export default function LabMasterPage() {
       mlrCode: l.mlrCode || '',
       colorMasterId: l.colorMasterId ? String(l.colorMasterId) : '',
     });
-    setModalOpen(true);
+    setIsCreating(false);
   };
 
-  const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredLabs = labs.filter((l) =>
-    l.mlrName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    l.mlrCode?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (l.colorMaster?.colorName || colors.find(c => c.colorMasterId === l.colorMasterId)?.colorName || '').toLowerCase().includes(searchQuery.toLowerCase())
-  );
 
   return (
     <>
@@ -118,9 +142,11 @@ export default function LabMasterPage() {
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <TestTubes size={14} /> {totalCount} Labs
             </span>
-            <button type="button" className="btn btn-primary" onClick={() => { resetForm(); setModalOpen(true); }}>
-              <Plus size={16} /> New Lab Entry
-            </button>
+            {!editing && !isCreating && canCreate && (
+              <button type="button" className="btn btn-primary" onClick={() => { resetForm(); setIsCreating(true); }}>
+                <Plus size={16} /> New Lab Entry
+              </button>
+            )}
           </>
         }
       />
@@ -131,100 +157,127 @@ export default function LabMasterPage() {
           <StatCard label="Linked Colors" value={new Set(labs.map(l => l.colorMasterId).filter(Boolean)).size || 0} icon={<span style={{ fontSize: '18px' }}>🎨</span>} />
         </div>
 
-        <div className="table-container">
-          <div className="table-header">
-            <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Lab Entries</h3>
-              <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-                {searchQuery ? `Showing ${filteredLabs.length} results` : `Total ${totalCount} records found`}
-              </span>
+        <div className={editing || isCreating ? "page-grid" : ""} style={editing || isCreating ? { gridTemplateColumns: '1fr 400px' } : {}}>
+          <div className="table-container">
+            <div className="table-header">
+              <div>
+                <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Lab Entries</h3>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+                  {searchQuery ? `Showing ${labs.length} results` : `Total ${totalCount} records found`}
+                </span>
+              </div>
             </div>
+            {loading ? (
+              <LoadingSpinner />
+            ) : (
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Lab Code</th>
+                    <th>Lab Name</th>
+                    <th>Color</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {labs.length === 0 ? (
+                    <tr><td colSpan={5} className="empty-state"><p>{searchQuery ? 'No labs match your search.' : 'No lab entries found. Create your first lab entry.'}</p></td></tr>
+                  ) : labs.map((l) => {
+                    const colorName = l.colorMaster?.colorName || colors.find(c => c.colorMasterId === l.colorMasterId)?.colorName || '—';
+                    return (
+                      <tr key={l.id} className={editing?.id === l.id ? "active-row" : ""}>
+                        <td style={{ fontWeight: 600 }}>{l.mlrCode || '—'}</td>
+                        <td>{l.mlrName}</td>
+                        <td>
+                          <span className="badge badge-processing">{colorName}</span>
+                        </td>
+                        <td>
+                          <span 
+                            className={`badge ${l.isActive !== false ? 'badge-success' : 'badge-warning'} ${canUpdate ? 'cursor-pointer hover:opacity-80' : ''}`}
+                            title={canUpdate ? "Click to toggle status" : ""}
+                            onClick={() => canUpdate && handleToggleActive(l)}
+                          >
+                            {l.isActive !== false ? 'ACTIVE' : 'INACTIVE'}
+                          </span>
+                        </td>
+                        <td>
+                          {(canUpdate || canDelete) && (
+                            <div className="action-btns">
+                              {canUpdate && <button className="action-btn" title="Edit" onClick={() => openEdit(l)}><Pencil size={14} /></button>}
+                              {canDelete && <button className="action-btn danger" title="Delete" onClick={() => l.id && handleDelete(l.id)}><Trash2 size={14} /></button>}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+            
+            {!loading && Math.ceil(totalCount / PAGE_SIZE) > 1 && (
+              <div className="table-pagination">
+                <span className="table-pagination-info">
+                  Page {page + 1} of {Math.ceil(totalCount / PAGE_SIZE)}
+                </span>
+                <div className="table-pagination-btns">
+                  <button disabled={page === 0} onClick={() => setPage(page - 1)}>
+                    <ChevronLeft size={14} />
+                  </button>
+                  <button disabled={page >= Math.ceil(totalCount / PAGE_SIZE) - 1} onClick={() => setPage(page + 1)}>
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
-          {loading ? (
-            <LoadingSpinner />
-          ) : (
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Lab Code</th>
-                  <th>Lab Name</th>
-                  <th>Color</th>
-                  <th>Description</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredLabs.length === 0 ? (
-                  <tr><td colSpan={6} className="empty-state"><p>{searchQuery ? 'No labs match your search.' : 'No lab entries found. Create your first lab entry.'}</p></td></tr>
-                ) : filteredLabs.map((l) => {
-                  const colorName = l.colorMaster?.colorName || colors.find(c => c.colorMasterId === l.colorMasterId)?.colorName || '—';
-                  return (
-                    <tr key={l.id}>
-                      <td style={{ fontWeight: 600 }}>{l.mlrCode || '—'}</td>
-                      <td>{l.mlrName}</td>
-                      <td>
-                        <span className="badge badge-processing">{colorName}</span>
-                      </td>
-                      <td>
-                        <span 
-                          className={`badge ${l.isActive !== false ? 'badge-success' : 'badge-warning'} cursor-pointer hover:opacity-80`}
-                          title="Click to toggle status"
-                          onClick={() => handleToggleActive(l)}
-                        >
-                          {l.isActive !== false ? 'ACTIVE' : 'INACTIVE'}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="action-btns">
-                          <button className="action-btn" title="Edit" onClick={() => openEdit(l)}><Pencil /></button>
-                          <button className="action-btn danger" title="Delete" onClick={() => l.id && handleDelete(l.id)}><Trash2 /></button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+
+          {/* Create/Edit Panel */}
+          {(editing || isCreating) && (
+            <div className="card" style={{ position: 'sticky', top: '24px', maxHeight: 'calc(100vh - 48px)', overflowY: 'auto', padding: '24px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+                <div>
+                  <h3 style={{ fontSize: '20px', fontWeight: 800 }}>
+                    {editing ? 'Edit Lab Entry' : 'Create Lab Entry'}
+                  </h3>
+                  <span className="text-muted" style={{ fontSize: '12px' }}>
+                    Manage lab formulations and color recipes
+                  </span>
+                </div>
+                <button className="action-btn" onClick={resetForm}><X size={20} /></button>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div className="form-group">
+                  <label className="form-label">MLR Name <span style={{ color: 'red' }}>*</span></label>
+                  <input className="form-input" placeholder="e.g. Lab Formula BB-01" value={form.mlrName} onChange={(e) => setForm({ ...form, mlrName: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">MLR Code</label>
+                  <input className="form-input" placeholder="LAB-2024-004" value={form.mlrCode} onChange={(e) => setForm({ ...form, mlrCode: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Color</label>
+                  <select className="form-select" value={form.colorMasterId} onChange={(e) => setForm({ ...form, colorMasterId: e.target.value })}>
+                    <option value="">Select Color</option>
+                    {colors.map((c) => (
+                      <option key={c.colorMasterId} value={c.colorMasterId}>{c.colorName}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '12px', marginTop: '32px', paddingTop: '24px', borderTop: '1px solid #e2e8f0' }}>
+                <button className="btn btn-secondary btn-full" onClick={resetForm}>Cancel</button>
+                <button className="btn btn-primary btn-full" onClick={handleSubmit}>
+                  {editing ? 'Update' : 'Save'} Lab Entry
+                </button>
+              </div>
+            </div>
           )}
         </div>
       </div>
-
-      {/* Add / Edit Modal */}
-      <Modal
-        isOpen={modalOpen}
-        onClose={() => { setModalOpen(false); resetForm(); }}
-        title={editing ? 'Edit Lab Entry' : 'Add New Lab Entry'}
-        subtitle="Foundry Azure Industrial Protocol"
-        footer={
-          <>
-            <button className="btn btn-secondary" onClick={() => { setModalOpen(false); resetForm(); }}>Cancel</button>
-            <button className="btn btn-primary" onClick={handleSubmit}>
-              💾 {editing ? 'Update Lab Entry' : 'Register Lab Entry'}
-            </button>
-          </>
-        }
-      >
-        <div className="form-group">
-          <label className="form-label">MLR Name</label>
-          <input className="form-input" placeholder="e.g. Lab Formula BB-01" value={form.mlrName} onChange={(e) => setForm({ ...form, mlrName: e.target.value })} />
-        </div>
-        <div className="form-group">
-          <label className="form-label">MLR Code</label>
-          <input className="form-input" placeholder="LAB-2024-004" value={form.mlrCode} onChange={(e) => setForm({ ...form, mlrCode: e.target.value })} />
-        </div>
-        <div className="form-row">
-          <div className="form-group">
-            <label className="form-label">Color</label>
-            <select className="form-select" value={form.colorMasterId} onChange={(e) => setForm({ ...form, colorMasterId: e.target.value })}>
-              <option value="">Select Color</option>
-              {colors.map((c) => (
-                <option key={c.colorMasterId} value={c.colorMasterId}>{c.colorName}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </Modal>
     </>
   );
 }

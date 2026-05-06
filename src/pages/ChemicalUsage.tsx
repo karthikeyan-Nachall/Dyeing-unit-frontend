@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import Header from '../components/Header';
+import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../components/Toast';
 import SearchableItemSelect from '../components/SearchableItemSelect';
 import type { SelectOption } from '../components/SearchableItemSelect';
@@ -36,6 +37,11 @@ function numericFieldFromApi(v: unknown): number | '' {
 
 export default function ChemicalUsage() {
   const { addToast } = useToast();
+  const { hasPermission } = useAuth();
+
+  const canCreate = hasPermission('Lab', 'create');
+  const canUpdate = hasPermission('Lab', 'update');
+  const canDelete = hasPermission('Lab', 'delete');
 
   const [colors, setColors] = useState<ColorMaster[]>([]);
   const [chemicals, setChemicals] = useState<ChemicalMaster[]>([]);
@@ -615,9 +621,11 @@ export default function ChemicalUsage() {
                 {stages.length === 0 ? (
                   <div className="empty-state">
                     <p>No recipe stages found for this color.</p>
-                    <button className="btn btn-primary" style={{ marginTop: '16px' }} onClick={handleAddStage}>
-                      <Plus size={16} /> Create Initial Stage
-                    </button>
+                    {canCreate && (
+                      <button className="btn btn-primary" style={{ marginTop: '16px' }} onClick={handleAddStage}>
+                        <Plus size={16} /> Create Initial Stage
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -664,15 +672,17 @@ export default function ChemicalUsage() {
                             </div>
                           </div>
 
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                            <span className="badge" style={{ backgroundColor: '#e2e8f0', color: '#475569' }}>
-                              {stage.items.length} Items
-                            </span>
-                            {stage.collapsed ? <ChevronDown size={20} color="#64748b" /> : <ChevronUp size={20} color="#64748b" />}
-                            <button className="action-btn danger" style={{ marginLeft: '8px' }} onClick={(e) => { e.stopPropagation(); handleRemoveStage(stage.id); }} title="Remove Stage">
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                              <span className="badge" style={{ backgroundColor: '#e2e8f0', color: '#475569' }}>
+                                {stage.items.length} Items
+                              </span>
+                              {stage.collapsed ? <ChevronDown size={20} color="#64748b" /> : <ChevronUp size={20} color="#64748b" />}
+                              {canDelete && (
+                                <button className="action-btn danger" style={{ marginLeft: '8px' }} onClick={(e) => { e.stopPropagation(); handleRemoveStage(stage.id); }} title="Remove Stage">
+                                  <Trash2 size={16} />
+                                </button>
+                              )}
+                            </div>
                         </div>
 
                         {/* Stage Content */}
@@ -700,6 +710,7 @@ export default function ChemicalUsage() {
                                           value={item.type}
                                           onChange={(e) => handleItemChange(stage.id, item.id, 'type', e.target.value)}
                                           onKeyDown={e => handleKeyDown(e, stage.id, itemIdx, 'type')}
+                                          disabled={!canUpdate && !canCreate}
                                         >
                                           <option value="chemical">Chemical</option>
                                           <option value="dye">Dye</option>
@@ -713,6 +724,7 @@ export default function ChemicalUsage() {
                                           placeholder={`Select ${item.type === 'dye' ? 'Dye' : 'Chemical'}`}
                                           id={`${stage.id}-${itemIdx}-item`}
                                           onKeyDown={e => handleKeyDown(e, stage.id, itemIdx, 'item')}
+                                          disabled={!canUpdate && !canCreate}
                                         />
                                       </td>
                                       <td>
@@ -724,6 +736,7 @@ export default function ChemicalUsage() {
                                           value={item.percentage}
                                           onChange={(e) => handleItemChange(stage.id, item.id, 'percentage', e.target.value)}
                                           onKeyDown={e => handleKeyDown(e, stage.id, itemIdx, 'pct')}
+                                          disabled={!canUpdate && !canCreate}
                                         />
                                       </td>
                                       <td>
@@ -735,6 +748,7 @@ export default function ChemicalUsage() {
                                           value={item.quantity}
                                           onChange={(e) => handleItemChange(stage.id, item.id, 'quantity', e.target.value)}
                                           onKeyDown={e => handleKeyDown(e, stage.id, itemIdx, 'qty')}
+                                          disabled={!canUpdate && !canCreate}
                                         />
                                       </td>
                                       <td>
@@ -746,17 +760,20 @@ export default function ChemicalUsage() {
                                           value={item.remarks}
                                           onChange={(e) => handleItemChange(stage.id, item.id, 'remarks', e.target.value)}
                                           onKeyDown={e => handleKeyDown(e, stage.id, itemIdx, 'remarks')}
+                                          disabled={!canUpdate && !canCreate}
                                         />
                                       </td>
                                       <td style={{ textAlign: 'center' }}>
-                                        <button
-                                          className="action-btn danger"
-                                          style={{ width: '24px', height: '24px', padding: 0 }}
-                                          title="Remove Row"
-                                          onClick={() => handleRemoveRow(stage.id, item.id)}
-                                        >
-                                          <Trash2 size={14} />
-                                        </button>
+                                        {canDelete && (
+                                          <button
+                                            className="action-btn danger"
+                                            style={{ width: '24px', height: '24px', padding: 0 }}
+                                            title="Remove Row"
+                                            onClick={() => handleRemoveRow(stage.id, item.id)}
+                                          >
+                                            <Trash2 size={14} />
+                                          </button>
+                                        )}
                                       </td>
                                     </tr>
                                   ))}
@@ -768,30 +785,34 @@ export default function ChemicalUsage() {
                               </div>
                             )}
 
-                            <div style={{ padding: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                              <button
-                                className="btn btn-secondary"
-                                style={{ fontSize: '13px', padding: '6px 12px' }}
-                                onClick={() => {
-                                  handleAddRow(stage.id);
-                                  setTimeout(() => {
-                                    document.getElementById(`${stage.id}-${stage.items.length}-type`)?.focus();
-                                  }, 50);
-                                }}
-                              >
-                                <Plus size={16} /> Add Chemical/Dye
-                              </button>
-                            </div>
+                             <div style={{ padding: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                               {(canCreate || canUpdate) && (
+                                 <button
+                                   className="btn btn-secondary"
+                                   style={{ fontSize: '13px', padding: '6px 12px' }}
+                                   onClick={() => {
+                                     handleAddRow(stage.id);
+                                     setTimeout(() => {
+                                       document.getElementById(`${stage.id}-${stage.items.length}-type`)?.focus();
+                                     }, 50);
+                                   }}
+                                 >
+                                   <Plus size={16} /> Add Chemical/Dye
+                                 </button>
+                               )}
+                             </div>
                           </div>
                         )}
                       </div>
                     ))}
 
-                    <div style={{ display: 'flex', justifyContent: 'center', marginTop: '8px' }}>
-                      <button className="btn btn-secondary" onClick={handleAddStage}>
-                        <Plus size={16} /> Add Another Process Stage
-                      </button>
-                    </div>
+                     <div style={{ display: 'flex', justifyContent: 'center', marginTop: '8px' }}>
+                       {canUpdate && (
+                         <button className="btn btn-secondary" onClick={handleAddStage}>
+                           <Plus size={16} /> Add Another Process Stage
+                         </button>
+                       )}
+                     </div>
                   </div>
                 )}
               </div>

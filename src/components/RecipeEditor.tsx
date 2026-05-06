@@ -49,6 +49,7 @@ interface RecipeEditorProps {
   isSaving?: boolean;
   saveButtonText?: string;
   showSummarySideBar?: boolean;
+  footer?: React.ReactNode;
 }
 
 export default function RecipeEditor({
@@ -64,7 +65,8 @@ export default function RecipeEditor({
   onCancel,
   isSaving = false,
   saveButtonText = "Save Changes",
-  showSummarySideBar = true
+  showSummarySideBar = true,
+  footer
 }: RecipeEditorProps) {
 
   /* ═══ Handlers ═══ */
@@ -499,6 +501,8 @@ export default function RecipeEditor({
           </div>
         </div>
       )}
+
+      {footer && <div className="recipe-editor-footer">{footer}</div>}
 
       <style>{`
         .recipe-editor-container {

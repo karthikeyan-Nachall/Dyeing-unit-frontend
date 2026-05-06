@@ -13,6 +13,7 @@ interface AuthContextType {
   createUser: (data: CreateUserData) => Promise<boolean>;
   deleteUser: (id: string) => Promise<{success: boolean, message?: string}>;
   updateUserRole: (id: string, role: UserRole) => Promise<boolean>;
+  hasPermission: (module: string, action: string) => boolean;
   isAdmin: boolean;
 }
 
@@ -76,8 +77,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const hasRole = (role: UserRole) => {
     if (!user) return false;
+    // Admin role always has all permissions implicitly in this system, 
+    // but we check permission map specifically for other roles.
     if (user.role === 'admin') return true;
     return user.role === role;
+  };
+
+  const hasPermission = (module: string, action: string) => {
+    if (!user) return false;
+    if (user.role === 'admin') return true;
+    
+    const modulePerms = user.permissions?.[module];
+    if (!modulePerms) return false;
+    
+    return !!modulePerms[action];
   };
 
   useEffect(() => {
@@ -88,7 +101,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const fetchUsers = async () => {
     try {
+      console.log('fetching users');
       const { data } = await api.get('/api/users');
+      console.log('users fetched', data);
       if (data.success) {
         // Filter to only show active users if that's the desired behavior, 
         // or show all since they are manageable
@@ -159,6 +174,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       createUser,
       deleteUser,
       updateUserRole,
+      hasPermission,
       isAdmin
     }}>
       {children}

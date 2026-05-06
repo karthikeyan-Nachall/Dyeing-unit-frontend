@@ -33,8 +33,25 @@ export function Login() {
         if (storedUser) {
           try {
             const userData = JSON.parse(storedUser);
-            // Data entry users should always go to data entry page
-            const redirectTo = userData.role === 'data_entry' ? '/dyeing' : from;
+            // Dynamic redirect based on permissions
+            let redirectTo = from;
+            
+            if (from === '/') {
+              if (userData.role === 'data_entry') {
+                redirectTo = '/dyeing';
+              } else if (userData.role === 'admin') {
+                redirectTo = '/';
+              } else {
+                // Find first available module for custom roles
+                const perms = userData.permissions || {};
+                if (perms['DyeingOverview']?.read) redirectTo = '/';
+                else if (perms['Orders']?.read) redirectTo = '/orders';
+                else if (perms['Masters']?.read) redirectTo = '/customers';
+                else if (perms['Lab']?.read) redirectTo = '/chemical-usage';
+                else if (perms['RateCalculator']?.read) redirectTo = '/rate-calculator';
+              }
+            }
+            
             navigate(redirectTo, { replace: true });
           } catch (error) {
             // Fallback to default route

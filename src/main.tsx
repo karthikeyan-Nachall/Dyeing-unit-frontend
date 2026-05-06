@@ -6,7 +6,6 @@ import { AuthProvider } from '@/contexts/AuthContext';
 import App from './App';
 import './index.css';
 
-
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>
