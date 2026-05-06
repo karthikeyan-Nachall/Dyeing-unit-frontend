@@ -118,25 +118,21 @@ export default function CustomerMaster() {
   return (
     <>
       <Header
-        title="Ganapathy Process"
         breadcrumbs={[{ label: 'Master' }, { label: 'Customer Master', active: true }]}
         searchPlaceholder="Filter customers..."
         onSearch={setSearchQuery}
-      />
-      <div className="page-content">
-        <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px' }}>
-          <div>
-            <h1 className="page-title">Customer Master</h1>
-            <p className="page-subtitle">Register new dyeing partners and manage enterprise relations.</p>
-          </div>
-          <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-
-            <button className="btn btn-primary" onClick={() => { resetForm(); setModalOpen(true); }}>
+        toolbarBeforeSearch={
+          <>
+            <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
+              <Users size={14} /> {totalCount} Customers
+            </span>
+            <button type="button" className="btn btn-primary" onClick={() => { resetForm(); setModalOpen(true); }}>
               <Users size={18} /> Add New Customer
             </button>
-          </div>
-        </div>
-
+          </>
+        }
+      />
+      <div className="page-content">
         <div className="page-grid" style={{ gridTemplateColumns: '1fr' }}>
           {/* Main Content Area */}
           <div>
@@ -144,10 +140,7 @@ export default function CustomerMaster() {
             <div className="table-container">
               <div className="table-header">
                 <div>
-                  <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '4px' }}>Existing Client Portfolio</h3>
-                  <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-                    {searchQuery ? `Showing ${filteredCustomers.length} results for "${searchQuery}"` : `Total ${totalCount} records found`}
-                  </span>
+                  <h3 style={{ fontSize: '18px', fontWeight: 700, margin: 0 }}>Existing Client Portfolio</h3>
                 </div>
               </div>
               {loading ? (
@@ -221,7 +214,6 @@ export default function CustomerMaster() {
         onClose={() => { setModalOpen(false); resetForm(); }}
         title={editingCustomer ? 'Edit Customer' : 'Create New Customer'}
         subtitle="Industrial Client Onboarding"
-        darkHeader
         footer={
           <>
             <button className="btn btn-secondary" onClick={() => { setModalOpen(false); resetForm(); }}>Cancel</button>

@@ -344,93 +344,95 @@ export function Dashboard() {
   }
 
   return (
-    <div className="w-full pb-10">
+    <div className="w-full pb-6">
       <Header
-        title="A S Dyeing Unit"
         breadcrumbs={[{ label: 'Dyeing' }, { label: 'Dashboard', active: true }]}
         showSearch={false}
-      />
-      <div className="page-content">
-        <div className="page-header">
-          <div>
-            <h1 className="page-title" style={{ fontSize: '28px', fontWeight: 700, margin: 0 }}>Dashboard</h1>
-            <p className="page-subtitle" style={{ color: '#6b7280', fontSize: '14px', marginTop: '4px' }}>Dyeing unit operations & analytics</p>
-          </div>
-          <div className="header-actions">
-            <div className="tab-switcher" style={{ display: 'flex', background: '#f1f5f9', padding: '4px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+        toolbarBeforeSearch={
+          <div className="header-dashboard-toolbar">
+            <div
+              className="tab-switcher"
+              style={{ display: 'flex', background: '#f1f5f9', padding: '2px', borderRadius: '6px', border: '1px solid #e2e8f0' }}
+            >
               <button
+                type="button"
                 className={`tab-btn ${activeTab === 'daily' ? 'active' : ''}`}
                 onClick={() => setActiveTab('daily')}
                 style={{
-                  padding: '8px 20px',
-                  borderRadius: '6px',
-                  fontSize: '13px',
+                  padding: '3px 10px',
+                  borderRadius: '4px',
+                  fontSize: '11px',
+                  lineHeight: 1.25,
                   border: 'none',
-                  background: activeTab === 'daily' ? 'var(--color-primary, #1a3a6b)' : 'transparent',
+                  background: activeTab === 'daily' ? 'var(--app-primary-surface-gradient)' : 'transparent',
                   color: activeTab === 'daily' ? '#fff' : '#64748b',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  boxShadow: activeTab === 'daily' ? '0 4px 6px -1px rgba(0,0,0,0.1)' : 'none',
-                  transition: 'all 0.2s'
+                  boxShadow: activeTab === 'daily' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                  transition: 'all 0.2s',
                 }}
-              >Daily View</button>
+              >
+                Daily View
+              </button>
               <button
+                type="button"
                 className={`tab-btn ${activeTab === 'monthly' ? 'active' : ''}`}
                 onClick={() => setActiveTab('monthly')}
                 style={{
-                  padding: '8px 20px',
-                  borderRadius: '6px',
-                  fontSize: '13px',
+                  padding: '3px 10px',
+                  borderRadius: '4px',
+                  fontSize: '11px',
+                  lineHeight: 1.25,
                   border: 'none',
-                  background: activeTab === 'monthly' ? 'var(--color-primary, #1a3a6b)' : 'transparent',
+                  background: activeTab === 'monthly' ? 'var(--app-primary-surface-gradient)' : 'transparent',
                   color: activeTab === 'monthly' ? '#fff' : '#64748b',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  boxShadow: activeTab === 'monthly' ? '0 4px 6px -1px rgba(0,0,0,0.1)' : 'none',
-                  transition: 'all 0.2s'
+                  boxShadow: activeTab === 'monthly' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                  transition: 'all 0.2s',
                 }}
-              >Monthly Analytics</button>
+              >
+                Monthly Analytics
+              </button>
+            </div>
+            <div className="header-date-controls">
+              <div className="header-date-control">
+                <span className="header-date-control-label">
+                  <Calendar className="text-gray-400 shrink-0" size={12} aria-hidden />
+                  Daily Statistics Date
+                </span>
+                <input
+                  type="date"
+                  className="form-input header-date-input"
+                  value={selectedDate}
+                  onChange={(e) => setSelectedDate(e.target.value)}
+                  aria-label="Daily statistics date"
+                />
+              </div>
+              <div className="header-date-control">
+                <span className="header-date-control-label">
+                  <Calendar className="text-gray-400 shrink-0" size={12} aria-hidden />
+                  Week Start Date
+                </span>
+                <input
+                  type="date"
+                  className="form-input header-date-input"
+                  value={weekStartDate}
+                  onChange={(e) => setWeekStartDate(e.target.value)}
+                  aria-label="Week start date"
+                  title={`Week ends: ${new Date(new Date(weekStartDate).setDate(new Date(weekStartDate).getDate() + 6)).toLocaleDateString()}`}
+                />
+              </div>
             </div>
           </div>
-        </div>
-
+        }
+      />
+      <div className="page-content page-content--dyeing-dashboard">
         {/* Unified Dashboard Container */}
         <div className="dashboard-wrapper">
 
-          {/* Date Pickers Row */}
-          <div className="dashboard-header-row">
-            <div className="dashboard-date-card">
-              <div className="flex items-center gap-3 mb-3" style={{ marginBottom: '10px' }}>
-                <Calendar className="text-gray-400" size={18} />
-                <h4 className="text-sm font-semibold text-gray-900">Daily Statistics Date</h4>
-              </div>
-              <input
-                type="date"
-                className="dashboard-date-input"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-              />
-            </div>
-
-            <div className="dashboard-date-card">
-              <div className="flex items-center gap-3 mb-3" style={{ marginBottom: '10px' }}>
-                <Calendar className="text-gray-400" size={18} />
-                <h4 className="text-sm font-semibold text-gray-900">Week Start Date</h4>
-              </div>
-              <input
-                type="date"
-                className="dashboard-date-input"
-                value={weekStartDate}
-                onChange={(e) => setWeekStartDate(e.target.value)}
-              />
-              <p className="card-subtitle mt-2">
-                Week ends: {new Date(new Date(weekStartDate).setDate(new Date(weekStartDate).getDate() + 6)).toLocaleDateString()}
-              </p>
-            </div>
-          </div>
-
-          {/* Weight Stats Grid */}
-          <div className="stat-cards-grid">
+          {/* Weight Stats Grid — colored chrome: .dashboard-weight-stats in index.css */}
+          <div className="stat-cards-grid dashboard-weight-stats">
             <WeightStatCard
               title="Day Shift Weight"
               subtitle={`Date: ${new Date(selectedDate).toLocaleDateString()}`}
@@ -529,7 +531,7 @@ export function Dashboard() {
               ) : (
                 <div style={{ width: '100%', height: 350 }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={dailyWeightData} margin={{ top: 10, right: 30, left: 10, bottom: 0 }}>
+                    <LineChart data={dailyWeightData} margin={{ top: 2, right: 30, left: 10, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={true} stroke="#f3f4f6" />
                       <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#9ca3af' }} tickFormatter={(val) => new Date(val).toLocaleDateString("en-US", { month: "short", day: "numeric" })} />
                       <YAxis
@@ -576,7 +578,7 @@ export function Dashboard() {
                       <div className="text-center py-20 text-gray-500 italic">No data available for the selected year</div>
                     ) : (
                       <ResponsiveContainer width="100%" height="100%" key={`${activeTab}-${monthlyChartYear}-${monthlyWeightData.length}`}>
-                        <LineChart data={monthlyWeightData} margin={{ top: 10, right: 30, left: 10, bottom: 20 }}>
+                        <LineChart data={monthlyWeightData} margin={{ top: 2, right: 30, left: 10, bottom: 20 }}>
                           <CartesianGrid strokeDasharray="3 3" vertical={true} stroke="#f3f4f6" />
                           <XAxis
                             dataKey="month"

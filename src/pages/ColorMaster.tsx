@@ -111,23 +111,25 @@ export default function ColorMaster() {
   return (
     <>
       <Header
-        title="Ganapathy Process"
         breadcrumbs={[{ label: 'Master' }, { label: 'Color Master', active: true }]}
         searchPlaceholder="Filter colors..."
         onSearch={setSearchQuery}
+        toolbarBeforeSearch={
+          <>
+            <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
+              <Palette size={14} /> {totalCount} Colors
+            </span>
+            <button type="button" className="btn btn-primary" onClick={() => { resetForm(); setModalOpen(true); }}>
+              <Plus size={16} /> Register New Color
+            </button>
+          </>
+        }
       />
       <div className="page-content">
-        <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div>
-            <h1 className="page-title">Color Master</h1>
-            <p className="page-subtitle">Managing industrial dye spectrum and pigment specifications.</p>
-          </div>
-          <button className="btn btn-primary" onClick={() => { resetForm(); setModalOpen(true); }}>
-            <Plus size={16} /> Register New Color
-          </button>
-        </div>
-
-        <div className="stats-row" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+        <div
+          className="stats-row stats-row--compact color-master-stats"
+          style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}
+        >
           <StatCard label="Active Colors" value={totalCount} icon={<Palette />} />
           <StatCard label="Categories" value={new Set(colors.map(c => c.colorCategory).filter(Boolean)).size || 0} icon={<span style={{ fontSize: '18px' }}>🎨</span>} />
           <StatCard label="With Lab Formulas" value={colors.filter(c => c.mlrMasters && c.mlrMasters.length > 0).length || '—'} icon={<span style={{ fontSize: '18px' }}>🧪</span>} />
@@ -190,7 +192,7 @@ export default function ColorMaster() {
         isOpen={modalOpen}
         onClose={() => { setModalOpen(false); resetForm(); }}
         title={editing ? 'Edit Color' : 'Add New Color'}
-        icon={<Palette size={24} color="var(--color-primary)" />}
+        icon={<Palette size={24} aria-hidden />}
         footer={
           <>
             <button className="btn btn-secondary" onClick={() => { setModalOpen(false); resetForm(); }}>Cancel</button>

@@ -106,35 +106,26 @@ export default function ProcessStageMaster() {
   return (
     <>
       <Header
-        title="Ganapathy Process"
         breadcrumbs={[{ label: 'Master' }, { label: 'MLR Stage Master', active: true }]}
         searchPlaceholder="Filter stages..."
         onSearch={setSearchQuery}
-      />
-      <div className="page-content">
-        <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div>
-            <h1 className="page-title">MLR Stage Master</h1>
-            <p className="page-subtitle">Manage process workflows and sequencing parameters.</p>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        toolbarBeforeSearch={
+          <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <ListOrdered size={14} /> {totalCount} Items
             </span>
-            <button className="btn btn-primary" onClick={() => { resetForm(); setModalOpen(true); }}>
+            <button type="button" className="btn btn-primary" onClick={() => { resetForm(); setModalOpen(true); }}>
               <Plus size={16} /> New Stage
             </button>
-          </div>
-        </div>
-
+          </>
+        }
+      />
+      <div className="page-content">
         {/* Stages Table */}
         <div className="table-container">
           <div className="table-header">
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Stages</h3>
-              <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-                {searchQuery ? `Showing ${filteredStages.length} results` : `Total ${totalCount} records found`}
-              </span>
+              <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0 }}>Stages</h3>
             </div>
           </div>
           <table className="data-table">

@@ -688,7 +688,6 @@ export default function RateCalculator() {
   return (
     <>
       <Header
-        title="Ganapathy Process"
         breadcrumbs={[
           { label: 'Calculator' },
           { label: 'Rate Calculator', active: true },
@@ -696,10 +695,6 @@ export default function RateCalculator() {
         showSearch={false}
       />
       <div className="page-content">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '8px' }}>
-          <h1 className="page-title" style={{ fontSize: '26px' }}>Rate Calculator</h1>
-        </div>
-
         <div className="page-grid-wide" style={{ gridTemplateColumns: '1fr 300px' }}>
           {/* ═══ LEFT: Parameters + Stages ═══ */}
           <div>
@@ -713,7 +708,7 @@ export default function RateCalculator() {
                 <span style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 800 }}>Recipe Config</span>
               </div>
 
-              <div className="rc-params-grid" style={{ padding: '24px', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 180px', gap: '20px', alignItems: 'end' }}>
+              <div className="rc-params-grid" style={{ padding: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 180px', gap: '12px', alignItems: 'end' }}>
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label" style={{ color: '#94a3b8', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', marginBottom: '8px', display: 'block' }}>Select Customer</label>
                   <select className="form-select" value={customerId} onChange={(e) => setCustomerId(e.target.value)} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '10px 12px', fontSize: '14px', fontWeight: 600, color: '#1e293b' }}>
@@ -762,23 +757,13 @@ export default function RateCalculator() {
                   className="rc-calculate-btn"
                   onClick={handleCalculate}
                   disabled={calculating}
-                  style={{ 
-                    background: '#1e293b', 
-                    color: '#ffffff', 
-                    border: 'none', 
-                    borderRadius: '8px', 
-                    padding: '0 24px', 
-                    height: '46px', 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    justifyContent: 'center', 
-                    gap: '12px',
+                  style={{
+                    marginTop: 0,
+                    height: '46px',
                     fontSize: '14px',
                     fontWeight: 800,
                     letterSpacing: '0.5px',
                     textTransform: 'uppercase',
-                    cursor: 'pointer',
-                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
                   }}
                 >
                   {calculating ? (
@@ -800,7 +785,7 @@ export default function RateCalculator() {
 
             {/* New Calculation Results & Spreadsheet */}
             {hasCalculated && (
-              <div className="calculation-results" style={{ marginTop: '24px' }}>
+              <div className="calculation-results" style={{ marginTop: '12px' }}>
                 <RecipeEditor
                   stages={stages as any}
                   onChange={(updatedStages) => setStages(updatedStages as any)}
@@ -840,11 +825,11 @@ export default function RateCalculator() {
 
 
             {/* ═══ RIGHT: Sticky Actions & Summary ═══ */}
-            <div style={{ position: 'sticky', top: '80px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ position: 'sticky', top: '80px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
               
               {/* Total Recipe Cost Summary */}
               <div className="rc-summary-card" style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '16px', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}>
-                <div style={{ background: 'var(--color-primary)', color: '#fff', padding: '20px', textAlign: 'center' }}>
+                <div style={{ background: 'var(--app-primary-surface-gradient)', color: '#fff', padding: '20px', textAlign: 'center', borderBottom: '1px solid rgba(56, 189, 248, 0.2)' }}>
                   <div style={{ textTransform: 'uppercase', fontSize: '11px', fontWeight: 700, letterSpacing: '1px', opacity: 0.8, marginBottom: '4px' }}>Total Recipe Cost</div>
                   <div style={{ fontSize: '28px', fontWeight: 800 }}>{formatCurrency(grandTotal)}</div>
                 </div>

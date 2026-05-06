@@ -51,15 +51,15 @@ export default function RateCalculatorPreview({
 
       {/* Grid Layout */}
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', border: '1px solid #cbd5e1' }}>
+        <table className="preview-recipe-table" style={{ width: '100%', borderCollapse: 'collapse', border: '1px solid #cbd5e1' }}>
           <thead>
-            <tr style={{ background: '#f1f5f9' }}>
-              <th style={{ padding: '10px 12px', border: '1px solid #cbd5e1', textAlign: 'left', fontWeight: 'bold' }}>Stage / Type</th>
-              <th style={{ padding: '10px 12px', border: '1px solid #cbd5e1', textAlign: 'left', fontWeight: 'bold' }}>Item Name</th>
-              <th style={{ padding: '10px 12px', border: '1px solid #cbd5e1', textAlign: 'center', fontWeight: 'bold', width: '80px' }}>%</th>
-              <th style={{ padding: '10px 12px', border: '1px solid #cbd5e1', textAlign: 'right', fontWeight: 'bold', width: '100px' }}>Qty (KG)</th>
-              <th style={{ padding: '10px 12px', border: '1px solid #cbd5e1', textAlign: 'right', fontWeight: 'bold', width: '100px' }}>Rate (₹)</th>
-              <th style={{ padding: '10px 12px', border: '1px solid #cbd5e1', textAlign: 'right', fontWeight: 'bold', width: '120px' }}>Amount (₹)</th>
+            <tr>
+              <th>Stage / Type</th>
+              <th>Item Name</th>
+              <th style={{ width: '80px' }}>%</th>
+              <th style={{ width: '100px' }}>Qty (KG)</th>
+              <th style={{ width: '100px' }}>Rate (₹)</th>
+              <th style={{ width: '120px' }}>Amount (₹)</th>
             </tr>
           </thead>
           <tbody>

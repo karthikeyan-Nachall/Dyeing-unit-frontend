@@ -117,27 +117,21 @@ export default function ChemicalMaster() {
   return (
     <>
       <Header
-        title="Ganapathy Process"
         breadcrumbs={[{ label: 'Master' }, { label: 'Chemical Master', active: true }]}
         searchPlaceholder="Filter chemicals..."
         onSearch={setSearchQuery}
-      />
-      <div className="page-content">
-        <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div>
-            <h1 className="page-title">Chemical Master</h1>
-            <p className="page-subtitle">Manage processing chemical inventory and base pricing.</p>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        toolbarBeforeSearch={
+          <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <FlaskConical size={14} /> {totalCount} Items
             </span>
-            <button className="btn btn-primary" onClick={() => { resetForm(); setModalOpen(true); }}>
+            <button type="button" className="btn btn-primary" onClick={() => { resetForm(); setModalOpen(true); }}>
               <Plus size={16} /> New Chemical
             </button>
-          </div>
-        </div>
-
+          </>
+        }
+      />
+      <div className="page-content">
         {/* Chemical Table */}
         <div className="table-container">
           <table className="data-table">

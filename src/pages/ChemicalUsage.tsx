@@ -525,15 +525,10 @@ export default function ChemicalUsage() {
   return (
     <>
       <Header
-        title="Ganapathy Process"
         breadcrumbs={[{ label: 'Usage' }, { label: 'Process / MLR', active: true }]}
         showSearch={false}
       />
       <div className="page-content">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '8px' }}>
-          <h1 className="page-title" style={{ fontSize: '26px' }}>Recipe Management (MLR)</h1>
-        </div>
-
         <div className="page-grid-wide" style={{ gridTemplateColumns: '1fr 300px' }}>
           {/* ═══ LEFT: Parameters + Stages ═══ */}
           <div>
@@ -547,7 +542,7 @@ export default function ChemicalUsage() {
                 <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600 }}>Color Setup</span>
               </div>
 
-              <div className="rc-params-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px' }}>
+              <div className="rc-params-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label">Select Color</label>
                   <select
@@ -625,7 +620,7 @@ export default function ChemicalUsage() {
                     </button>
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                     {stages.map((stage, idx) => (
                       <div key={stage.id} className="rc-stage-card card" style={{ padding: 0, overflow: 'hidden', animationDelay: `${idx * 100}ms` }}>
 
@@ -817,7 +812,10 @@ export default function ChemicalUsage() {
           </div>
 
           {/* ═══ RIGHT: Summary Sidebar ═══ */}
-          <div className='rc-cost-summary-main' style={{ display: 'flex', flexDirection: 'column', gap: '16px', position: 'sticky', top: '80px' }}>
+          <div
+            className="rc-cost-summary-main"
+            style={{ display: 'flex', flexDirection: 'column', gap: '16px', position: 'sticky', top: 'calc(var(--header-height) + var(--space-sm))' }}
+          >
             {/* Summary */}
             <div className="rc-cost-summary">
               <div className="rc-cost-header">

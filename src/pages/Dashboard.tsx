@@ -72,22 +72,12 @@ export default function Dashboard() {
     load();
   }, []);
 
-  if (loading) return <><Header title="Ganapathy process" breadcrumbs={[{ label: 'Factory' }, { label: 'Dashboard', active: true }]} /><div className="page-content"><LoadingSpinner /></div></>;
+  if (loading) return <><Header breadcrumbs={[{ label: 'Factory' }, { label: 'Dashboard', active: true }]} showSearch={false} /><div className="page-content"><LoadingSpinner /></div></>;
 
   return (
     <>
-      {/* <Header
-        title="Ganapathy Process"
-        breadcrumbs={[{ label: 'Factory' }, { label: 'Dashboard', active: true }]}
-        searchPlaceholder="Search orders, batches..."
-      /> */}
+      <Header breadcrumbs={[{ label: 'Factory' }, { label: 'Dashboard', active: true }]} showSearch={false} />
       <div className="page-content">
-        {/* Page Title */}
-        <div className="page-header">
-          <h1 className="page-title">Factory Overview</h1>
-          <p className="page-subtitle">Real-time performance metrics for dyeing operations.</p>
-        </div>
-
         {/* Stat Cards */}
         <div className="stats-row" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
           <StatCard label="Total Orders Today" value="124" icon={<ShoppingCart />} />

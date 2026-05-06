@@ -197,26 +197,18 @@ export function Config() {
   return (
     <div className="w-full pb-10">
       <Header
-        title="Ganapathy process"
         breadcrumbs={[{ label: 'Dyeing' }, { label: 'Configuration', active: true }]}
         showSearch={false}
       />
       <div className="page-content">
-        <div className="page-header" style={{ marginBottom: '24px' }}>
-          <div>
-            <h1 className="page-title" style={{ fontSize: '28px', fontWeight: 700, margin: 0 }}>Configuration</h1>
-            <p className="page-subtitle" style={{ color: '#6b7280', fontSize: '14px', marginTop: '4px' }}>Manage machines, customers, and reports</p>
-          </div>
-        </div>
-
-        <div className="config-container mb-12">
+        <div className="config-container">
           {renderConfigSection("Machines", "machine", config.machine)}
           {renderConfigSection("Customers", "customer", config.customer)}
           {renderConfigSection("WhatsApp Numbers", "whatsapp_phone", config.whatsapp_phone)}
         </div>
 
         {/* WhatsApp Daily Report Section */}
-        <div className="report-section-card" style={{ margin: "20px 0px" }}>
+        <div className="report-section-card">
           <div className="report-header">
             <MessageSquare size={20} />
             <span>Send Daily Report via WhatsApp</span>
@@ -255,7 +247,7 @@ export function Config() {
             <span>Send Chart Report via WhatsApp</span>
           </div>
 
-          <div className="report-form-grid monthly mb-6">
+          <div className="report-form-grid monthly mb-3">
             <div className="form-group">
               <label className="form-label">Year</label>
               <select className="form-select" value={chartYear} onChange={e => setChartYear(e.target.value)}>
@@ -272,9 +264,9 @@ export function Config() {
             </div>
           </div>
 
-          <div className="mb-6">
-            <label className="form-label block mb-3">Select Charts to Send</label>
-            <div className="flex flex-wrap gap-6">
+          <div className="mb-3">
+            <label className="form-label block mb-2">Select Charts to Send</label>
+            <div className="flex flex-wrap gap-3">
               {['Process Chart', 'Customer Chart', 'Color Chart', 'All (Consolidated)'].map(label => {
                 const type = label.split(' ')[0].toLowerCase() === 'all' ? 'all' : label.split(' ')[0].toLowerCase()
                 return (
@@ -297,7 +289,7 @@ export function Config() {
 
           <button
             className="send-btn"
-            style={{ width: 'auto', paddingLeft: '24px', paddingRight: '24px', margin: "20px 0px" }}
+            style={{ width: 'auto', paddingLeft: '24px', paddingRight: '24px', margin: '8px 0' }}
             onClick={handleSendChartReport}
             disabled={sendingChartReport || !config.whatsapp_phone?.length || !selectedCharts.length}
           >
@@ -317,7 +309,7 @@ export function Config() {
         </div>
 
         {/* Instructions Section */}
-        <div className="instruction-card mt-8">
+        <div className="instruction-card">
           <h4 className="instruction-title">How to use:</h4>
           <ul className="instruction-list">
             <li className="instruction-item">Add machines and customers that will appear in the dropdown when creating entries</li>

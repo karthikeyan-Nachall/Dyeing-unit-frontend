@@ -461,7 +461,7 @@ export default function RecipeEditor({
       {showSummarySideBar && (
         <div className="recipe-sidebar-column" style={{ position: 'sticky', top: '0px' }}>
           <div className="recipe-summary-card" style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '16px', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)', position: 'sticky', top: '24px' }}>
-            <div style={{ background: 'var(--color-primary)', color: '#fff', padding: '20px', textAlign: 'center' }}>
+            <div style={{ background: 'var(--app-primary-surface-gradient)', color: '#fff', padding: '20px', textAlign: 'center', borderBottom: '1px solid rgba(56, 189, 248, 0.2)' }}>
               <div style={{ textTransform: 'uppercase', fontSize: '11px', fontWeight: 700, letterSpacing: '1px', opacity: 0.8, marginBottom: '4px' }}>Total Recipe Cost</div>
               <div style={{ fontSize: '28px', fontWeight: 800 }}>{formatCurrency(grandTotal)}</div>
             </div>
@@ -515,14 +515,14 @@ export default function RecipeEditor({
         }
 
         .excel-spreadsheet th {
-          background: #f8fafc;
-          color: #94a3b8;
+          background: linear-gradient(180deg, var(--table-col-header-bg-start) 0%, var(--table-col-header-bg-end) 100%);
+          color: var(--table-col-header-fg);
           font-size: 11px;
           font-weight: 800;
           text-transform: uppercase;
           text-align: left;
           padding: 12px 16px;
-          border-bottom: 2px solid #f1f5f9;
+          border-bottom: 2px solid var(--table-col-header-border);
         }
 
         .excel-spreadsheet tr:nth-child(even) {

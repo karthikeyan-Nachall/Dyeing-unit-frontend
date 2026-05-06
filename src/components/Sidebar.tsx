@@ -90,17 +90,15 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
           </div>
         )}
         <button
+          type="button"
           onClick={onToggle}
+          className="sidebar-toggle-btn"
           style={{
-            background: 'none',
-            border: 'none',
             cursor: 'pointer',
-            color: 'var(--color-primary)',
-            padding: '4px',
-            borderRadius: '4px',
+            padding: '6px',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center'
+            justifyContent: 'center',
           }}
           title={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
         >
@@ -236,66 +234,30 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
         </div>
       </nav>
 
-      <div style={{ padding: isCollapsed ? '1rem 0' : '1rem', borderTop: '1px solid #e5e7eb', marginTop: 'auto' }}>
+      <div className={`sidebar-footer${isCollapsed ? ' sidebar-footer--collapsed' : ''}`}>
         {user && !isCollapsed && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem', backgroundColor: '#f9fafb', padding: '0.75rem', borderRadius: '0.5rem' }}>
-            <div style={{ backgroundColor: '#2563eb', color: 'white', padding: '0.5rem', borderRadius: '9999px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="sidebar-footer-user">
+            <div className="sidebar-footer-user-avatar">
               <UserIcon size={16} />
             </div>
             <div style={{ minWidth: 0, overflow: 'hidden' }}>
-              <div style={{ fontWeight: 500, fontSize: '0.875rem', color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {user.username}
-              </div>
-              <div style={{ fontSize: '0.75rem', color: '#6b7280', textTransform: 'capitalize' }}>
-                {user.role}
-              </div>
+              <div className="sidebar-footer-user-name">{user.username}</div>
+              <div className="sidebar-footer-user-role">{user.role}</div>
             </div>
           </div>
         )}
         <button
+          type="button"
           onClick={handleLogout}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: isCollapsed ? 'center' : 'flex-start',
-            gap: '0.75rem',
-            padding: '0.5rem 0.75rem',
-            borderRadius: '0.5rem',
-            fontSize: '0.875rem',
-            fontWeight: 500,
-            color: '#374151',
-            border: 'none',
-            backgroundColor: 'transparent',
-            cursor: 'pointer',
-            transition: 'background-color 0.2s',
-            marginBottom: isCollapsed ? '0.5rem' : '0'
-          }}
-          onMouseOver={(e) => {
-            e.currentTarget.style.backgroundColor = '#fee2e2';
-            e.currentTarget.style.color = '#dc2626';
-          }}
-          onMouseOut={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent';
-            e.currentTarget.style.color = '#374151';
-          }}
+          className={`sidebar-logout-btn${isCollapsed ? ' sidebar-logout-btn--collapsed' : ''}`}
+          style={{ marginBottom: isCollapsed ? '0.5rem' : '0' }}
           title={isCollapsed ? "Logout" : ""}
         >
           <LogOut size={isCollapsed ? 22 : 18} />
           {!isCollapsed && <span>Logout</span>}
         </button>
 
-        {isCollapsed && (
-          <div style={{
-            textAlign: 'center',
-            fontSize: '0.75rem',
-            color: '#94a3b8',
-            marginTop: '1rem',
-            paddingTop: '0.5rem'
-          }}>
-            v1.0
-          </div>
-        )}
+        {isCollapsed && <div className="sidebar-version-muted">v1.0</div>}
       </div>
     </aside>
   );

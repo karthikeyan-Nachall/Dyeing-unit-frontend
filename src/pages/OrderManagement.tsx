@@ -515,47 +515,29 @@ export default function OrderManagement() {
   return (
     <>
       <Header
-        title="Ganapathy Process"
         breadcrumbs={[{ label: 'Orders' }, { label: 'Order Management', active: true }]}
         searchPlaceholder="Filter orders..."
         onSearch={setSearchQuery}
-      />
-      <div className="page-content">
-        <div
-          className="page-header"
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-start',
-            marginBottom: '24px',
-          }}
-        >
-          <div>
-            <h1 className="page-title">Order Management</h1>
-            <p className="page-subtitle">
-              Manage production cycles and customer recipes.
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: '12px' }}>
-            <button className="btn btn-primary" onClick={handleOpenCreateModal}>
+        toolbarBeforeSearch={
+          <>
+            <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
+              <ClipboardList size={14} /> {orders.length} Orders
+            </span>
+            <button type="button" className="btn btn-primary" onClick={handleOpenCreateModal}>
               <Plus size={18} /> Create New Order
             </button>
-          </div>
-        </div>
-
+          </>
+        }
+      />
+      <div className="page-content">
         <div className="page-grid" style={{ gridTemplateColumns: '1fr' }}>
           <div>
             <div className="table-container">
               <div className="table-header">
                 <div>
-                  <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '4px' }}>
+                  <h3 style={{ fontSize: '18px', fontWeight: 700, margin: 0 }}>
                     Active Production Queue
                   </h3>
-                  <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-                    {searchQuery
-                      ? `Showing ${filteredOrders.length} results for "${searchQuery}"`
-                      : `Total ${orders.length} orders found`}
-                  </span>
                 </div>
               </div>
 
@@ -660,7 +642,6 @@ export default function OrderManagement() {
         isOpen={modalOpen}
         onClose={closeModal}
         title={modalTitle}
-        darkHeader
         width="900px"
         footer={
           <>

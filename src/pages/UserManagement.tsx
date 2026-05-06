@@ -111,27 +111,21 @@ export function UserManagement() {
   return (
     <div className="w-full pb-10">
       <Header
-        title="Ganapathy process"
         breadcrumbs={[{ label: 'Dyeing' }, { label: 'User Management', active: true }]}
         showSearch={false}
-      />
-      <div className="page-content">
-        <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px' }}>
-          <div>
-            <h1 className="page-title" style={{ fontSize: '28px', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <Users size={32} />
-              User Management
-            </h1>
-            <p className="page-subtitle" style={{ color: '#6b7280', fontSize: '14px', marginTop: '4px' }}>Manage user accounts and roles</p>
-          </div>
-          <div className="header-actions">
-            <button className="btn btn-primary" onClick={() => handleOpenDialog()}>
+        toolbarBeforeSearch={
+          <>
+            <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
+              <Users size={14} /> {users.length} Users
+            </span>
+            <button type="button" className="btn btn-primary" onClick={() => handleOpenDialog()}>
               <Plus size={18} style={{ marginRight: '8px' }} />
               Add User
             </button>
-          </div>
-        </div>
-
+          </>
+        }
+      />
+      <div className="page-content">
         <div className="table-container">
           <table className="data-table">
             <thead>

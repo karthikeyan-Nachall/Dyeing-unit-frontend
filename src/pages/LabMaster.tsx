@@ -110,22 +110,21 @@ export default function LabMasterPage() {
   return (
     <>
       <Header
-        title="Ganapathy Process"
         breadcrumbs={[{ label: 'Master' }, { label: 'Lab Master', active: true }]}
         searchPlaceholder="Filter labs..."
         onSearch={setSearchQuery}
+        toolbarBeforeSearch={
+          <>
+            <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
+              <TestTubes size={14} /> {totalCount} Labs
+            </span>
+            <button type="button" className="btn btn-primary" onClick={() => { resetForm(); setModalOpen(true); }}>
+              <Plus size={16} /> New Lab Entry
+            </button>
+          </>
+        }
       />
       <div className="page-content">
-        <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div>
-            <h1 className="page-title">Lab Master</h1>
-            <p className="page-subtitle">Manage lab formulations and color recipes for production.</p>
-          </div>
-          <button className="btn btn-primary" onClick={() => { resetForm(); setModalOpen(true); }}>
-            <Plus size={16} /> New Lab Entry
-          </button>
-        </div>
-
         <div className="stats-row" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
           <StatCard label="Total Labs" value={totalCount} icon={<TestTubes />} />
           <StatCard label="Active Batches" value={labs.filter(l => l.isActive).length || totalCount} icon={<span style={{ fontSize: '18px' }}>🔬</span>} />

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Search, Bell, Settings } from 'lucide-react';
 
 interface HeaderProps {
@@ -6,14 +7,17 @@ interface HeaderProps {
   searchPlaceholder?: string;
   onSearch?: (query: string) => void;
   showSearch?: boolean;
+  /** Count badges, primary actions, etc. — rendered before the search field */
+  toolbarBeforeSearch?: ReactNode;
 }
 
 export default function Header({
-  title = 'Ganapathy Process',
+  title = '',
   breadcrumbs = [],
   searchPlaceholder = 'Search orders, batches...',
   onSearch,
   showSearch = true,
+  toolbarBeforeSearch,
 }: HeaderProps) {
   return (
     <header className="header">
@@ -32,6 +36,9 @@ export default function Header({
       </div>
 
       <div className="header-right">
+        {toolbarBeforeSearch ? (
+          <div className="header-toolbar">{toolbarBeforeSearch}</div>
+        ) : null}
         {showSearch && (
           <div className="header-search">
             <Search />
@@ -42,10 +49,10 @@ export default function Header({
             />
           </div>
         )}
-        <button className="header-icon-btn" title="Notifications">
+        <button type="button" className="header-icon-btn" title="Notifications">
           <Bell />
         </button>
-        <button className="header-icon-btn" title="Settings">
+        <button type="button" className="header-icon-btn" title="Settings">
           <Settings />
         </button>
       </div>

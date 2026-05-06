@@ -10,7 +10,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow hover:bg-primary/90",
+          "border border-sky-400/35 [background-image:var(--app-primary-surface-gradient)] text-primary-foreground shadow-md shadow-black/25 hover:brightness-110 hover:shadow-lg hover:border-sky-400/50 active:translate-y-px rounded-md font-semibold transition-[box-shadow,transform,filter,border-color]",
         destructive:
           "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:

@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react"
 import { ExportPDFDialog } from "@/components/ExportPDFDialog"
 import { fetchEntries, deleteEntry, toggleEntryEditPermission, createEntry, updateEntry, type DyeingEntry } from "@/services/dyeingApi"
 import { useAuth } from "@/contexts/AuthContext"
-import { Search, Trash2, Lock, Unlock, ChevronLeft, ChevronRight, Check, X, Pencil, Plus, Clock, ChevronDown, Filter, Sun, Moon } from "lucide-react"
+import { Trash2, Lock, Unlock, ChevronLeft, ChevronRight, Check, X, Pencil, Plus, Clock, ChevronDown, Filter, Sun, Moon, Table2 } from "lucide-react"
 import LoadingSpinner from "@/components/LoadingSpinner"
 import Header from "@/components/Header"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -452,24 +452,23 @@ export function DyeingOverview() {
   return (
     <div className="w-full pb-10">
       <Header
-        title="Ganapathy Process"
         breadcrumbs={[{ label: 'Dyeing' }, { label: 'Entries', active: true }]}
-        showSearch={false}
-      />
-      <div className="page-content fixed-page-container">
-        <div className="flex justify-between items-start mb-6 flex-shrink-0">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Dyeing Unit Overview</h1>
-            <p className="text-sm text-gray-500">Manage and track dyeing operations</p>
-          </div>
-          <div className="flex gap-3">
+        showSearch
+        searchPlaceholder="Search across all fields..."
+        onSearch={setSearchTerm}
+        toolbarBeforeSearch={
+          <>
+            <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
+              <Table2 size={14} /> {filteredEntries.length} Entries
+            </span>
             <ExportPDFDialog entries={filteredEntries} />
-            <button className="btn btn-primary" onClick={handleStartCreate} disabled={editingId !== null}>
+            <button type="button" className="btn btn-primary" onClick={handleStartCreate} disabled={editingId !== null}>
               <Plus size={16} /> Create Entry
             </button>
-          </div>
-        </div>
-
+          </>
+        }
+      />
+      <div className="page-content fixed-page-container">
         <div className="shift-legend-bar flex-shrink-0">
           <span className="font-semibold text-gray-700">Shift Legend:</span>
           <div className="legend-item">
@@ -482,16 +481,6 @@ export function DyeingOverview() {
             <div className="legend-swatch night"></div>
             <span>Night Shift (6:00 PM - 6:00 AM)</span>
           </div>
-        </div>
-
-        <div className="search-bar-full">
-          <Search className="search-icon" size={18} />
-          <input
-            type="text"
-            placeholder="Search across all fields..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
         </div>
 
         <div className="spreadsheet-wrapper flex-1">

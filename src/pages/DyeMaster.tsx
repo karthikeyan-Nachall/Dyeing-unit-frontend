@@ -117,27 +117,21 @@ export default function DyeMaster() {
   return (
     <>
       <Header
-        title="Ganapathy Process"
         breadcrumbs={[{ label: 'Master' }, { label: 'Dye Master', active: true }]}
         searchPlaceholder="Filter dyes..."
         onSearch={setSearchQuery}
-      />
-      <div className="page-content">
-        <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div>
-            <h1 className="page-title">Dye Master</h1>
-            <p className="page-subtitle">Manage chemical pigment inventory and base pricing.</p>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        toolbarBeforeSearch={
+          <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <Droplets size={14} /> {totalCount} Items
             </span>
-            <button className="btn btn-primary" onClick={() => { resetForm(); setModalOpen(true); }}>
+            <button type="button" className="btn btn-primary" onClick={() => { resetForm(); setModalOpen(true); }}>
               <Plus size={16} /> New Dye
             </button>
-          </div>
-        </div>
-
+          </>
+        }
+      />
+      <div className="page-content">
         {/* Dye Table */}
         <div className="table-container">
           <table className="data-table">

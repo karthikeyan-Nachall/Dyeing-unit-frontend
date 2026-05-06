@@ -105,27 +105,21 @@ export default function BrandMaster() {
   return (
     <>
       <Header
-        title="Ganapathy Process"
         breadcrumbs={[{ label: 'Master' }, { label: 'Brand Master', active: true }]}
         searchPlaceholder="Filter brands..."
         onSearch={setSearchQuery}
-      />
-      <div className="page-content">
-        <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div>
-            <h1 className="page-title">Brand Master</h1>
-            <p className="page-subtitle">Manage chemical and dye manufacturers/brands.</p>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        toolbarBeforeSearch={
+          <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <Tag size={14} /> {totalCount} Brands
             </span>
-            <button className="btn btn-primary" onClick={() => { resetForm(); setModalOpen(true); }}>
+            <button type="button" className="btn btn-primary" onClick={() => { resetForm(); setModalOpen(true); }}>
               <Plus size={16} /> New Brand
             </button>
-          </div>
-        </div>
-
+          </>
+        }
+      />
+      <div className="page-content">
         {/* Brand Table */}
         <div className="table-container">
           <table className="data-table">
