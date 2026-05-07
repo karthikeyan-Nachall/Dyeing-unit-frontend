@@ -129,31 +129,36 @@ export default function LightSourceMaster() {
   return (
     <>
       <Header
-        title="Ganapathy Process"
         breadcrumbs={[{ label: 'Master' }, { label: 'Light Source Master', active: true }]}
         searchPlaceholder="Filter light sources..."
         onSearch={setSearchQuery}
-      />
-      <div className="page-content">
-        <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div>
-            <h1 className="page-title">Light Source Master</h1>
-            <p className="page-subtitle">Manage standard light sources for color matching.</p>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        toolbarBeforeSearch={
+          <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <Sun size={14} /> {totalCount} Light Sources
             </span>
             {!editing && !isCreating && canCreate && (
-              <button className="btn btn-primary" onClick={() => { resetForm(); setIsCreating(true); }}>
+              <button type="button" className="btn btn-primary" onClick={() => { resetForm(); setIsCreating(true); }}>
                 <Plus size={16} /> New Light Source
               </button>
             )}
-          </div>
-        </div>
+          </>
+        }
+      />
+      <div className="page-content">
+
 
         <div className={editing || isCreating ? "page-grid" : ""} style={editing || isCreating ? { gridTemplateColumns: '1fr 400px' } : {}}>
           <div className="table-container">
+            <div className="table-header">
+              <div>
+                <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '4px' }}>Light Sources</h3>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+                  Total {totalCount} standard light sources
+                </span>
+              </div>
+            </div>
+
             <table className="data-table">
               <thead>
                 <tr>
@@ -217,16 +222,14 @@ export default function LightSourceMaster() {
           {/* Create/Edit Panel */}
           {(editing || isCreating) && (
             <div className="card" style={{ position: 'sticky', top: '24px', maxHeight: 'calc(100vh - 48px)', overflowY: 'auto', padding: '24px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+              <div className="form-panel-header">
                 <div>
-                  <h3 style={{ fontSize: '20px', fontWeight: 800 }}>
-                    {editing ? 'Edit Light Source' : 'Create Light Source'}
-                  </h3>
-                  <span className="text-muted" style={{ fontSize: '12px' }}>
-                    Define standard light source
-                  </span>
+                  <h3 className="form-panel-header__title">{editing ? 'Edit Light Source' : 'Create Light Source'}</h3>
+                  <span className="form-panel-header__subtitle">Define standard light source</span>
                 </div>
-                <button className="action-btn" onClick={resetForm}><X size={20} /></button>
+                <button type="button" className="form-panel-header__close action-btn" onClick={resetForm} aria-label="Close panel">
+                  <X size={20} />
+                </button>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

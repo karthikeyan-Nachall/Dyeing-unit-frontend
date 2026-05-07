@@ -129,31 +129,36 @@ export default function FabricMaster() {
   return (
     <>
       <Header
-        title="Ganapathy Process"
         breadcrumbs={[{ label: 'Master' }, { label: 'Fabric Master', active: true }]}
         searchPlaceholder="Filter fabrics..."
         onSearch={setSearchQuery}
-      />
-      <div className="page-content">
-        <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div>
-            <h1 className="page-title">Fabric Master</h1>
-            <p className="page-subtitle">Manage fabric types and properties.</p>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        toolbarBeforeSearch={
+          <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <Layers size={14} /> {totalCount} Fabrics
             </span>
             {!editing && !isCreating && canCreate && (
-              <button className="btn btn-primary" onClick={() => { resetForm(); setIsCreating(true); }}>
+              <button type="button" className="btn btn-primary" onClick={() => { resetForm(); setIsCreating(true); }}>
                 <Plus size={16} /> New Fabric
               </button>
             )}
-          </div>
-        </div>
+          </>
+        }
+      />
+      <div className="page-content">
+
 
         <div className={editing || isCreating ? "page-grid" : ""} style={editing || isCreating ? { gridTemplateColumns: '1fr 400px' } : {}}>
           <div className="table-container">
+            <div className="table-header">
+              <div>
+                <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '4px' }}>Fabric Masters</h3>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+                  Total {totalCount} registered fabrics
+                </span>
+              </div>
+            </div>
+
             <table className="data-table">
               <thead>
                 <tr>
@@ -217,16 +222,14 @@ export default function FabricMaster() {
           {/* Create/Edit Panel */}
           {(editing || isCreating) && (
             <div className="card" style={{ position: 'sticky', top: '24px', maxHeight: 'calc(100vh - 48px)', overflowY: 'auto', padding: '24px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+              <div className="form-panel-header">
                 <div>
-                  <h3 style={{ fontSize: '20px', fontWeight: 800 }}>
-                    {editing ? 'Edit Fabric' : 'Create Fabric'}
-                  </h3>
-                  <span className="text-muted" style={{ fontSize: '12px' }}>
-                    Define fabric details
-                  </span>
+                  <h3 className="form-panel-header__title">{editing ? 'Edit Fabric' : 'Create Fabric'}</h3>
+                  <span className="form-panel-header__subtitle">Define fabric details</span>
                 </div>
-                <button className="action-btn" onClick={resetForm}><X size={20} /></button>
+                <button type="button" className="form-panel-header__close action-btn" onClick={resetForm} aria-label="Close panel">
+                  <X size={20} />
+                </button>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

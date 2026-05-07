@@ -18,6 +18,10 @@ import {
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/contexts/AuthContext"
 import { WeightStatCard } from "@/components/WeightStatCard"
+import { DatePicker } from "@/components/ui/date-picker"
+import { Select } from "@/components/ui/select";
+
+
 import {
   Cell,
   BarChart,
@@ -51,8 +55,8 @@ import { enquiryService } from "@/services/api"
 // Color palette for charts
 const getPieColorForIndex = (index: number): string => {
   const colors = [
-    '#3b82f6', '#10b981', '#a855f7', '#f97316', '#ec4899',
-    '#6366f1', '#14b8a6', '#ef4444', '#f59e0b', '#8b5cf6',
+    '#118a7e', '#3baea0', '#93e4c1', '#1f6f78', '#14b8a6',
+    '#0d9488', '#2dd4bf', '#5eead4', '#99f6e4', '#ccfbf1',
   ];
   return colors[index % colors.length];
 }
@@ -60,9 +64,9 @@ const getPieColorForIndex = (index: number): string => {
 const getColorHex = (colorName: string): string => {
   if (!colorName) return '#8884d8';
   const colorMap: Record<string, string> = {
-    'red': '#ef4444', 'green': '#10b981', 'blue': '#3b82f6', 'yellow': '#fbbf24',
+    'red': '#be123c', 'green': '#118a7e', 'blue': '#1f6f78', 'yellow': '#d97706',
     'orange': '#f97316', 'purple': '#a855f7', 'pink': '#ec4899', 'gray': '#6b7280',
-    'navy': '#1e3a8a', 'maroon': '#991b1b', 'teal': '#14b8a6', 'indigo': '#6366f1'
+    'navy': '#1e3a8a', 'maroon': '#991b1b', 'teal': '#3baea0', 'indigo': '#6366f1'
   };
   const normalized = colorName.toLowerCase().trim();
   if (colorMap[normalized]) return colorMap[normalized];
@@ -421,27 +425,24 @@ export function Dashboard() {
                   <Calendar className="text-gray-400 shrink-0" size={12} aria-hidden />
                   Daily Statistics Date
                 </span>
-                <input
-                  type="date"
-                  className="form-input header-date-input"
+                <DatePicker
                   value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  aria-label="Daily statistics date"
+                  onChange={(val) => setSelectedDate(val)}
+                  className="header-date-input"
                 />
+
               </div>
               <div className="header-date-control">
                 <span className="header-date-control-label">
                   <Calendar className="text-gray-400 shrink-0" size={12} aria-hidden />
                   Week Start Date
                 </span>
-                <input
-                  type="date"
-                  className="form-input header-date-input"
+                <DatePicker
                   value={weekStartDate}
-                  onChange={(e) => setWeekStartDate(e.target.value)}
-                  aria-label="Week start date"
-                  title={`Week ends: ${new Date(new Date(weekStartDate).setDate(new Date(weekStartDate).getDate() + 6)).toLocaleDateString()}`}
+                  onChange={(val) => setWeekStartDate(val)}
+                  className="header-date-input"
                 />
+
               </div>
             </div>
           </div>
@@ -456,12 +457,12 @@ export function Dashboard() {
             <StatCard
               label="Proceeding Enquiries"
               value={enquiryStats.proceeding}
-              icon={<CheckCircle size={24} className="text-green-500" />}
+              icon={<CheckCircle size={24} className="text-[#118a7e]" />}
             />
             <StatCard
               label="Pending Enquiries"
               value={enquiryStats.pending}
-              icon={<Clock size={24} className="text-blue-500" />}
+              icon={<Clock size={24} className="text-[#3baea0]" />}
             />
             <StatCard
               label="On Hold Enquiries"
@@ -518,7 +519,7 @@ export function Dashboard() {
               subtitle={`Week of ${new Date(weekStartDate).toLocaleDateString()}`}
               value={`${weightStats.weeklyTotal.toFixed(2)} kg`}
               icon={BarChart3}
-              color="blue-500"
+              color="green-500"
               loading={chartsLoading}
               variance={previousWeekData && previousWeekData.totalWeight > 0 ? {
                 value: ((weightStats.weeklyTotal - previousWeekData.totalWeight) / previousWeekData.totalWeight) * 100,
@@ -532,8 +533,28 @@ export function Dashboard() {
           {activeTab === 'daily' && (
             <div className="dashboard-section">
               <div className="chart-controls-row">
-                <h3 style={{ fontSize: '18px', fontWeight: 600, color: '#1a1a2e' }}>Daily Total Weight Trend</h3>
+                <div className="flex items-center gap-4">
+                  <h3 style={{ fontSize: '18px', fontWeight: 600, color: '#1a1a2e' }}>Daily Total Weight Trend</h3>
+                  {chartDateRange === 'custom' && (
+                    <div className="flex items-center gap-2 animate-in fade-in slide-in-from-left-2 duration-300">
+                      <DatePicker 
+                        value={customStartDate} 
+                        onChange={(val) => setCustomStartDate(val)} 
+                        className="header-date-input" 
+                        placeholder="Start Date" 
+                      />
+                      <span className="text-slate-400 font-bold">to</span>
+                      <DatePicker 
+                        value={customEndDate} 
+                        onChange={(val) => setCustomEndDate(val)} 
+                        className="header-date-input" 
+                        placeholder="End Date" 
+                      />
+                    </div>
+                  )}
+                </div>
                 <div className="range-picker-box">
+
                   <button
                     onClick={() => setChartDateRange('7days')}
                     className={cn("range-btn", chartDateRange === '7days' && "active")}
@@ -555,18 +576,7 @@ export function Dashboard() {
                 </div>
               </div>
 
-              {chartDateRange === 'custom' && (
-                <div className="grid grid-cols-2 gap-4 mb-6 p-4 bg-gray-50 rounded-lg">
-                  <div className="form-group">
-                    <label className="form-label" style={{ marginBottom: '8px', display: 'block' }}>Start Date</label>
-                    <input type="date" className="form-input" style={{ width: '100%' }} value={customStartDate} onChange={(e) => setCustomStartDate(e.target.value)} />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label" style={{ marginBottom: '8px', display: 'block' }}>End Date</label>
-                    <input type="date" className="form-input" style={{ width: '100%' }} value={customEndDate} onChange={(e) => setCustomEndDate(e.target.value)} />
-                  </div>
-                </div>
-              )}
+
 
               {chartsLoading ? (
                 <div className="flex items-center justify-center h-64"><LoadingSpinner /></div>
@@ -584,8 +594,8 @@ export function Dashboard() {
                         tick={{ fontSize: 12, fill: '#9ca3af' }}
                         label={{ value: 'Weight (kg)', angle: -90, position: 'insideLeft', style: { textAnchor: 'middle', fill: '#9ca3af', fontSize: '11px', fontWeight: 500 } }}
                       />
-                      <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }} />
-                      <Line type="monotone" dataKey="weight" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4, fill: '#3b82f6', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} />
+                      <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(17, 138, 126, 0.12)' }} />
+                      <Line type="monotone" dataKey="weight" stroke="#118a7e" strokeWidth={3} dot={{ r: 4, fill: '#118a7e', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -598,20 +608,32 @@ export function Dashboard() {
               <div className="dashboard-section">
                 <div className="chart-controls-row">
                   <div className="flex items-center gap-3">
-                    <div className="p-2 bg-blue-50 rounded-full"><TrendingUp size={20} className="text-blue-600" /></div>
+                    <div className="p-2 bg-[#f1f7f6] rounded-full"><TrendingUp size={20} className="text-[#118a7e]" /></div>
                     <h3 style={{ fontSize: '18px', fontWeight: 600, margin: 0 }}>Monthly Performance</h3>
                   </div>
                   <div className="flex items-center gap-3">
-                    <select className="form-select" value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} style={{ width: '100px', padding: '4px 8px' }}>
-                      {availableYears.map(y => <option key={y} value={y}>{y}</option>)}
-                    </select>
-                    <select className="form-select" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} style={{ width: '120px', padding: '4px 8px' }}>
-                      {availableMonthsForYear.map(m => {
+                    <Select
+                      value={selectedYear}
+                      onValueChange={(val) => setSelectedYear(String(val))}
+
+                      className="w-[100px]"
+                      options={availableYears.map(y => ({ value: String(y), label: String(y) }))}
+                    />
+
+
+                    <Select
+                      value={selectedMonth}
+                      onValueChange={(val) => setSelectedMonth(String(val))}
+
+                      className="w-[120px]"
+                      options={availableMonthsForYear.map(m => {
                         const name = new Date(2000, parseInt(m) - 1, 1).toLocaleString('default', { month: 'long' });
-                        return <option key={m} value={m}>{name}</option>
+                        return { value: m, label: name };
                       })}
-                    </select>
+                    />
+
                   </div>
+
                 </div>
 
                 <div className="mb-10" style={{ padding: '0 10px' }}>
@@ -642,9 +664,9 @@ export function Dashboard() {
                           <Line
                             type="monotone"
                             dataKey="weight"
-                            stroke="#10b981"
+                            stroke="#118a7e"
                             strokeWidth={3}
-                            dot={{ r: 4, fill: '#10b981', strokeWidth: 2, stroke: '#fff' }}
+                            dot={{ r: 4, fill: '#118a7e', strokeWidth: 2, stroke: '#fff' }}
                             activeDot={{ r: 6, strokeWidth: 0 }}
                           />
                         </LineChart>
@@ -685,16 +707,17 @@ export function Dashboard() {
                       <BarChart3 size={14} /> Color Trends
                     </h4>
                     <div className="mb-4">
-                      <select
-                        className="form-select w-full"
+                      <Select
                         value={selectedCustomerForColorChart}
-                        onChange={(e) => setSelectedCustomerForColorChart(e.target.value)}
-                        style={{ background: '#f8fafc' }}
-                      >
-                        <option value="">Select Customer</option>
-                        {topCustomers.map(c => <option key={c.customer} value={c.customer}>{c.customer}</option>)}
-                      </select>
+                        onValueChange={(val) => setSelectedCustomerForColorChart(String(val))}
+
+                        className="w-full bg-[#f8fafc]"
+                        placeholder="Select Customer"
+                        options={topCustomers.map(c => ({ value: c.customer, label: c.customer }))}
+                      />
+
                     </div>
+
                     <div style={{ width: '100%', height: 220 }}>
                       {chartsLoading ? (
                         <div className="flex items-center justify-center h-full"><LoadingSpinner /></div>
@@ -756,7 +779,7 @@ export function Dashboard() {
                               <td className="text-right">{item.totalWeight?.toFixed(1)}</td>
                               <td className="text-right">{item.totalRunningTime?.toFixed(1)}</td>
                               <td className="text-right">{item.totalIdleTime?.toFixed(1)}</td>
-                              <td className="text-right font-bold" style={{ color: (item.utilizationPercentage || 0) > 80 ? '#10b981' : (item.utilizationPercentage || 0) > 50 ? '#f59e0b' : '#ef4444' }}>
+                              <td className="text-right font-bold" style={{ color: (item.utilizationPercentage || 0) > 80 ? '#118a7e' : (item.utilizationPercentage || 0) > 50 ? '#d97706' : '#be123c' }}>
                                 {item.utilizationPercentage?.toFixed(1)}%
                               </td>
                             </tr>

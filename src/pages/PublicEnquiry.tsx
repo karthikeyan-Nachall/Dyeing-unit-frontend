@@ -6,18 +6,22 @@ import {
   colorService, 
   processRouteService 
 } from '../services/api';
-import { 
-  FabricMaster, 
-  LightSourceMaster, 
-  ColorMaster, 
+import {
+  FabricMaster,
+  LightSourceMaster,
+  ColorMaster,
   ProcessRoute,
-  EnquiryItem
+  EnquiryItem,
+  type Enquiry,
 } from '../types/types';
 import LoadingSpinner from '../components/LoadingSpinner';
+import { emitEnquiryCreated } from '../lib/enquiryNotificationEvents';
 import { 
   AlertCircle, CheckCircle2, ChevronRight, Phone, Send, User, Mail, 
   Plus, Trash2, Building2, MapPin, Scale, Info, Layers, Palette, Route, X
 } from 'lucide-react';
+import { Select } from '../components/ui/select';
+
 
 export default function PublicEnquiry() {
   const [fabrics, setFabrics] = useState<FabricMaster[]>([]);
@@ -104,7 +108,7 @@ export default function PublicEnquiry() {
     setSubmitting(true);
     setError(null);
     try {
-      await enquiryService.create({
+      const created = await enquiryService.create({
         customerName: form.customerName,
         email: form.email,
         phone: form.phone,
@@ -121,6 +125,13 @@ export default function PublicEnquiry() {
           weight: item.weight ? Number(item.weight) : undefined
         }))
       });
+      emitEnquiryCreated(
+        (created as Enquiry) || {
+          customerName: form.customerName,
+          email: form.email,
+          createdAt: new Date().toISOString(),
+        }
+      );
       setSubmitted(true);
     } catch (err: any) {
       console.error(err);
@@ -215,17 +226,25 @@ export default function PublicEnquiry() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 100px 40px', gap: '12px', alignItems: 'end' }}>
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <label className="form-label" style={{ fontSize: '10px' }}>Fabric</label>
-                    <select className="form-input" value={item.fabricId || ''} onChange={(e) => updateItem(index, 'fabricId', e.target.value)} style={{ height: '40px', fontSize: '13px' }}>
-                      <option value="">Select</option>
-                      {fabrics.map(f => <option key={f.fabricId} value={f.fabricId}>{f.fabricName}</option>)}
-                    </select>
+                    <Select
+                      value={item.fabricId ? String(item.fabricId) : ""}
+                      onValueChange={(val) => updateItem(index, 'fabricId', val)}
+                      placeholder="Select"
+                      className="h-10 text-[13px]"
+                      options={fabrics.map(f => ({ value: String(f.fabricId), label: f.fabricName }))}
+                    />
+
                   </div>
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <label className="form-label" style={{ fontSize: '10px' }}>Color</label>
-                    <select className="form-input" value={item.colorId || ''} onChange={(e) => updateItem(index, 'colorId', e.target.value)} style={{ height: '40px', fontSize: '13px' }}>
-                      <option value="">Select</option>
-                      {colors.map(c => <option key={c.colorMasterId} value={c.colorMasterId}>{c.colorName}</option>)}
-                    </select>
+                    <Select
+                      value={item.colorId ? String(item.colorId) : ""}
+                      onValueChange={(val) => updateItem(index, 'colorId', val)}
+                      placeholder="Select"
+                      className="h-10 text-[13px]"
+                      options={colors.map(c => ({ value: String(c.colorMasterId), label: c.colorName }))}
+                    />
+
                   </div>
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <label className="form-label" style={{ fontSize: '10px' }}>Weight (kg)</label>
@@ -267,10 +286,15 @@ export default function PublicEnquiry() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 200px', gap: '16px', alignItems: 'end' }}>
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label" style={{ fontSize: '11px' }}>Light Source</label>
-              <select className="form-input" value={form.lightSourceId} onChange={(e) => setForm({...form, lightSourceId: e.target.value})} style={{ height: '40px', fontSize: '13px' }}>
-                <option value="">Standard</option>
-                {lightSources.map(ls => <option key={ls.lightSourceId} value={ls.lightSourceId}>{ls.lightSourceName}</option>)}
-              </select>
+              <Select
+                value={form.lightSourceId ? String(form.lightSourceId) : ""}
+                onValueChange={(val) => setForm({...form, lightSourceId: String(val)})}
+
+                placeholder="Standard"
+                className="h-10 text-[13px]"
+                options={lightSources.map(ls => ({ value: String(ls.lightSourceId), label: ls.lightSourceName }))}
+              />
+
             </div>
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label" style={{ fontSize: '11px' }}>Total weight (kg)</label>

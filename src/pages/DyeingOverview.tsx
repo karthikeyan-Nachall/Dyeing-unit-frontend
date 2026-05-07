@@ -484,7 +484,7 @@ export function DyeingOverview() {
             <span>Day Shift (6:00 AM - 6:00 PM)</span>
           </div>
           <div className="legend-item">
-            <Moon size={14} className="text-blue-500" />
+            <Moon size={14} className="text-[#118a7e]" />
             <div className="legend-swatch night"></div>
             <span>Night Shift (6:00 PM - 6:00 AM)</span>
           </div>
@@ -564,7 +564,7 @@ export function DyeingOverview() {
             </thead>
             <tbody>
               {editingId === 'new' && (
-                <tr className="spreadsheet-table-row bg-blue-50/50">
+                <tr className="spreadsheet-table-row bg-[#f1f7f6]/50">
                   <td>
                     <input name="date" type="date" className="spreadsheet-cell-input w-full" value={editFormData.date} onChange={handleInputChange} />
                   </td>
@@ -653,7 +653,7 @@ export function DyeingOverview() {
 
                   if (isEditing) {
                     return (
-                      <tr key={entry.id} className="spreadsheet-table-row bg-blue-50/50">
+                      <tr key={entry.id} className="spreadsheet-table-row bg-[#f1f7f6]/50">
                         <td>
                           <input name="date" type="date" className="spreadsheet-cell-input w-full" value={editFormData.date} onChange={handleInputChange} />
                         </td>

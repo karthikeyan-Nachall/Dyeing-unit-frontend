@@ -9,9 +9,12 @@ import { Eye, Plus, Trash2, Pencil, ClipboardList, Banknote, Clock, X, FileText,
 import { useAuth } from '../contexts/AuthContext';
 import RateCalculatorPreview from '../components/RateCalculatorPreview';
 import {
-  lineAmountFromRecipeItem,
+lineAmountFromRecipeItem,
   chemicalDyeTotalsFromRecipe,
 } from '../utils/quotationRecipeTotals';
+import { Select } from "../components/ui/select";
+
+
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -722,21 +725,15 @@ export default function OrderManagement() {
                 <div className="form-row">
                   <div className="form-group">
                     <label className="form-label">Customer</label>
-                    <select
-                      className="form-select"
-                      value={form.customerId || ''}
-                      onChange={(e) =>
-                        setForm({ ...form, customerId: Number(e.target.value) })
-                      }
+                    <Select
+                      value={form.customerId ? String(form.customerId) : ""}
+                      onValueChange={(val) => setForm({ ...form, customerId: Number(val) })}
                       disabled={isReadOnly}
-                    >
-                      <option value="">Select Customer</option>
-                      {customers.map((c) => (
-                        <option key={c.customerId} value={c.customerId}>
-                          {c.customerName}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder="Select Customer"
+                      options={customers.map((c) => ({ value: String(c.customerId), label: c.customerName }))}
+                    />
+
+
                   </div>
                   <div className="form-group">
                     <label className="form-label">Order Number</label>
@@ -843,19 +840,16 @@ export default function OrderManagement() {
                 <div className="form-row">
                   <div className="form-group">
                     <label className="form-label">Fabric Type</label>
-                    <select
-                      className="form-select"
-                      value={form.fabricType}
-                      onChange={(e) => setForm({ ...form, fabricType: e.target.value })}
+                    <Select
+                      value={form.fabricType || ""}
+                      onValueChange={(val) => setForm({ ...form, fabricType: String(val) })}
+
                       disabled={isReadOnly}
-                    >
-                      <option value="">Select Fabric</option>
-                      {fabrics.map((f) => (
-                        <option key={f.fabricId} value={f.fabricName}>
-                          {f.fabricName}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder="Select Fabric"
+                      options={fabrics.map((f) => ({ value: f.fabricName, label: f.fabricName }))}
+                    />
+
+
                   </div>
                   <div className="form-group">
                     <label className="form-label">Customer DC No.</label>

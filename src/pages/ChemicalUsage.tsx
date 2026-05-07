@@ -6,7 +6,10 @@ import SearchableItemSelect from '../components/SearchableItemSelect';
 import type { SelectOption } from '../components/SearchableItemSelect';
 import api, { mlrService, processStageService, chemicalService, dyeService, chemicalUsageService, colorService } from '../services/api';
 import type { MlrMaster, ChemicalMaster, DyeMaster, ProcessStageMaster, ColorMaster } from '../types/types';
-import { Plus, Trash2, Save, RotateCcw, ChevronDown, ChevronUp, Beaker, ArrowLeft } from 'lucide-react';
+import { Plus, Trash2, Save, RotateCcw, ChevronDown, ChevronUp, Beaker, ArrowLeft, Droplets, FlaskConical, Settings2 } from 'lucide-react';
+import { Select } from "../components/ui/select";
+
+
 
 interface UsageItem {
   id: string;
@@ -197,15 +200,16 @@ export default function ChemicalUsage() {
   }, [selectedColorId, isNewMlr]);
 
   /** Changing color exits "New MLR" mode and clears stale MLR/stage state so the correct recipe loads for the new color. */
-  const handleColorChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const v = e.target.value ? Number(e.target.value) : '';
+  const handleColorSelect = (v: string) => {
+    const val = v ? Number(v) : '';
     setIsNewMlr(false);
     setActiveMlr(null);
     setColorMlrs([]);
     setStages([]);
     setInitialUsageIds([]);
-    setSelectedColorId(v);
+    setSelectedColorId(val);
   };
+
 
   const handleGoBack = () => {
     if (stages.length > 0 && !confirm("Discard current changes and go back to selection?")) return;
@@ -550,37 +554,36 @@ export default function ChemicalUsage() {
 
               <div className="rc-params-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Select Color</label>
-                  <select
-                    className="form-select"
-                    value={selectedColorId}
-                    onChange={handleColorChange}
-                  >
-                    <option value="" className='form-option'>Choose a Color</option>
-                    {colors.map(color => (
-                      <option key={color.colorMasterId} value={color.colorMasterId}>
-                        {color.colorName}
-                      </option>
-                    ))}
-                  </select>
+                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Droplets size={14} className="text-teal-600" />
+                    Select Color
+                  </label>
+                  <Select
+                    value={selectedColorId ? String(selectedColorId) : ""}
+                    onValueChange={(val) => handleColorSelect(String(val))}
+
+                    placeholder="Choose a Color"
+                    options={colors.map(color => ({ value: String(color.colorMasterId), label: color.colorName }))}
+                  />
+
                 </div>
+
 
                 {selectedColorId && (
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <label className="form-label">Select MLR Number</label>
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                      <select
-                        className="form-select"
-                        style={{ flex: 1 }}
-                        value={isNewMlr ? '' : (activeMlr?.id || '')}
-                        onChange={e => handleMlrChange(e.target.value)}
+                      <Select
+                        value={isNewMlr ? "" : (activeMlr?.id ? String(activeMlr.id) : "")}
+                        onValueChange={(val) => handleMlrChange(String(val))}
+
                         disabled={isNewMlr}
-                      >
-                        <option value="">{isNewMlr ? 'New MLR Generating...' : 'Choose MLR...'}</option>
-                        {colorMlrs.map(m => (
-                          <option key={m.id} value={m.id}>{m.mlrCode}</option>
-                        ))}
-                      </select>
+                        placeholder={isNewMlr ? 'New MLR Generating...' : 'Choose MLR...'}
+                        className="flex-1"
+                        options={colorMlrs.map(m => ({ value: String(m.id), label: m.mlrCode }))}
+                      />
+
+
                       
                       {(isNewMlr || activeMlr) ? (
                         <button
@@ -647,20 +650,20 @@ export default function ChemicalUsage() {
                           onClick={() => toggleStageCollapse(stage.id)}
                         >
                           <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                            <select
-                              className="form-select"
-                              value={stage.stageId || ""}
-                              onChange={e => handleStageNameChange(stage.id, e.target.value)}
-                              style={{ margin: 0, padding: '4px 8px', fontSize: '16px', fontWeight: 600, width: '300px' }}
-                            >
-                              <option value="" disabled>Select Process Stage</option>
-                              {allProcessStages
-                                .filter(ps => !selectedStageIds.includes(ps.stageId!) || ps.stageId === stage.stageId)
-                                .map(ps => (
-                                  <option key={ps.stageId} value={ps.stageId}>{ps.stageName}</option>
-                                ))
-                              }
-                            </select>
+                            <div style={{ width: '300px' }}>
+                              <Select
+                                value={stage.stageId ? String(stage.stageId) : ""}
+                                onValueChange={(val) => handleStageNameChange(stage.id, String(val))}
+
+                                placeholder="Select Process Stage"
+                                options={allProcessStages
+                                  .filter(ps => !selectedStageIds.includes(ps.stageId!) || ps.stageId === stage.stageId)
+                                  .map(ps => ({ value: String(ps.stageId), label: ps.stageName }))
+                                }
+                              />
+
+                            </div>
+
 
                             <div className="rc-stage-badges">
                               {stage.items.filter(i => i.type === 'chemical').length > 0 && (
@@ -704,17 +707,18 @@ export default function ChemicalUsage() {
                                   {stage.items.map((item, itemIdx) => (
                                     <tr key={item.id}>
                                       <td>
-                                        <select
-                                          className="spreadsheet-input"
-                                          id={`${stage.id}-${itemIdx}-type`}
+                                        <Select
                                           value={item.type}
-                                          onChange={(e) => handleItemChange(stage.id, item.id, 'type', e.target.value)}
-                                          onKeyDown={e => handleKeyDown(e, stage.id, itemIdx, 'type')}
+                                          onValueChange={(val) => handleItemChange(stage.id, item.id, 'type', val)}
                                           disabled={!canUpdate && !canCreate}
-                                        >
-                                          <option value="chemical">Chemical</option>
-                                          <option value="dye">Dye</option>
-                                        </select>
+                                          transparent={true}
+                                          options={[
+                                            { value: 'chemical', label: 'Chemical' },
+                                            { value: 'dye', label: 'Dye' }
+                                          ]}
+                                        />
+
+
                                       </td>
                                       <td>
                                         <SearchableItemSelect

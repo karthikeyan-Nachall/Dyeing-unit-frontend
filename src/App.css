@@ -1,13 +1,21 @@
 /* App-level layout overrides — most styles live in index.css */
 
-@keyframes shake {
-  0%, 20%, 100% { transform: rotate(0deg); }
-  5%, 15% { transform: rotate(15deg); }
-  10% { transform: rotate(-15deg); }
+/* Subtle continuous bell motion while unread (stops when panel opened / read) */
+@keyframes bell-shake-soft {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-6deg);
+  }
+  75% {
+    transform: rotate(6deg);
+  }
 }
 
-.shake-animation {
-  animation: shake 2s ease-in-out infinite;
+.bell-shake-subtle {
+  animation: bell-shake-soft 2.8s ease-in-out infinite;
   display: inline-block;
   transform-origin: top center;
 }

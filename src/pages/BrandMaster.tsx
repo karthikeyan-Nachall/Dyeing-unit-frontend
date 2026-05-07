@@ -210,16 +210,14 @@ export default function BrandMaster() {
 
           {(editing || isCreating) && (
             <div className="card" style={{ position: 'sticky', top: '24px', maxHeight: 'calc(100vh - 48px)', overflowY: 'auto', padding: '24px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+              <div className="form-panel-header">
                 <div>
-                  <h3 style={{ fontSize: '20px', fontWeight: 800 }}>
-                    {editing ? 'Edit Brand' : 'Create Brand'}
-                  </h3>
-                  <span className="text-muted" style={{ fontSize: '12px' }}>
-                    Chemical and dye categorization
-                  </span>
+                  <h3 className="form-panel-header__title">{editing ? 'Edit Brand' : 'Create Brand'}</h3>
+                  <span className="form-panel-header__subtitle">Chemical and dye categorization</span>
                 </div>
-                <button type="button" className="action-btn" onClick={resetForm}><X size={20} /></button>
+                <button type="button" className="form-panel-header__close action-btn" onClick={resetForm} aria-label="Close panel">
+                  <X size={20} />
+                </button>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

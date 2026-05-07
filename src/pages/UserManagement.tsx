@@ -11,6 +11,8 @@ import {
   ChevronRight, Copy, RotateCcw, Save, X, Check,
 } from 'lucide-react';
 import type { UserRole, CreateUserData } from '@/types/user';
+import { Select } from "@/components/ui/select";
+
 
 /* ─── Types ─── */
 interface Role {
@@ -27,6 +29,42 @@ interface ModulePermissions {
 
 const PERMISSION_TYPES = ['create', 'read', 'update', 'delete'] as const;
 
+function mapApiRole(raw: Record<string, unknown>): Role {
+  const id = Number(raw.id ?? raw.roleId);
+  const name = String(raw.name ?? raw.roleName ?? '').trim();
+  return {
+    id,
+    name,
+    description: typeof raw.description === 'string' ? raw.description : undefined,
+    createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : undefined,
+  };
+}
+
+/** Supports `{ success, data }`, bare arrays, or `{ data: Role[] }` from the API */
+function normalizeRolesResponse(raw: unknown): Role[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw
+      .map((r) => mapApiRole(r as Record<string, unknown>))
+      .filter((r) => r.name.length > 0 && !Number.isNaN(r.id));
+  }
+  if (typeof raw === 'object') {
+    const o = raw as { success?: boolean; data?: unknown; roles?: unknown };
+    const arr =
+      (o.success === true && Array.isArray(o.data) && o.data) ||
+      (Array.isArray(o.data) && o.data) ||
+      (Array.isArray(o.roles) && o.roles) ||
+      null;
+    if (Array.isArray(arr)) {
+      return arr
+        .map((r) => mapApiRole(r as Record<string, unknown>))
+        .filter((r) => r.name.length > 0 && !Number.isNaN(r.id));
+    }
+  }
+  console.warn('[UserManagement] Unexpected roles API shape:', raw);
+  return [];
+}
+
 export function UserManagement() {
   const { users, createUser, deleteUser, updateUserRole, isAdmin, hasPermission } = useAuth();
   const { addToast } = useToast();
@@ -34,7 +72,6 @@ export function UserManagement() {
   const canCreate = hasPermission('User', 'create');
   const canUpdate = hasPermission('User', 'update');
   const canDelete = hasPermission('User', 'delete');
-  const canRead = hasPermission('User', 'read');
 
   /* ─── User Grid State ─── */
   const [searchQuery, setSearchQuery] = useState('');
@@ -42,7 +79,7 @@ export function UserManagement() {
   const [userDialogOpen, setUserDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<string | null>(null);
   const [formData, setFormData] = useState<CreateUserData>({
-    username: '', password: '', email: '', role: 'data_entry',
+    username: '', password: '', email: '', role: '',
   });
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -83,20 +120,24 @@ export function UserManagement() {
     setRolesLoading(true);
     try {
       const res = await rbacService.getRoles();
-      if (res.success) {
-        setRoles(res.data);
-        if (res.data.length > 0 && !selectedRole) {
-          setSelectedRole(res.data[0]);
-        }
-      } else {
-        addToast('error', res.message || 'Failed to fetch roles');
+      console.log('[UserManagement] GET /api/roles response:', res);
+      const roleList = normalizeRolesResponse(res);
+      console.log('[UserManagement] Normalized roles:', roleList);
+      setRoles(roleList);
+      setSelectedRole((sel) => {
+        if (sel && roleList.some((r) => r.id === sel.id)) return sel;
+        return roleList[0] ?? null;
+      });
+      if (roleList.length === 0 && res && typeof res === 'object' && 'success' in res && (res as { success?: boolean }).success === false) {
+        addToast('error', (res as { message?: string }).message || 'Failed to fetch roles');
       }
-    } catch {
+    } catch (e) {
+      console.error('[UserManagement] Failed to fetch roles:', e);
       addToast('error', 'Failed to fetch roles');
     } finally {
       setRolesLoading(false);
     }
-  }, [addToast]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [addToast]);
 
   /* ─── Fetch Role Permissions ─── */
   const fetchPermissions = useCallback(async (roleId: number) => {
@@ -118,6 +159,14 @@ export function UserManagement() {
   }, [addToast]);
 
   useEffect(() => { fetchRoles(); }, [fetchRoles]);
+
+  useEffect(() => {
+    if (!userDialogOpen || editingUser || roles.length === 0) return;
+    setFormData((prev) => {
+      if (roles.some((r) => r.name === prev.role)) return prev;
+      return { ...prev, role: roles[0].name };
+    });
+  }, [roles, userDialogOpen, editingUser]);
 
   useEffect(() => {
     if (selectedRole?.id) {
@@ -286,7 +335,8 @@ export function UserManagement() {
       });
     } else {
       setEditingUser(null);
-      setFormData({ username: '', password: '', email: '', role: 'data_entry' });
+      const defaultRole = roles[0]?.name ?? '';
+      setFormData({ username: '', password: '', email: '', role: defaultRole });
     }
     setFormError('');
     setShowPassword(false);
@@ -305,13 +355,24 @@ export function UserManagement() {
     setFormError('');
     setIsSubmitting(true);
     try {
+      const roleNames = new Set(roles.map((r) => r.name));
+      if (!formData.role || !roleNames.has(formData.role)) {
+        setFormError(
+          roles.length === 0
+            ? 'Roles could not be loaded. Refresh the page or check that /api/roles returns data.'
+            : 'Choose a valid role from the list.'
+        );
+        setIsSubmitting(false);
+        return;
+      }
+
       if (editingUser) {
-        const success = await updateUserRole(editingUser, formData.role);
-        if (success) {
+        const res = await updateUserRole(editingUser, formData.role);
+        if (res.success) {
           closeUserDialog();
           addToast('success', 'User updated');
         } else {
-          setFormError('Failed to update user');
+          setFormError(res.message || 'Failed to update user');
         }
       } else {
         if (!formData.username || !formData.password) {
@@ -319,12 +380,12 @@ export function UserManagement() {
           setIsSubmitting(false);
           return;
         }
-        const success = await createUser(formData);
-        if (success) {
+        const res = await createUser(formData);
+        if (res.success) {
           closeUserDialog();
           addToast('success', 'User created');
         } else {
-          setFormError('Username already exists');
+          setFormError(res.message || 'Could not create user');
         }
       }
     } catch {
@@ -350,18 +411,23 @@ export function UserManagement() {
   };
 
   const handleInlineRoleChange = async (userId: string, newRole: UserRole) => {
-    const success = await updateUserRole(userId, newRole);
-    if (success) addToast('success', 'Role updated');
-    else addToast('error', 'Failed to update role');
+    const roleNames = new Set(roles.map((r) => r.name));
+    if (!roleNames.has(newRole)) {
+      addToast('error', 'Invalid role selected.');
+      return;
+    }
+    const res = await updateUserRole(userId, newRole);
+    if (res.success) addToast('success', 'Role updated');
+    else addToast('error', res.message || 'Failed to update role');
   };
 
   /* ─── Guard ─── */
-  if (!hasPermission('Masters', 'read')) {
+  if (!hasPermission('User', 'read')) {
     return (
       <div className="page-content" style={{ paddingTop: 'calc(var(--header-height) + 60px)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '16px', background: '#ffebee', border: '1px solid #ffcdd2', borderRadius: '8px', color: '#c62828' }}>
           <AlertCircle size={20} />
-          <p>Access denied. Permission for Masters module required.</p>
+          <p>Access denied. User module permission required.</p>
         </div>
       </div>
     );
@@ -480,22 +546,17 @@ export function UserManagement() {
                             </div>
                           </td>
                           <td onClick={(e) => e.stopPropagation()}>
-                            <select
-                              className="rbac-role-select"
+                            <Select
                               value={user.role}
-                              onChange={(e) => handleInlineRoleChange(user.id, e.target.value as UserRole)}
+                              onValueChange={(val) => handleInlineRoleChange(user.id, val as UserRole)}
                               disabled={!canUpdate}
-                            >
-                              {roles.map((r) => (
-                                <option key={r.id} value={r.name}>
-                                  {r.name}
-                                </option>
-                              ))}
-                              {!roles.some((r) => r.name === user.role) && (
-                                <option value={user.role}>{user.role}</option>
-                              )}
-                            </select>
+                              transparent
+                              className="h-8 border-none shadow-none ring-0 focus:ring-0 px-2 rounded-sm font-medium"
+                              options={roles.map(r => ({ value: r.name, label: r.name }))}
+                            />
+
                           </td>
+
                           <td>
                             <span className="rbac-status-badge active">Active</span>
                           </td>
@@ -815,18 +876,16 @@ export function UserManagement() {
 
           <div className="form-group">
             <label className="form-label">Role *</label>
-            <select
-              className="rbac-role-select"
+            <Select
               value={formData.role}
-              onChange={(e) => setFormData({ ...formData, role: e.target.value as UserRole })}
-            >
-              {roles.map((r) => (
-                <option key={r.id} value={r.name}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
+              onValueChange={(val) => setFormData({ ...formData, role: val as UserRole })}
+              disabled={rolesLoading || roles.length === 0}
+              placeholder={rolesLoading ? 'Loading roles…' : 'Select a role'}
+              options={roles.map(r => ({ value: r.name, label: r.name }))}
+            />
+
           </div>
+
         </form>
       </Modal>
 

@@ -7,6 +7,9 @@ import { colorService } from '../services/api';
 import type { ColorMaster as ColorType } from '../types/types';
 import { Pencil, Trash2, Palette, Plus, Info, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { Select } from "../components/ui/select";
+
+
 
 const categoryColors: Record<string, string> = {
   Light: '#42a5f5',
@@ -235,14 +238,17 @@ export default function ColorMaster() {
           {/* Create/Edit Panel */}
           {(editing || isCreating) && (
             <div className="card" style={{ position: 'sticky', top: '24px', maxHeight: 'calc(100vh - 48px)', overflowY: 'auto', padding: '24px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+              <div className="form-panel-header">
                 <div>
-                  <h3 style={{ fontSize: '20px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Palette size={20} color="var(--color-primary)" />
+                  <h3 className="form-panel-header__title" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <Palette size={20} className="form-panel-header__icon" aria-hidden />
                     {editing ? 'Edit Color' : 'Add New Color'}
                   </h3>
+                  <span className="form-panel-header__subtitle">Industrial color naming and codes</span>
                 </div>
-                <button className="action-btn" onClick={resetForm}><X size={20} /></button>
+                <button type="button" className="form-panel-header__close action-btn" onClick={resetForm} aria-label="Close panel">
+                  <X size={20} />
+                </button>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -263,15 +269,22 @@ export default function ColorMaster() {
                   </div>
                   <div className="form-group">
                     <label className="form-label">Category</label>
-                    <select className="form-select" value={form.colorCategory} onChange={(e) => setForm({ ...form, colorCategory: e.target.value })}>
-                      <option value="">Select category</option>
-                      <option value="Light">Light</option>
-                      <option value="Medium">Medium</option>
-                      <option value="Dark">Dark</option>
-                      <option value="Bright">Bright</option>
-                      <option value="Neutral">Neutral</option>
-                    </select>
+                    <Select
+                      value={form.colorCategory}
+                      onValueChange={(val) => setForm({ ...form, colorCategory: String(val) })}
+
+                      placeholder="Select category"
+                      options={[
+                        { value: 'Light', label: 'Light' },
+                        { value: 'Medium', label: 'Medium' },
+                        { value: 'Dark', label: 'Dark' },
+                        { value: 'Bright', label: 'Bright' },
+                        { value: 'Neutral', label: 'Neutral' }
+                      ]}
+                    />
+
                   </div>
+
                 </div>
               </div>
 

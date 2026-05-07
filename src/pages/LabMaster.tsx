@@ -6,6 +6,9 @@ import { useToast } from '../components/Toast';
 import { mlrService, colorService } from '../services/api';
 import type { MlrMaster as LabType, ColorMaster } from '../types/types';
 import { Pencil, Trash2, TestTubes, Plus, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Select } from "../components/ui/select";
+
+
 import { useAuth } from '../contexts/AuthContext';
 
 export default function LabMasterPage() {
@@ -236,16 +239,14 @@ export default function LabMasterPage() {
           {/* Create/Edit Panel */}
           {(editing || isCreating) && (
             <div className="card" style={{ position: 'sticky', top: '24px', maxHeight: 'calc(100vh - 48px)', overflowY: 'auto', padding: '24px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+              <div className="form-panel-header">
                 <div>
-                  <h3 style={{ fontSize: '20px', fontWeight: 800 }}>
-                    {editing ? 'Edit Lab Entry' : 'Create Lab Entry'}
-                  </h3>
-                  <span className="text-muted" style={{ fontSize: '12px' }}>
-                    Manage lab formulations and color recipes
-                  </span>
+                  <h3 className="form-panel-header__title">{editing ? 'Edit Lab Entry' : 'Create Lab Entry'}</h3>
+                  <span className="form-panel-header__subtitle">Manage lab formulations and color recipes</span>
                 </div>
-                <button className="action-btn" onClick={resetForm}><X size={20} /></button>
+                <button type="button" className="form-panel-header__close action-btn" onClick={resetForm} aria-label="Close panel">
+                  <X size={20} />
+                </button>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -257,15 +258,18 @@ export default function LabMasterPage() {
                   <label className="form-label">MLR Code</label>
                   <input className="form-input" placeholder="LAB-2024-004" value={form.mlrCode} onChange={(e) => setForm({ ...form, mlrCode: e.target.value })} />
                 </div>
-                <div className="form-group">
-                  <label className="form-label">Color</label>
-                  <select className="form-select" value={form.colorMasterId} onChange={(e) => setForm({ ...form, colorMasterId: e.target.value })}>
-                    <option value="">Select Color</option>
-                    {colors.map((c) => (
-                      <option key={c.colorMasterId} value={c.colorMasterId}>{c.colorName}</option>
-                    ))}
-                  </select>
-                </div>
+                 <div className="form-group">
+                   <label className="form-label">Color</label>
+                    <Select
+                      value={form.colorMasterId ? String(form.colorMasterId) : ""}
+                      onValueChange={(val) => setForm({ ...form, colorMasterId: String(val) })}
+
+                      placeholder="Select Color"
+                      options={colors.map((c) => ({ value: String(c.colorMasterId), label: c.colorName }))}
+                    />
+
+                 </div>
+
               </div>
 
               <div style={{ display: 'flex', gap: '12px', marginTop: '32px', paddingTop: '24px', borderTop: '1px solid #e2e8f0' }}>

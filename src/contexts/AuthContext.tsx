@@ -10,9 +10,9 @@ interface AuthContextType {
   login: (username?: string, password?: string) => Promise<boolean>;
   logout: () => void;
   users: User[];
-  createUser: (data: CreateUserData) => Promise<boolean>;
+  createUser: (data: CreateUserData) => Promise<{ success: boolean; message?: string }>;
   deleteUser: (id: string) => Promise<{success: boolean, message?: string}>;
-  updateUserRole: (id: string, role: UserRole) => Promise<boolean>;
+  updateUserRole: (id: string, role: UserRole) => Promise<{ success: boolean; message?: string }>;
   hasPermission: (module: string, action: string) => boolean;
   isAdmin: boolean;
 }
@@ -93,38 +93,66 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return !!modulePerms[action];
   };
 
+  const canFetchUserDirectory = (u: User | null) => {
+    if (!u) return false;
+    if (u.role === 'admin') return true;
+    return !!u.permissions?.User?.read;
+  };
+
   useEffect(() => {
-    if (isAuthenticated && user?.role === 'admin') {
+    if (isAuthenticated && canFetchUserDirectory(user)) {
       fetchUsers();
     }
   }, [isAuthenticated, user]);
 
+  const axiosErrMessage = (error: unknown): string => {
+    const err = error as { response?: { data?: { message?: string; error?: { message?: string } } }; message?: string };
+    return (
+      err?.response?.data?.message ||
+      err?.response?.data?.error?.message ||
+      err?.message ||
+      'Request failed'
+    );
+  };
+
+  const normalizeUsersPayload = (payload: unknown): User[] => {
+    if (Array.isArray(payload)) return payload as User[];
+    if (!payload || typeof payload !== 'object') return [];
+    const p = payload as { success?: boolean; data?: unknown };
+    if (p.success === true && Array.isArray(p.data)) return p.data as User[];
+    if (Array.isArray(p.data)) return p.data as User[];
+    console.warn('[AuthContext] Unexpected /api/users response shape:', payload);
+    return [];
+  };
+
   const fetchUsers = async () => {
     try {
-      console.log('fetching users');
-      const { data } = await api.get('/api/users');
-      console.log('users fetched', data);
-      if (data.success) {
-        // Filter to only show active users if that's the desired behavior, 
-        // or show all since they are manageable
-        setUsers(data.data.filter((u: any) => u.isActive !== false));
-      }
+      console.log('[AuthContext] GET /api/users');
+      const { data } = await api.get<unknown>('/api/users');
+      console.log('[AuthContext] /api/users response:', data);
+      const list = normalizeUsersPayload(data);
+      setUsers(list.filter((u) => (u as { isActive?: boolean }).isActive !== false));
     } catch (error) {
-      console.error('Failed to fetch users:', error);
+      console.error('[AuthContext] Failed to fetch users:', error);
+      console.error('[AuthContext] Error detail:', axiosErrMessage(error));
     }
   };
 
   const createUser = async (data: CreateUserData) => {
     try {
+      console.log('[AuthContext] POST /api/users', { ...data, password: data.password ? '***' : undefined });
       const response = await api.post('/api/users', data);
-      if (response.data.success) {
+      console.log('[AuthContext] POST /api/users response:', response.data);
+      if (response.data?.success) {
         await fetchUsers();
-        return true;
+        return { success: true };
       }
-      return false;
+      const msg = response.data?.message || 'Could not create user';
+      return { success: false, message: msg };
     } catch (error) {
-      console.error('Failed to create user:', error);
-      return false;
+      console.error('[AuthContext] Failed to create user:', error);
+      const message = axiosErrMessage(error);
+      return { success: false, message };
     }
   };
 
@@ -147,15 +175,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const updateUserRole = async (id: string, role: UserRole) => {
     try {
+      console.log('[AuthContext] PUT /api/users/:id role', { id, role });
       const response = await api.put(`/api/users/${id}`, { role });
-      if (response.data.success) {
+      console.log('[AuthContext] PUT /api/users response:', response.data);
+      if (response.data?.success) {
         await fetchUsers();
-        return true;
+        return { success: true };
       }
-      return false;
+      return { success: false, message: response.data?.message || 'Could not update role' };
     } catch (error) {
-      console.error('Failed to update user role:', error);
-      return false;
+      console.error('[AuthContext] Failed to update user role:', error);
+      return { success: false, message: axiosErrMessage(error) };
     }
   };
 

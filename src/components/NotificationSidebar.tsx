@@ -1,7 +1,11 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X, ExternalLink } from 'lucide-react';
 import { Enquiry, ENQUIRY_PRIORITY, ENQUIRY_STATUS } from '../types/types';
 import { useNavigate } from 'react-router-dom';
+
+const NOTIFICATION_Z_BACKDROP = 10050;
+const NOTIFICATION_Z_PANEL = 10051;
 
 interface NotificationSidebarProps {
   isOpen: boolean;
@@ -13,7 +17,6 @@ export default function NotificationSidebar({ isOpen, onClose, notifications }: 
   const sidebarRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
-  // Close on outside click
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (sidebarRef.current && !sidebarRef.current.contains(event.target as Node)) {
@@ -22,10 +25,12 @@ export default function NotificationSidebar({ isOpen, onClose, notifications }: 
     };
 
     if (isOpen) {
-      // Small timeout to prevent the immediate click from closing it
-      setTimeout(() => document.addEventListener('mousedown', handleClickOutside), 10);
+      const t = window.setTimeout(() => document.addEventListener('mousedown', handleClickOutside), 10);
+      return () => {
+        window.clearTimeout(t);
+        document.removeEventListener('mousedown', handleClickOutside);
+      };
     }
-
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
@@ -36,10 +41,15 @@ export default function NotificationSidebar({ isOpen, onClose, notifications }: 
     onClose();
   };
 
-  return (
+  if (!isOpen || typeof document === 'undefined') {
+    return null;
+  }
+
+  return createPortal(
     <>
-      {/* Backdrop overlay */}
-      <div 
+      <div
+        className="notification-sidebar-backdrop notification-sidebar-backdrop--visible"
+        onClick={onClose}
         style={{
           position: 'fixed',
           top: 0,
@@ -47,39 +57,44 @@ export default function NotificationSidebar({ isOpen, onClose, notifications }: 
           right: 0,
           bottom: 0,
           backgroundColor: 'rgba(0, 0, 0, 0.4)',
-          zIndex: 9998,
-          opacity: isOpen ? 1 : 0,
-          visibility: isOpen ? 'visible' : 'hidden',
+          zIndex: NOTIFICATION_Z_BACKDROP,
+          opacity: 1,
+          visibility: 'visible',
           transition: 'opacity 0.3s ease, visibility 0.3s ease',
         }}
+        aria-hidden
       />
-      {/* Sidebar Panel */}
       <div
         ref={sidebarRef}
+        className="notification-sidebar-panel notification-sidebar-panel--open"
         style={{
           position: 'fixed',
           top: 0,
-          right: isOpen ? 0 : '-400px', // Slide in/out
+          right: 0,
           width: '380px',
           height: '100%',
-          backgroundColor: '#fff',
-          boxShadow: '-4px 0 15px rgba(0, 0, 0, 0.1)',
-          zIndex: 9999,
-          transition: 'right 0.3s ease',
+          maxHeight: '100dvh',
+          backgroundColor: 'var(--color-bg-white, #fff)',
+          boxShadow:
+            '-8px 0 32px -8px rgba(31, 111, 120, 0.18), -2px 0 12px rgba(15, 23, 42, 0.06)',
+          zIndex: NOTIFICATION_Z_PANEL,
           display: 'flex',
           flexDirection: 'column',
         }}
+        role="dialog"
+        aria-label="Notifications"
       >
         <div style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '20px',
-          borderBottom: '1px solid #e5e7eb',
-          backgroundColor: '#f8fafc'
+          borderBottom: '1px solid var(--color-border, #e5e7eb)',
+          backgroundColor: 'var(--color-bg, #f8fafc)'
         }}>
-          <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#1e293b', margin: 0 }}>Notifications</h2>
-          <button 
+          <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--color-text-primary, #1e293b)', margin: 0 }}>Notifications</h2>
+          <button
+            type="button"
             onClick={onClose}
             style={{
               background: 'none',
@@ -105,13 +120,21 @@ export default function NotificationSidebar({ isOpen, onClose, notifications }: 
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {notifications.map((enquiry) => (
-                <div 
+                <div
                   key={enquiry.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={handleNotificationClick}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleNotificationClick();
+                    }
+                  }}
                   style={{
                     padding: '16px',
                     borderRadius: '8px',
-                    backgroundColor: '#fff',
+                    backgroundColor: 'var(--color-bg-white, #fff)',
                     border: '1px solid #e2e8f0',
                     cursor: 'pointer',
                     transition: 'border-color 0.2s, box-shadow 0.2s',
@@ -134,15 +157,15 @@ export default function NotificationSidebar({ isOpen, onClose, notifications }: 
                       {new Date(enquiry.createdAt || '').toLocaleDateString()}
                     </span>
                   </div>
-                  
+
                   <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
                     <span style={{
                       fontSize: '11px',
                       padding: '2px 6px',
                       borderRadius: '4px',
-                      backgroundColor: enquiry.priority === 3 ? '#fee2e2' : 
+                      backgroundColor: enquiry.priority === 3 ? '#fee2e2' :
                                        enquiry.priority === 2 ? '#fef3c7' : '#e0f2fe',
-                      color: enquiry.priority === 3 ? '#991b1b' : 
+                      color: enquiry.priority === 3 ? '#991b1b' :
                              enquiry.priority === 2 ? '#92400e' : '#075985',
                       fontWeight: 500
                     }}>
@@ -152,11 +175,11 @@ export default function NotificationSidebar({ isOpen, onClose, notifications }: 
                       fontSize: '11px',
                       padding: '2px 6px',
                       borderRadius: '4px',
-                      backgroundColor: enquiry.status === 0 ? '#dcfce7' : 
-                                       enquiry.status === 1 ? '#fef3c7' : 
+                      backgroundColor: enquiry.status === 0 ? '#dcfce7' :
+                                       enquiry.status === 1 ? '#fef3c7' :
                                        enquiry.status === 2 ? '#fee2e2' : '#e2e8f0',
-                      color: enquiry.status === 0 ? '#166534' : 
-                             enquiry.status === 1 ? '#92400e' : 
+                      color: enquiry.status === 0 ? '#166534' :
+                             enquiry.status === 1 ? '#92400e' :
                              enquiry.status === 2 ? '#991b1b' : '#475569',
                       fontWeight: 500
                     }}>
@@ -174,6 +197,7 @@ export default function NotificationSidebar({ isOpen, onClose, notifications }: 
           )}
         </div>
       </div>
-    </>
+    </>,
+    document.body
   );
 }

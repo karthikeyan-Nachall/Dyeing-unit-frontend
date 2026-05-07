@@ -3,6 +3,8 @@ import Header from '../components/Header';
 import Modal from '../components/Modal';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useToast } from '../components/Toast';
+import { Select } from "../components/ui/select";
+
 import {
   enquiryService,
   fabricService,
@@ -28,10 +30,11 @@ import {
   Plus, Pencil, Trash2, Search, Filter,
   Users, Mail, Phone, Calendar, Clock,
   UserCheck, AlertCircle, ChevronLeft, ChevronRight,
-  ExternalLink, X, Building2, MapPin, Scale, Info, Layers, Palette, Route, User as UserIcon,
+  ExternalLink, X, Building2, MapPin, Scale, Info, Layers, Palette, Route, User as UserIcon, MessageSquare,
   Check
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { emitEnquiryCreated } from '../lib/enquiryNotificationEvents';
 
 const PAGE_SIZE = 8;
 
@@ -273,8 +276,15 @@ export default function EnquiryManagement() {
       } else {
         payload.selfService = false;
         payload.createdBy = user?.username || 'Staff';
-        await enquiryService.create(payload);
+        const created = await enquiryService.create(payload as never);
         addToast('success', 'Enquiry created successfully');
+        emitEnquiryCreated(
+          (created as Enquiry) || {
+            customerName: form.customerName,
+            email: form.email,
+            createdAt: new Date().toISOString(),
+          }
+        );
       }
       setEditingEnquiry(null);
       resetForm();
@@ -359,10 +369,25 @@ export default function EnquiryManagement() {
   return (
     <>
       <Header
-        title="Ganapathy Process"
         breadcrumbs={[{ label: 'Enquiry Module' }, { label: 'Management', active: true }]}
         searchPlaceholder="Filter enquiries by client..."
         onSearch={setSearchQuery}
+        toolbarBeforeSearch={
+          <>
+            <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
+              <MessageSquare size={14} /> {totalCount} Enquiries
+            </span>
+            {!editingEnquiry && canCreate && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => { resetForm(); setEditingEnquiry({} as Enquiry); }}
+              >
+                <Plus size={18} /> New Request
+              </button>
+            )}
+          </>
+        }
       />
 
       <div className="page-content">
@@ -375,11 +400,6 @@ export default function EnquiryManagement() {
                   Showing {enquiries.length} recent enquiries
                 </span>
               </div>
-              {!editingEnquiry && canCreate && (
-                <button className="btn btn-primary" onClick={() => { resetForm(); setEditingEnquiry({} as Enquiry); }}>
-                  <Plus size={18} /> New Request
-                </button>
-              )}
             </div>
 
             {loading ? (
@@ -485,16 +505,18 @@ export default function EnquiryManagement() {
 
           {editingEnquiry && (
             <div className="card" style={{ position: 'sticky', top: '24px', maxHeight: 'calc(100vh - 120px)', overflowY: 'auto', padding: '24px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+              <div className="form-panel-header">
                 <div>
-                  <h3 style={{ fontSize: '20px', fontWeight: 800 }}>
+                  <h3 className="form-panel-header__title">
                     {editingEnquiry.id ? 'Review Request' : 'New Inbound Request'}
                   </h3>
-                  <span className="text-muted" style={{ fontSize: '12px' }}>
+                  <span className="form-panel-header__subtitle">
                     {editingEnquiry.id ? `ENQ${10000 + editingEnquiry.id}` : 'Drafting Stage'}
                   </span>
                 </div>
-                <button className="action-btn" onClick={() => setEditingEnquiry(null)}><X size={20} /></button>
+                <button type="button" className="form-panel-header__close action-btn" onClick={() => setEditingEnquiry(null)} aria-label="Close panel">
+                  <X size={20} />
+                </button>
               </div>
 
               {/* Section 1: Customer & Company */}
@@ -512,13 +534,14 @@ export default function EnquiryManagement() {
                     onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
                   />
                   {showSuggestions && nameSuggestions.length > 0 && (
-                    <div className="suggestions-dropdown" style={{
-                      position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 1000, background: 'white',
-                      boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)', borderRadius: '8px', border: '1px solid #e5e7eb', marginTop: '4px'
-                    }}>
+                    <div className="suggestions-dropdown">
                       {nameSuggestions.map(c => (
-                        <div key={c.customerId} className="suggestion-item" style={{ padding: '10px 12px', cursor: 'pointer', borderBottom: '1px solid #f3f4f6' }}
-                          onClick={() => selectCustomer(c)} onMouseDown={(e) => e.preventDefault()}>
+                        <div
+                          key={c.customerId}
+                          className="suggestion-item"
+                          onClick={() => selectCustomer(c)}
+                          onMouseDown={(e) => e.preventDefault()}
+                        >
                           <div style={{ fontWeight: 600, fontSize: '13px' }}>{c.customerName}</div>
                           <div style={{ fontSize: '11px', color: '#6b7280' }}>{c.email}</div>
                         </div>
@@ -526,7 +549,8 @@ export default function EnquiryManagement() {
                     </div>
                   )}
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+
                   <div className="form-group">
                     <label className="form-label">Email</label>
                     <input className="form-input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
@@ -569,23 +593,34 @@ export default function EnquiryManagement() {
                         <button onClick={() => removeItem(idx)} style={{ position: 'absolute', top: '8px', right: '8px', color: '#94a3b8', background: 'none', border: 'none', cursor: 'pointer' }}>
                           <X size={14} />
                         </button>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+
                           <div>
                             <label style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>Fabric</label>
-                            <select className="form-input" style={{ padding: '4px 8px', height: '32px', fontSize: '12px' }} value={item.fabricId || ''} onChange={(e) => updateItem(idx, 'fabricId', e.target.value)}>
-                              <option value="">Select</option>
-                              {fabrics
-                                .filter(f => !otherItemsFabricIds.includes(f.fabricId!))
-                                .map(f => <option key={f.fabricId} value={f.fabricId}>{f.fabricName}</option>)}
-                            </select>
+                             <Select
+                               value={item.fabricId ? String(item.fabricId) : ""}
+                               onValueChange={(val) => updateItem(idx, 'fabricId', val)}
+                               className="h-8 text-[12px]"
+                               placeholder="Select"
+                               options={fabrics
+                                 .filter(f => !otherItemsFabricIds.includes(f.fabricId!))
+                                 .map(f => ({ value: String(f.fabricId), label: f.fabricName }))}
+                             />
+
                           </div>
+
                           <div>
                             <label style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>Color</label>
-                            <select className="form-input" style={{ padding: '4px 8px', height: '32px', fontSize: '12px' }} value={item.colorId || ''} onChange={(e) => updateItem(idx, 'colorId', e.target.value)}>
-                              <option value="">Select</option>
-                              {colors.map(c => <option key={c.colorMasterId} value={c.colorMasterId}>{c.colorName}</option>)}
-                            </select>
+                             <Select
+                               value={item.colorId ? String(item.colorId) : ""}
+                               onValueChange={(val) => updateItem(idx, 'colorId', val)}
+                               className="h-8 text-[12px]"
+                               placeholder="Select"
+                               options={colors.map(c => ({ value: String(c.colorMasterId), label: c.colorName }))}
+                             />
+
                           </div>
+
                           <div>
                             <label style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>Pantone Code</label>
                             <input
@@ -606,25 +641,24 @@ export default function EnquiryManagement() {
                               <Route size={12} /> Process Routes
                             </label>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                              <select
-                                className="form-input"
-                                style={{ height: '40px', fontSize: '12px' }}
-                                value=""
-                                onChange={(e) => {
-                                  const val = Number(e.target.value);
-                                  if (!val) return;
-                                  const currentIds = (item.processRouteIds || []).map((id: any) => Number(id));
-                                  if (!currentIds.includes(val)) {
-                                    updateItem(idx, 'processRouteIds', [...currentIds, val]);
-                                  }
-                                  e.target.value = "";
-                                }}
-                              >
-                                <option value="">Add Process Route...</option>
-                                {routes
-                                  .filter(r => !(item.processRouteIds || []).map((id: any) => Number(id)).includes(Number(r.routeId)))
-                                  .map(r => <option key={r.routeId} value={r.routeId}>{r.routeName}</option>)}
-                              </select>
+                               <Select
+                                 value=""
+                                 onValueChange={(val) => {
+                                   const v = Number(val);
+                                   if (!v) return;
+                                   const currentIds = (item.processRouteIds || []).map((id: any) => Number(id));
+                                   if (!currentIds.includes(v)) {
+                                     updateItem(idx, 'processRouteIds', [...currentIds, v]);
+                                   }
+                                 }}
+                                 placeholder="Add Process Route..."
+                                 className="h-10 text-xs"
+                                 options={routes
+                                   .filter(r => !(item.processRouteIds || []).map((id: any) => Number(id)).includes(Number(r.routeId)))
+                                   .map(r => ({ value: String(r.routeId), label: r.routeName }))}
+                               />
+
+
 
                               {/* Selected Tags */}
                               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
@@ -654,25 +688,24 @@ export default function EnquiryManagement() {
                               <Layers size={12} /> Finish Routes
                             </label>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                              <select
-                                className="form-input"
-                                style={{ height: '40px', fontSize: '12px' }}
-                                value=""
-                                onChange={(e) => {
-                                  const val = Number(e.target.value);
-                                  if (!val) return;
-                                  const currentIds = (item.finishRouteIds || []).map((id: any) => Number(id));
-                                  if (!currentIds.includes(val)) {
-                                    updateItem(idx, 'finishRouteIds', [...currentIds, val]);
-                                  }
-                                  e.target.value = "";
-                                }}
-                              >
-                                <option value="">Add Finish Route...</option>
-                                {finishRoutes
-                                  .filter(r => !(item.finishRouteIds || []).map((id: any) => Number(id)).includes(Number(r.routeId)))
-                                  .map(r => <option key={r.routeId} value={r.routeId}>{r.routeName}</option>)}
-                              </select>
+                               <Select
+                                 value=""
+                                 onValueChange={(val) => {
+                                   const v = Number(val);
+                                   if (!v) return;
+                                   const currentIds = (item.finishRouteIds || []).map((id: any) => Number(id));
+                                   if (!currentIds.includes(v)) {
+                                     updateItem(idx, 'finishRouteIds', [...currentIds, v]);
+                                   }
+                                 }}
+                                 placeholder="Add Finish Route..."
+                                 className="h-10 text-xs"
+                                 options={finishRoutes
+                                   .filter(r => !(item.finishRouteIds || []).map((id: any) => Number(id)).includes(Number(r.routeId)))
+                                   .map(r => ({ value: String(r.routeId), label: r.routeName }))}
+                               />
+
+
 
                               {/* Selected Tags */}
                               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
@@ -711,17 +744,24 @@ export default function EnquiryManagement() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div className="form-group">
                     <label className="form-label">Priority</label>
-                    <select className="form-input" value={form.priority} onChange={(e) => setForm({ ...form, priority: Number(e.target.value) })}>
-                      {[0, 1, 2, 3].map(v => <option key={v} value={v}>{ENQUIRY_PRIORITY[v as keyof typeof ENQUIRY_PRIORITY]}</option>)}
-                    </select>
+                    <Select
+                      value={String(form.priority)}
+                      onValueChange={(val) => setForm({ ...form, priority: Number(val) })}
+                      options={[0, 1, 2, 3].map(v => ({ value: String(v), label: ENQUIRY_PRIORITY[v as keyof typeof ENQUIRY_PRIORITY] }))}
+                    />
+
                   </div>
                   <div className="form-group">
                     <label className="form-label">Light Source</label>
-                    <select className="form-input" value={form.lightSourceId || ''} onChange={(e) => setForm({ ...form, lightSourceId: Number(e.target.value) })}>
-                      <option value="">Select</option>
-                      {lightSources.map(ls => <option key={ls.lightSourceId} value={ls.lightSourceId}>{ls.lightSourceName}</option>)}
-                    </select>
+                    <Select
+                      value={form.lightSourceId ? String(form.lightSourceId) : ""}
+                      onValueChange={(val) => setForm({ ...form, lightSourceId: Number(val) })}
+                      placeholder="Select"
+                      options={lightSources.map(ls => ({ value: String(ls.lightSourceId), label: ls.lightSourceName }))}
+                    />
+
                   </div>
+
                 </div>
                 <div className="form-group">
                   <label className="form-label">Total Weight (kg)</label>
@@ -735,12 +775,15 @@ export default function EnquiryManagement() {
                 </div>
                 <div className="form-group">
                   <label className="form-label">Status</label>
-                  <select className="form-input" value={form.status} onChange={(e) => setForm({ ...form, status: Number(e.target.value) })} disabled={!canChangeStatus && !!editingEnquiry.id}>
-                    {Object.keys(ENQUIRY_STATUS).map(v => (
-                      <option key={v} value={Number(v)}>{ENQUIRY_STATUS[Number(v) as keyof typeof ENQUIRY_STATUS]}</option>
-                    ))}
-                  </select>
+                  <Select
+                    value={String(form.status)}
+                    onValueChange={(val) => setForm({ ...form, status: Number(val) })}
+                    disabled={!canChangeStatus && !!editingEnquiry.id}
+                    options={Object.keys(ENQUIRY_STATUS).map(v => ({ value: v, label: ENQUIRY_STATUS[Number(v) as keyof typeof ENQUIRY_STATUS] }))}
+                  />
+
                 </div>
+
 
                 {form.status === 2 && (
                   <div className="form-group">

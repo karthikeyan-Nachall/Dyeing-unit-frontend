@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import Header from '../components/Header';
+
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useToast } from '../components/Toast';
 import { chemicalService, brandService } from '../services/api';
@@ -7,6 +8,9 @@ import type { ChemicalMaster as ChemicalType, BrandMaster as BrandType } from '.
 import { formatCurrency } from '../utils/utils';
 import { Pencil, Trash2, FlaskConical, Plus, Info, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { Select } from "../components/ui/select";
+
+
 
 const chemicalColors = ['#1565c0', '#2e7d32', '#e65100', '#7b1fa2', '#c62828', '#00838f', '#4e342e'];
 
@@ -147,99 +151,101 @@ export default function ChemicalMaster() {
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <FlaskConical size={14} /> {totalCount} Items
             </span>
-            {!editing && !isCreating && canCreate && (
-              <button type="button" className="btn btn-primary" onClick={() => { resetForm(); setIsCreating(true); }}>
-                <Plus size={16} /> New Chemical
-              </button>
-            )}
+            <button className="btn btn-primary" onClick={() => { resetForm(); setIsCreating(true); }}>
+              <Plus size={16} /> New Chemical
+            </button>
           </>
         }
       />
       <div className="page-content">
         <div className={editing || isCreating ? "page-grid" : ""} style={editing || isCreating ? { gridTemplateColumns: '1fr 400px' } : {}}>
-          {/* Chemical Table */}
           <div className="table-container">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Chemical Name</th>
-                  <th>Brand</th>
-                  <th>Unit</th>
-                  <th>Base Rate (₹)</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr><td colSpan={6}><LoadingSpinner /></td></tr>
-                ) : chemicals.length === 0 ? (
-                  <tr><td colSpan={6} className="empty-state"><p>{searchQuery ? 'No chemicals match your search.' : 'No chemicals found. Add your first chemical.'}</p></td></tr>
-                ) : chemicals.map((c, i) => (
-                  <tr key={c.chemicalId} className={editing?.chemicalId === c.chemicalId ? "active-row" : ""}>
-                    <td style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: chemicalColors[i % chemicalColors.length], flexShrink: 0 }} />
-                      <span style={{ fontWeight: 600 }}>{c.chemicalName}</span>
-                    </td>
-                    <td>
-                      <span className="badge badge-info" style={{ opacity: c.brand ? 1 : 0.5 }}>
-                        {c.brand?.brandName || 'No Brand'}
-                      </span>
-                    </td>
-                    <td>kg</td>
-                    <td>{formatCurrency(c.baseRate)}</td>
-                    <td>
-                      <span 
-                        className={`badge ${c.isActive !== false ? 'badge-success' : 'badge-danger'} ${canUpdate ? 'cursor-pointer hover:opacity-80' : ''}`}
-                        title={canUpdate ? "Click to toggle status" : ""}
-                        onClick={() => canUpdate && handleToggleActive(c)}
-                      >
-                        {c.isActive !== false ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
-                    <td>
-                      {(canUpdate || canDelete) && (
-                        <div className="action-btns">
-                          {canUpdate && <button className="action-btn" title="Edit" onClick={() => openEdit(c)}><Pencil size={14} /></button>}
-                          {canDelete && <button className="action-btn danger" title="Delete" onClick={() => c.chemicalId && handleDelete(c.chemicalId)}><Trash2 size={14} /></button>}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            {Math.ceil(totalCount / PAGE_SIZE) > 1 && (
-              <div className="table-pagination">
-                <span className="table-pagination-info">
-                  Page {page + 1} of {Math.ceil(totalCount / PAGE_SIZE)}
+            <div className="table-header">
+              <div>
+                <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '4px' }}>Chemical Masters</h3>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+                  Total {totalCount} registered chemicals
                 </span>
-                <div className="table-pagination-btns">
-                  <button disabled={page === 0} onClick={() => setPage(page - 1)}>
-                    <ChevronLeft size={14} />
-                  </button>
-                  <button disabled={page >= Math.ceil(totalCount / PAGE_SIZE) - 1} onClick={() => setPage(page + 1)}>
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
               </div>
-            )}
+            </div>
+
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Chemical Name</th>
+                <th>Brand</th>
+                <th>Unit</th>
+                <th>Base Rate (₹)</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan={6}><LoadingSpinner /></td></tr>
+              ) : chemicals.length === 0 ? (
+                <tr><td colSpan={6} className="empty-state"><p>{searchQuery ? 'No chemicals match your search.' : 'No chemicals found. Add your first chemical.'}</p></td></tr>
+              ) : chemicals.map((c, i) => (
+                <tr key={c.chemicalId}>
+                  <td style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: chemicalColors[i % chemicalColors.length], flexShrink: 0 }} />
+                    <span style={{ fontWeight: 600 }}>{c.chemicalName}</span>
+                  </td>
+                  <td>
+                    <span className="badge badge-info" style={{ opacity: c.brand ? 1 : 0.5 }}>
+                      {c.brand?.brandName || 'No Brand'}
+                    </span>
+                  </td>
+                  <td>kg</td>
+                  <td>{formatCurrency(c.baseRate)}</td>
+                  <td>
+                    <span 
+                      className={`badge ${c.isActive !== false ? 'badge-success' : 'badge-danger'} cursor-pointer hover:opacity-80`}
+                      title="Click to toggle status"
+                      onClick={() => handleToggleActive(c)}
+                    >
+                      {c.isActive !== false ? 'Active' : 'Inactive'}
+                    </span>
+                  </td>
+                  <td>
+                    <div className="action-btns">
+                      <button className="action-btn" title="Edit" onClick={() => openEdit(c)}><Pencil /></button>
+                      <button className="action-btn danger" title="Delete" onClick={() => c.chemicalId && handleDelete(c.chemicalId)}><Trash2 /></button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {Math.ceil(totalCount / PAGE_SIZE) > 1 && (
+            <div className="table-pagination">
+              <span className="table-pagination-info">
+                Page {page + 1} of {Math.ceil(totalCount / PAGE_SIZE)}
+              </span>
+              <div className="table-pagination-btns">
+                <button disabled={page === 0} onClick={() => setPage(page - 1)}>
+                  <ChevronLeft size={14} />
+                </button>
+                <button disabled={page >= Math.ceil(totalCount / PAGE_SIZE) - 1} onClick={() => setPage(page + 1)}>
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+            </div>
+          )}
           </div>
 
           {/* Create/Edit Panel */}
           {(editing || isCreating) && (
             <div className="card" style={{ position: 'sticky', top: '24px', maxHeight: 'calc(100vh - 48px)', overflowY: 'auto', padding: '24px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+              <div className="form-panel-header">
                 <div>
-                  <h3 style={{ fontSize: '20px', fontWeight: 800 }}>
-                    {editing ? 'Edit Chemical' : 'Create Chemical'}
-                  </h3>
-                  <span className="text-muted" style={{ fontSize: '12px' }}>
-                    Configure material properties
-                  </span>
+                  <h3 className="form-panel-header__title">{editing ? 'Edit Chemical' : 'Create Chemical'}</h3>
+                  <span className="form-panel-header__subtitle">Configure chemical properties</span>
                 </div>
-                <button className="action-btn" onClick={resetForm}><X size={20} /></button>
+                <button type="button" className="form-panel-header__close action-btn" onClick={resetForm} aria-label="Close panel">
+                  <X size={20} />
+                </button>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -249,21 +255,32 @@ export default function ChemicalMaster() {
                 </div>
                 <div className="form-group">
                   <label className="form-label">Brand / Manufacturer</label>
-                  <select className="form-select" value={form.brandId} onChange={(e) => setForm({ ...form, brandId: e.target.value })}>
-                    <option value="">Select Brand</option>
-                    {brands.map(b => (
-                      <option key={b.brandId} value={b.brandId}>{b.brandName}</option>
-                    ))}
-                  </select>
+                  <Select
+                    value={form.brandId}
+                    onValueChange={(val) => setForm({ ...form, brandId: String(val) })}
+
+                    placeholder="Select Brand (Optional)"
+                    options={brands.map(b => ({ value: String(b.brandId), label: b.brandName }))}
+                  />
+
                 </div>
+
                 <div className="form-row">
                   <div className="form-group">
                     <label className="form-label">Unit</label>
-                    <select className="form-select" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })}>
-                      <option value="kg">kg</option>
-                      <option value="ltr">ltr</option>
-                    </select>
+                    <Select
+                      value={form.unit}
+                      onValueChange={(val) => setForm({ ...form, unit: String(val) })}
+
+                      placeholder="Select Unit"
+                      options={[
+                        { value: 'kg', label: 'kg' },
+                        { value: 'ltr', label: 'ltr' }
+                      ]}
+                    />
+
                   </div>
+
                   <div className="form-group">
                     <label className="form-label">Base Rate (₹) <span style={{ color: 'red' }}>*</span></label>
                     <input className="form-input" type="number" placeholder="0.00" value={form.baseRate} onChange={(e) => setForm({ ...form, baseRate: e.target.value })} />
@@ -281,6 +298,7 @@ export default function ChemicalMaster() {
           )}
         </div>
       </div>
+
     </>
   );
 }

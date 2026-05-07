@@ -39,8 +39,15 @@ import {
   Clock,
   Pencil,
   Search,
-  Download
+
+  Download,
+  Droplets,
+  Users,
+  FlaskConical
 } from 'lucide-react';
+import { Select } from "../components/ui/select";
+
+
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -717,49 +724,56 @@ export default function RateCalculator() {
 
               <div className="rc-params-grid" style={{ padding: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 180px', gap: '12px', alignItems: 'end' }}>
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label" style={{ color: '#94a3b8', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', marginBottom: '8px', display: 'block' }}>Select Customer</label>
-                  <select className="form-select" value={customerId} onChange={(e) => setCustomerId(e.target.value)} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '10px 12px', fontSize: '14px', fontWeight: 600, color: '#1e293b' }}>
-                    <option value="">Select Customer</option>
-                    {customers.map((c) => (
-                      <option key={c.customerId} value={c.customerId}>{c.customerName}</option>
-                    ))}
-                  </select>
+                  <label className="form-label" style={{ color: '#94a3b8', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <Users size={12} />
+                    Select Customer
+                  </label>
+                  <Select
+                    value={customerId ? String(customerId) : ""}
+                    onValueChange={(val) => setCustomerId(String(val))}
+
+                    placeholder="Select Customer"
+                    className="bg-[#f8fafc] border-[#e2e8f0] rounded-lg text-[14px] font-semibold"
+                    options={customers.map((c) => ({ value: String(c.customerId), label: c.customerName }))}
+                  />
+
                 </div>
+
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label" style={{ color: '#94a3b8', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', marginBottom: '8px', display: 'block' }}>Color Selection</label>
-                  <select
-                    className="form-select"
-                    value={selectedColorId || ''}
-                    onChange={(e) => {
-                      setSelectedColorId(Number(e.target.value));
+                  <label className="form-label" style={{ color: '#94a3b8', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <Droplets size={12} />
+                    Color Selection
+                  </label>
+                  <Select
+                    value={selectedColorId ? String(selectedColorId) : ""}
+                    onValueChange={(val) => {
+                      setSelectedColorId(Number(val));
                       setSelectedMlrId(null);
                     }}
                     disabled={customerOrders.length === 0}
-                    style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '10px 12px', fontSize: '14px', fontWeight: 600, color: '#1e293b' }}
-                  >
-                    <option value="">Select Color</option>
-                    {colorsFromCustomerOrders.map((c) => (
-                      <option key={c.colorMasterId} value={c.colorMasterId}>
-                        {c.colorName}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="Select Color"
+                    className="bg-[#f8fafc] border-[#e2e8f0] rounded-lg text-[14px] font-semibold"
+                    options={colorsFromCustomerOrders.map((c) => ({ value: String(c.colorMasterId), label: c.colorName }))}
+                  />
+
                 </div>
+
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label" style={{ color: '#94a3b8', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', marginBottom: '8px', display: 'block' }}>MLR Number</label>
-                  <select
-                    className="form-select"
-                    value={selectedMlrId || ''}
-                    onChange={(e) => setSelectedMlrId(Number(e.target.value))}
+                  <label className="form-label" style={{ color: '#94a3b8', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <FlaskConical size={12} />
+                    MLR Number
+                  </label>
+                  <Select
+                    value={selectedMlrId ? String(selectedMlrId) : ""}
+                    onValueChange={(val) => setSelectedMlrId(Number(val))}
                     disabled={!selectedColorId}
-                    style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '10px 12px', fontSize: '14px', fontWeight: 600, color: '#1e293b' }}
-                  >
-                    <option value="">{selectedColorId ? 'Select MLR' : 'Select color first...'}</option>
-                    {mlrs.filter(m => m.colorMasterId === selectedColorId).map((m) => (
-                      <option key={m.id} value={m.id}>{m.mlrCode}</option>
-                    ))}
-                  </select>
+                    placeholder={selectedColorId ? 'Select MLR' : 'Select color first...'}
+                    className="bg-[#f8fafc] border-[#e2e8f0] rounded-lg text-[14px] font-semibold"
+                    options={mlrs.filter(m => m.colorMasterId === selectedColorId).map((m) => ({ value: String(m.id), label: m.mlrCode }))}
+                  />
+
                 </div>
+
                  <button
                   className="rc-calculate-btn"
                   onClick={handleCalculate}

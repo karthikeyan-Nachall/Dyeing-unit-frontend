@@ -7,7 +7,6 @@ import {
   FlaskConical,
   Droplets,
   Palette,
-  TestTubes,
   ListOrdered,
   Calculator,
   Beaker,
@@ -28,7 +27,6 @@ import {
   Route,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import type { UserRole } from '@/types/user';
 
 const masterItems = [
   { to: '/customers', label: 'Customer Master', icon: Users, module: 'Masters' },
@@ -53,6 +51,8 @@ const dyeingItems = [
   { to: '/dyeing', label: 'Data Entry', icon: Table2, module: 'DyeingOverview' },
 ];
 
+type SidebarAccordion = 'master' | 'lab' | 'dyeing';
+
 interface SidebarProps {
   isCollapsed: boolean;
   onToggle: () => void;
@@ -61,45 +61,52 @@ interface SidebarProps {
 export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const [masterOpen, setMasterOpen] = useState(false);
-  const [labOpen, setLabOpen] = useState(false);
-  const [dyeingOpen, setDyeingOpen] = useState(false);
-  const { user, logout, hasRole, hasPermission } = useAuth();
+  const [expanded, setExpanded] = useState<SidebarAccordion | null>(null);
+  const { user, logout, hasPermission } = useAuth();
 
   const handleLogout = () => {
     logout();
     navigate('/login');
   };
 
-  // Filter nav items based on user permissions
-  const visibleDyeingItems = dyeingItems.filter(item =>
-    hasPermission('DyeingOverview', 'read')
-  );
+  const visibleDyeingItems = dyeingItems.filter(() => hasPermission('DyeingOverview', 'read'));
 
-  const visibleMasterItems = masterItems.filter(item =>
-    hasPermission(item.module as any, 'read')
-  );
+  const visibleMasterItems = masterItems.filter((item) => hasPermission(item.module, 'read'));
 
-  const visibleLabItems = labItems.filter(item =>
-    hasPermission('Lab', 'read')
-  );
+  const visibleLabItems = labItems.filter((item) => hasPermission(item.module, 'read'));
 
-  // Auto-expand menus if any sub-item is active
+  const toggleAccordion = (group: SidebarAccordion) => {
+    setExpanded((prev) => (prev === group ? null : group));
+  };
+
+  /* Sync expanded section with current route — only one group open */
   useEffect(() => {
-    if (masterItems.some(item => location.pathname === item.to)) {
-      setMasterOpen(true);
-    }
-    if (labItems.some(item => location.pathname === item.to || location.pathname.startsWith('/chemical-usage'))) {
-      setLabOpen(true);
-    }
-    if (dyeingItems.some(item => location.pathname === item.to || location.pathname.startsWith('/dyeing'))) {
-      setDyeingOpen(true);
-    }
+    const onMaster = masterItems.some((item) => location.pathname === item.to);
+    const onLab =
+      labItems.some((item) => location.pathname === item.to) ||
+      location.pathname.startsWith('/chemical-usage');
+    const onDyeing =
+      dyeingItems.some((item) => location.pathname === item.to) ||
+      location.pathname.startsWith('/dyeing');
+
+    if (onMaster) setExpanded('master');
+    else if (onLab) setExpanded('lab');
+    else if (onDyeing) setExpanded('dyeing');
+    else setExpanded(null);
   }, [location.pathname]);
+
+  const masterActive = masterItems.some((item) => location.pathname === item.to);
+  const labActive =
+    labItems.some((item) => location.pathname === item.to) || location.pathname.startsWith('/chemical-usage');
+  const dyeingActive =
+    dyeingItems.some((item) => location.pathname === item.to) || location.pathname.startsWith('/dyeing');
 
   return (
     <aside className={`sidebar ${isCollapsed ? 'collapsed' : ''}`}>
-      <div className="sidebar-logo" style={{ display: 'flex', alignItems: 'center', justifyContent: isCollapsed ? 'center' : 'space-between' }}>
+      <div
+        className="sidebar-logo"
+        style={{ display: 'flex', alignItems: 'center', justifyContent: isCollapsed ? 'center' : 'space-between' }}
+      >
         {!isCollapsed && (
           <div>
             <h1>Ganapathy Process</h1>
@@ -117,7 +124,7 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
             alignItems: 'center',
             justifyContent: 'center',
           }}
-          title={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+          title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
         >
           {isCollapsed ? <Menu size={24} /> : <ChevronLeft size={24} />}
         </button>
@@ -125,25 +132,14 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
 
       <nav className="sidebar-nav" style={{ flex: 1, overflowY: 'auto' }}>
         {hasPermission('DyeingOverview', 'read') && (
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) =>
-              `sidebar-nav-item${isActive ? ' active' : ''}`
-            }
-          >
+          <NavLink to="/" end className={({ isActive }) => `sidebar-nav-item${isActive ? ' active' : ''}`}>
             <LayoutDashboard size={20} />
             <span>Dashboard</span>
           </NavLink>
         )}
 
         {hasPermission('Orders', 'read') && (
-          <NavLink
-            to="/orders"
-            className={({ isActive }) =>
-              `sidebar-nav-item${isActive ? ' active' : ''}`
-            }
-          >
+          <NavLink to="/orders" className={({ isActive }) => `sidebar-nav-item${isActive ? ' active' : ''}`}>
             <ClipboardList size={20} />
             <span>Order</span>
           </NavLink>
@@ -152,25 +148,23 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
         {hasPermission('Enquiry', 'read') && (
           <NavLink
             to="/enquiry-management"
-            className={({ isActive }) =>
-              `sidebar-nav-item${isActive ? ' active' : ''}`
-            }
+            className={({ isActive }) => `sidebar-nav-item${isActive ? ' active' : ''}`}
           >
             <MessageSquare size={20} />
             <span>Enquiry</span>
           </NavLink>
         )}
 
-        {/* Master Dropdown */}
         {visibleMasterItems.length > 0 && (
-          <div className={`sidebar-nav-group ${masterOpen ? 'open' : ''}`}>
+          <div className={`sidebar-nav-group ${expanded === 'master' ? 'open' : ''}`}>
             <button
-              className={`sidebar-nav-item ${masterItems.some(item => location.pathname === item.to) ? 'active' : ''}`}
-              onClick={() => setMasterOpen(!masterOpen)}
+              type="button"
+              className={`sidebar-nav-item ${masterActive ? 'active' : ''}`}
+              onClick={() => toggleAccordion('master')}
             >
               <Database size={20} />
               <span>Master</span>
-              <ChevronDown size={16} className="dropdown-chevron" />
+              <ChevronDown size={16} className="dropdown-chevron" aria-hidden />
             </button>
 
             <div className="sidebar-sub-nav">
@@ -180,9 +174,7 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
                   <NavLink
                     key={item.to}
                     to={item.to}
-                    className={({ isActive }) =>
-                      `sidebar-sub-item${isActive ? ' active' : ''}`
-                    }
+                    className={({ isActive }) => `sidebar-sub-item${isActive ? ' active' : ''}`}
                   >
                     <Icon size={18} />
                     <span>{item.label}</span>
@@ -193,16 +185,16 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
           </div>
         )}
 
-        {/* Lab Dropdown */}
         {visibleLabItems.length > 0 && (
-          <div className={`sidebar-nav-group ${labOpen ? 'open' : ''}`}>
+          <div className={`sidebar-nav-group ${expanded === 'lab' ? 'open' : ''}`}>
             <button
-              className={`sidebar-nav-item ${labItems.some(item => location.pathname === item.to) ? 'active' : ''}`}
-              onClick={() => setLabOpen(!labOpen)}
+              type="button"
+              className={`sidebar-nav-item ${labActive ? 'active' : ''}`}
+              onClick={() => toggleAccordion('lab')}
             >
               <Beaker size={20} />
               <span>Process / MLR</span>
-              <ChevronDown size={16} className="dropdown-chevron" />
+              <ChevronDown size={16} className="dropdown-chevron" aria-hidden />
             </button>
 
             <div className="sidebar-sub-nav">
@@ -212,9 +204,7 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
                   <NavLink
                     key={item.to}
                     to={item.to}
-                    className={({ isActive }) =>
-                      `sidebar-sub-item${isActive ? ' active' : ''}`
-                    }
+                    className={({ isActive }) => `sidebar-sub-item${isActive ? ' active' : ''}`}
                   >
                     <Icon size={18} />
                     <span>{item.label}</span>
@@ -226,27 +216,22 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
         )}
 
         {hasPermission('RateCalculator', 'read') && (
-          <NavLink
-            to="/rate-calculator"
-            className={({ isActive }) =>
-              `sidebar-nav-item${isActive ? ' active' : ''}`
-            }
-          >
+          <NavLink to="/rate-calculator" className={({ isActive }) => `sidebar-nav-item${isActive ? ' active' : ''}`}>
             <Calculator size={20} />
             <span>Rate Calculator</span>
           </NavLink>
         )}
 
-        {/* Dyeing Unit Dropdown */}
         {visibleDyeingItems.length > 0 && (
-          <div className={`sidebar-nav-group ${dyeingOpen ? 'open' : ''}`}>
+          <div className={`sidebar-nav-group ${expanded === 'dyeing' ? 'open' : ''}`}>
             <button
-              className={`sidebar-nav-item ${dyeingItems.some(item => location.pathname === item.to) || location.pathname.startsWith('/dyeing') ? 'active' : ''}`}
-              onClick={() => setDyeingOpen(!dyeingOpen)}
+              type="button"
+              className={`sidebar-nav-item ${dyeingActive ? 'active' : ''}`}
+              onClick={() => toggleAccordion('dyeing')}
             >
               <Factory size={20} />
               <span>Production</span>
-              <ChevronDown size={16} className="dropdown-chevron" />
+              <ChevronDown size={16} className="dropdown-chevron" aria-hidden />
             </button>
 
             <div className="sidebar-sub-nav">
@@ -257,9 +242,7 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
                     key={item.to}
                     to={item.to}
                     end={item.to === '/dyeing'}
-                    className={({ isActive }) =>
-                      `sidebar-sub-item${isActive ? ' active' : ''}`
-                    }
+                    className={({ isActive }) => `sidebar-sub-item${isActive ? ' active' : ''}`}
                   >
                     <Icon size={18} />
                     <span>{item.label}</span>
@@ -288,7 +271,7 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
           onClick={handleLogout}
           className={`sidebar-logout-btn${isCollapsed ? ' sidebar-logout-btn--collapsed' : ''}`}
           style={{ marginBottom: isCollapsed ? '0.5rem' : '0' }}
-          title={isCollapsed ? "Logout" : ""}
+          title={isCollapsed ? 'Logout' : ''}
         >
           <LogOut size={isCollapsed ? 22 : 18} />
           {!isCollapsed && <span>Logout</span>}

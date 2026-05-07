@@ -12,6 +12,10 @@ import {
 import Modal from "@/components/Modal"
 import LoadingSpinner from "@/components/LoadingSpinner"
 import Header from "@/components/Header"
+import { DatePicker } from "@/components/ui/date-picker"
+import { Select } from "@/components/ui/select";
+
+
 
 export function Config() {
   const [config, setConfig] = useState<Record<string, ConfigOption[]>>({})
@@ -179,7 +183,7 @@ export function Config() {
               <span className="config-item-value">{opt.optionValue}</span>
               <div className="config-action-btns">
                 <button className="config-icon-btn edit" onClick={() => handleEdit(opt)}>
-                  <Edit size={16} className="text-blue-600" />
+                  <Edit size={16} className="text-[#118a7e]" />
                 </button>
                 <button className="config-icon-btn delete" onClick={() => handleDelete(opt.id)}>
                   <Trash2 size={16} className="text-red-600" />
@@ -217,7 +221,8 @@ export function Config() {
           <div className="form-group">
             <label className="form-label">Report Date</label>
             <div className="flex gap-4 items-center">
-              <input type="date" className="form-input flex-1" value={reportDate} onChange={e => setReportDate(e.target.value)} />
+              <DatePicker value={reportDate} onChange={setReportDate} className="flex-1" />
+
               <button
                 className="send-btn"
                 onClick={handleSendWhatsAppReport}
@@ -234,7 +239,7 @@ export function Config() {
           </div>
 
           {sendResult && (
-            <div className={`mt-4 p-4 rounded-lg text-sm ${sendResult.success ? 'bg-green-50 text-green-800 border border-green-100' : 'bg-red-50 text-red-800 border border-red-100'}`}>
+            <div className={`mt-4 p-4 rounded-lg text-sm ${sendResult.success ? 'bg-[#f1f7f6] text-[#118a7e] border border-[#93e4c1]' : 'bg-rose-50 text-rose-800 border border-rose-100'}`}>
               <strong>{sendResult.success ? 'Success!' : 'Failed!'}</strong> {sendResult.message}
             </div>
           )}
@@ -250,19 +255,29 @@ export function Config() {
           <div className="report-form-grid monthly mb-3">
             <div className="form-group">
               <label className="form-label">Year</label>
-              <select className="form-select" value={chartYear} onChange={e => setChartYear(e.target.value)}>
-                {Array.from({ length: 5 }, (_, i) => 2026 - i).map(y => <option key={y} value={y.toString()}>{y}</option>)}
-              </select>
+              <Select
+                value={chartYear}
+                onValueChange={(val) => setChartYear(String(val))}
+
+                options={Array.from({ length: 5 }, (_, i) => 2026 - i).map(y => ({ value: y.toString(), label: y.toString() }))}
+              />
+
             </div>
             <div className="form-group">
               <label className="form-label">Month</label>
-              <select className="form-select" value={chartMonth} onChange={e => setChartMonth(e.target.value)}>
-                {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
-                  <option key={m} value={m.toString()}>{new Date(2000, m - 1).toLocaleString('default', { month: 'long' })}</option>
-                ))}
-              </select>
+              <Select
+                value={chartMonth}
+                onValueChange={(val) => setChartMonth(String(val))}
+
+                options={Array.from({ length: 12 }, (_, i) => i + 1).map(m => ({
+                  value: m.toString(),
+                  label: new Date(2000, m - 1).toLocaleString('default', { month: 'long' })
+                }))}
+              />
+
             </div>
           </div>
+
 
           <div className="mb-3">
             <label className="form-label block mb-2">Select Charts to Send</label>
@@ -274,13 +289,13 @@ export function Config() {
                     <div className="relative flex items-center">
                       <input
                         type="checkbox"
-                        className="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                        className="w-5 h-5 rounded border-gray-300 text-[#118a7e] focus:ring-[#3baea0] cursor-pointer"
                         checked={selectedCharts.includes(type)}
                         onChange={() => handleChartToggle(type)}
                         disabled={selectedCharts.includes('all') && type !== 'all'}
                       />
                     </div>
-                    <span className="text-sm font-medium text-gray-700 group-hover:text-blue-600 transition-colors">{label}</span>
+                    <span className="text-sm font-medium text-gray-700 group-hover:text-[#118a7e] transition-colors">{label}</span>
                   </label>
                 )
               })}
@@ -302,7 +317,7 @@ export function Config() {
           </div>
 
           {chartSendResult && (
-            <div className={`mt-4 p-4 rounded-lg text-sm ${chartSendResult.success ? 'bg-green-50 text-green-800 border border-green-100' : 'bg-red-50 text-red-800 border border-red-100'}`}>
+            <div className={`mt-4 p-4 rounded-lg text-sm ${chartSendResult.success ? 'bg-[#f1f7f6] text-[#118a7e] border border-[#93e4c1]' : 'bg-rose-50 text-rose-800 border border-rose-100'}`}>
               <strong>{chartSendResult.success ? 'Success!' : 'Failed!'}</strong> {chartSendResult.message}
             </div>
           )}

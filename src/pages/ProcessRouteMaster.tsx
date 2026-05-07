@@ -135,31 +135,36 @@ export default function ProcessRouteMaster() {
   return (
     <>
       <Header
-        title="Ganapathy Process"
         breadcrumbs={[{ label: 'Master' }, { label: 'Process Route Master', active: true }]}
         searchPlaceholder="Filter routes..."
         onSearch={setSearchQuery}
-      />
-      <div className="page-content">
-        <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div>
-            <h1 className="page-title">Process Route Master</h1>
-            <p className="page-subtitle">Define dyeing process routes and their associated rates.</p>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        toolbarBeforeSearch={
+          <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <Route size={14} /> {totalCount} Routes
             </span>
             {!editing && !isCreating && canCreate && (
-              <button className="btn btn-primary" onClick={() => { resetForm(); setIsCreating(true); }}>
+              <button type="button" className="btn btn-primary" onClick={() => { resetForm(); setIsCreating(true); }}>
                 <Plus size={16} /> New Route
               </button>
             )}
-          </div>
-        </div>
+          </>
+        }
+      />
+      <div className="page-content">
+
 
         <div className={editing || isCreating ? "page-grid" : ""} style={editing || isCreating ? { gridTemplateColumns: '1fr 400px' } : {}}>
           <div className="table-container">
+            <div className="table-header">
+              <div>
+                <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '4px' }}>Process Routes</h3>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+                  Total {totalCount} defined process routes
+                </span>
+              </div>
+            </div>
+
             <table className="data-table">
               <thead>
                 <tr>
@@ -225,16 +230,14 @@ export default function ProcessRouteMaster() {
           {/* Create/Edit Panel */}
           {(editing || isCreating) && (
             <div className="card" style={{ position: 'sticky', top: '24px', maxHeight: 'calc(100vh - 48px)', overflowY: 'auto', padding: '24px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+              <div className="form-panel-header">
                 <div>
-                  <h3 style={{ fontSize: '20px', fontWeight: 800 }}>
-                    {editing ? 'Edit Process Route' : 'Create Process Route'}
-                  </h3>
-                  <span className="text-muted" style={{ fontSize: '12px' }}>
-                    Define route details and standard rates
-                  </span>
+                  <h3 className="form-panel-header__title">{editing ? 'Edit Process Route' : 'Create Process Route'}</h3>
+                  <span className="form-panel-header__subtitle">Define route details and standard rates</span>
                 </div>
-                <button className="action-btn" onClick={resetForm}><X size={20} /></button>
+                <button type="button" className="form-panel-header__close action-btn" onClick={resetForm} aria-label="Close panel">
+                  <X size={20} />
+                </button>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

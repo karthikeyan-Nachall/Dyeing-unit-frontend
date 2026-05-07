@@ -1,7 +1,11 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 
+import { cn } from '@/lib/utils';
+import { ChevronDown, Search, X } from 'lucide-react';
+
 export interface SelectOption {
+
   id: number;
   name: string;
   brandName?: string;
@@ -155,16 +159,18 @@ export default function SearchableItemSelect({
       {/* Trigger */}
       <button
         type="button"
-        className="sis-trigger spreadsheet-input"
+        className={cn(
+          "sis-trigger flex w-full items-center justify-between whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50",
+          "h-11 px-4 py-2.5 font-sans text-base text-slate-900 bg-slate-50/50 border-1.5 border-slate-200 rounded-lg cursor-pointer transition-all duration-[260ms] ease-out",
+          "hover:border-teal-500/40 hover:bg-white focus:border-teal-600 focus:bg-white focus:ring-4 focus:ring-teal-500/10 focus:shadow-sm",
+          isOpen && "border-teal-600 bg-white ring-4 ring-teal-500/10",
+          transparent && "bg-transparent border-none h-full px-2"
+        )}
         id={id}
         ref={triggerRef}
         onClick={() => setIsOpen(!isOpen)}
         onKeyDown={handleTriggerKeyDown}
         style={{
-          background: transparent ? 'transparent' : undefined,
-          border: transparent ? 'none' : undefined,
-          height: transparent ? '100%' : undefined,
-          padding: transparent ? '0 8px' : undefined,
           opacity: disabled ? 0.6 : undefined,
           cursor: disabled ? 'not-allowed' : undefined,
         }}
@@ -172,15 +178,16 @@ export default function SearchableItemSelect({
         title={selectedOption ? formatLabel(selectedOption) : placeholder}
       >
         {selectedOption ? (
-          <span className="sis-trigger-text">
-            <span className="sis-item-name">{selectedOption.name}</span>
+          <span className="sis-trigger-text text-left flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
+            <span className="sis-item-name font-medium">{selectedOption.name}</span>
             {selectedOption.brandName && (
-              <span className="sis-item-brand">({selectedOption.brandName})</span>
+              <span className="sis-item-brand text-slate-400 text-xs ml-2">({selectedOption.brandName})</span>
             )}
           </span>
         ) : (
-          <span className="sis-placeholder">{placeholder}</span>
+          <span className="sis-placeholder text-slate-400 text-left flex-1">{placeholder}</span>
         )}
+        <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-400 transition-transform duration-[260ms] ease-out", isOpen && "rotate-180")} />
       </button>
 
       {/* Dropdown via Portal — renders at body level to avoid overflow clipping */}

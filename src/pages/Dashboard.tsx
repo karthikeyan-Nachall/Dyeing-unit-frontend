@@ -23,9 +23,9 @@ const recentOrders = [
 ];
 
 const topCustomers = [
-  { name: 'Global Textiles', orders: 42, initial: 'G', color: 'avatar-blue' },
-  { name: 'Heritage Fabrics', orders: 38, initial: 'H', color: 'avatar-green' },
-  { name: 'Loom & Weave', orders: 25, initial: 'L', color: 'avatar-purple' },
+  { name: 'Global Textiles', orders: 42, initial: 'G', color: 'avatar-emerald' },
+  { name: 'Heritage Fabrics', orders: 38, initial: 'H', color: 'avatar-emerald' },
+  { name: 'Loom & Weave', orders: 25, initial: 'L', color: 'avatar-teal' },
 ];
 
 const mostUsedColors = [

@@ -7,6 +7,9 @@ import type { DyeMaster as DyeType, BrandMaster as BrandType } from '../types/ty
 import { formatCurrency } from '../utils/utils';
 import { Pencil, Trash2, Droplets, Plus, Info, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { Select } from "../components/ui/select";
+
+
 
 const dyeColors = ['#1565c0', '#2e7d32', '#e65100', '#7b1fa2', '#c62828', '#00838f', '#4e342e'];
 
@@ -230,16 +233,14 @@ export default function DyeMaster() {
           {/* Create/Edit Panel */}
           {(editing || isCreating) && (
             <div className="card" style={{ position: 'sticky', top: '24px', maxHeight: 'calc(100vh - 48px)', overflowY: 'auto', padding: '24px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+              <div className="form-panel-header">
                 <div>
-                  <h3 style={{ fontSize: '20px', fontWeight: 800 }}>
-                    {editing ? 'Edit Dye' : 'Create Dye'}
-                  </h3>
-                  <span className="text-muted" style={{ fontSize: '12px' }}>
-                    Configure material properties
-                  </span>
+                  <h3 className="form-panel-header__title">{editing ? 'Edit Dye' : 'Create Dye'}</h3>
+                  <span className="form-panel-header__subtitle">Configure material properties</span>
                 </div>
-                <button className="action-btn" onClick={resetForm}><X size={20} /></button>
+                <button type="button" className="form-panel-header__close action-btn" onClick={resetForm} aria-label="Close panel">
+                  <X size={20} />
+                </button>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -249,21 +250,32 @@ export default function DyeMaster() {
                 </div>
                 <div className="form-group">
                   <label className="form-label">Brand / Manufacturer</label>
-                  <select className="form-select" value={form.brandId} onChange={(e) => setForm({ ...form, brandId: e.target.value })}>
-                    <option value="">Select Brand (Optional)</option>
-                    {brands.map(b => (
-                      <option key={b.brandId} value={b.brandId}>{b.brandName}</option>
-                    ))}
-                  </select>
+                  <Select
+                    value={form.brandId}
+                    onValueChange={(val) => setForm({ ...form, brandId: String(val) })}
+
+                    placeholder="Select Brand (Optional)"
+                    options={brands.map(b => ({ value: String(b.brandId), label: b.brandName }))}
+                  />
+
                 </div>
+
                 <div className="form-row">
                   <div className="form-group">
                     <label className="form-label">Unit</label>
-                    <select className="form-select" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })}>
-                      <option value="kg">kg</option>
-                      <option value="ltr">ltr</option>
-                    </select>
+                    <Select
+                      value={form.unit}
+                      onValueChange={(val) => setForm({ ...form, unit: String(val) })}
+
+                      placeholder="Select Unit"
+                      options={[
+                        { value: 'kg', label: 'kg' },
+                        { value: 'ltr', label: 'ltr' }
+                      ]}
+                    />
+
                   </div>
+
                   <div className="form-group">
                     <label className="form-label">Base Rate (₹) <span style={{ color: 'red' }}>*</span></label>
                     <input className="form-input" type="number" placeholder="0.00" value={form.baseRate} onChange={(e) => setForm({ ...form, baseRate: e.target.value })} />

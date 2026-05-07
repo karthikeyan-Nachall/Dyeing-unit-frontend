@@ -72,12 +72,12 @@ export function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 px-4" >
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#f1f7f6] to-[#93e4c1] px-4" >
       <div className="w-full max-w-md">
         <div className="bg-white rounded-2xl shadow-xl p-10" style={{ padding: '30px' }}>
           {/* Header */}
           <div className="text-center mb-8" >
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-600 rounded-full mb-4" style={{ marginBottom: '20px' }}>
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-[#118a7e] rounded-full mb-4" style={{ marginBottom: '20px' }}>
               <LogIn className="w-8 h-8 text-white" />
             </div>
             <h1 className="text-3xl font-bold text-gray-900 mb-2" style={{ marginBottom: '20px' }}>
@@ -91,7 +91,7 @@ export function Login() {
           {/* Login Form */}
           <form onSubmit={handleSubmit} className="space-y-8">
             {error && (
-              <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+              <div className="flex items-center gap-2 p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-sm">
                 <AlertCircle className="w-4 h-4 flex-shrink-0" />
                 <span>{error}</span>
               </div>
@@ -146,7 +146,7 @@ export function Login() {
 
             <Button
               type="submit"
-              className="w-full"
+              className="w-full bg-[#118a7e] hover:bg-[#1f6f78]"
               disabled={isLoading}
               style={{ height: '35px', margin: '15px 0px' }}
             >

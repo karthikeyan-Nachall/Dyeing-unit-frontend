@@ -1,11 +1,16 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Search, Bell, Settings, Moon, Sun, User, LogOut } from 'lucide-react';
 import NotificationSidebar from './NotificationSidebar';
 import { useAuth } from '../contexts/AuthContext';
 import { enquiryService } from '../services/api';
 import { Enquiry } from '../types/types';
+import {
+  ENQUIRY_CREATED_EVENT,
+  ENQUIRY_BUMP_STORAGE_KEY,
+} from '../lib/enquiryNotificationEvents';
 
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 
 interface HeaderProps {
   title?: string;
@@ -17,6 +22,25 @@ interface HeaderProps {
   toolbarBeforeSearch?: ReactNode;
 }
 
+function mergeById(primary: Enquiry[], extras: Enquiry[]): Enquiry[] {
+  const seen = new Set<number>();
+  const out: Enquiry[] = [];
+  for (const e of [...extras, ...primary]) {
+    const id = e.id;
+    if (id == null || seen.has(id)) continue;
+    seen.add(id);
+    out.push(e);
+  }
+  return out.slice(0, 15);
+}
+
+function countUnreadSince(notifications: Enquiry[], lastReadMs: number): number {
+  return notifications.filter((n) => {
+    const t = new Date(n.createdAt || 0).getTime();
+    return t > lastReadMs;
+  }).length;
+}
+
 export default function Header({
   title = '',
   breadcrumbs = [],
@@ -25,17 +49,28 @@ export default function Header({
   showSearch = true,
   toolbarBeforeSearch,
 }: HeaderProps) {
-  const { user, logout } = useAuth();
+  const { user, logout, hasPermission } = useAuth();
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
-  
+
   const [notifications, setNotifications] = useState<Enquiry[]>([]);
-  const [hasUnread, setHasUnread] = useState(false);
+  const [optimistic, setOptimistic] = useState<Enquiry[]>([]);
   const [isDarkMode, setIsDarkMode] = useState(() => localStorage.getItem('theme') === 'dark');
 
+  const canShowEnquiryNotifications =
+    !!user && (user.role === 'admin' || hasPermission('Enquiry', 'read'));
+
+  const lastReadMs = () => {
+    const raw = localStorage.getItem('lastNotificationRead');
+    return raw ? Number(raw) : 0;
+  };
+
+  const mergedNotifications = mergeById(notifications, optimistic);
+  const unreadCount = countUnreadSince(mergedNotifications, lastReadMs());
+  const hasUnread = unreadCount > 0;
+
   useEffect(() => {
-    // Handle clicking outside the settings dropdown
     const handleClickOutside = (event: MouseEvent) => {
       if (settingsRef.current && !settingsRef.current.contains(event.target as Node)) {
         setIsSettingsOpen(false);
@@ -50,7 +85,6 @@ export default function Header({
   }, [isSettingsOpen]);
 
   useEffect(() => {
-    // Apply theme on component mount/change
     if (isDarkMode) {
       document.documentElement.setAttribute('data-theme', 'dark');
       localStorage.setItem('theme', 'dark');
@@ -60,45 +94,70 @@ export default function Header({
     }
   }, [isDarkMode]);
 
+  const fetchNotifications = useCallback(async () => {
+    if (!canShowEnquiryNotifications) return;
+
+    try {
+      const recentEnquiries = await enquiryService.getAll({
+        order: ['createdAt DESC'],
+        limit: 10,
+      });
+      console.log('[Header] enquiry notifications fetched:', recentEnquiries?.length);
+      setNotifications(recentEnquiries || []);
+    } catch (err) {
+      console.error('[Header] Failed to fetch notifications', err);
+    }
+  }, [canShowEnquiryNotifications]);
+
   useEffect(() => {
-    let interval: any;
-
-    const fetchNotifications = async () => {
-      // Only admins receive the notifications
-      if (user?.role !== 'admin') return;
-
-      try {
-        const recentEnquiries = await enquiryService.getAll({
-          order: ['createdAt DESC'],
-          limit: 10,
-        });
-
-        if (recentEnquiries.length > 0) {
-          setNotifications(recentEnquiries);
-          
-          const lastRead = localStorage.getItem('lastNotificationRead');
-          const latestEnquiryDate = new Date(recentEnquiries[0].createdAt || 0).getTime();
-          
-          if (!lastRead || latestEnquiryDate > Number(lastRead)) {
-            setHasUnread(true);
-          }
-        }
-      } catch (err) {
-        console.error('Failed to fetch notifications', err);
-      }
-    };
+    if (!canShowEnquiryNotifications) return;
 
     fetchNotifications();
-    interval = setInterval(fetchNotifications, 30000); // Poll every 30 seconds
-
+    const interval = setInterval(fetchNotifications, 30000);
     return () => clearInterval(interval);
-  }, [user]);
+  }, [canShowEnquiryNotifications, fetchNotifications]);
+
+  const onEnquiryCreated = useCallback(
+    (e: Event) => {
+      const ce = e as CustomEvent<{ enquiry?: Enquiry }>;
+      const enq = ce.detail?.enquiry;
+      if (enq && (enq.customerName || enq.email)) {
+        const withId: Enquiry = {
+          ...enq,
+          id: enq.id ?? -Date.now(),
+          createdAt: enq.createdAt || new Date().toISOString(),
+        } as Enquiry;
+        setOptimistic((prev) => [withId, ...prev].slice(0, 5));
+      }
+      fetchNotifications();
+    },
+    [fetchNotifications]
+  );
+
+  useEffect(() => {
+    if (!canShowEnquiryNotifications) return;
+
+    window.addEventListener(ENQUIRY_CREATED_EVENT, onEnquiryCreated as EventListener);
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key === ENQUIRY_BUMP_STORAGE_KEY) {
+        fetchNotifications();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(ENQUIRY_CREATED_EVENT, onEnquiryCreated as EventListener);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [canShowEnquiryNotifications, onEnquiryCreated, fetchNotifications]);
 
   const handleNotificationClick = () => {
     setIsNotificationOpen(true);
-    setHasUnread(false);
-    if (notifications.length > 0) {
-      localStorage.setItem('lastNotificationRead', new Date(notifications[0].createdAt || 0).getTime().toString());
+    setOptimistic([]);
+    if (mergedNotifications.length > 0) {
+      const latest = new Date(mergedNotifications[0].createdAt || 0).getTime();
+      localStorage.setItem('lastNotificationRead', String(latest));
+    } else {
+      localStorage.setItem('lastNotificationRead', String(Date.now()));
     }
   };
 
@@ -132,103 +191,80 @@ export default function Header({
             />
           </div>
         )}
-        <button
-          type="button"
-          className="header-icon-btn"
-          title="Notifications"
-          onClick={handleNotificationClick}
-          style={{ position: 'relative' }}
-        >
-          <Bell className={hasUnread ? 'shake-animation' : ''} />
-          {hasUnread && (
-            <span style={{
-              position: 'absolute',
-              top: '6px',
-              right: '8px',
-              width: '8px',
-              height: '8px',
-              backgroundColor: '#ef4444',
-              borderRadius: '50%',
-              border: '2px solid white'
-            }} />
-          )}
-        </button>
-        <div className="header-settings-wrapper" ref={settingsRef} style={{ position: 'relative' }}>
-          <button 
-            className="header-icon-btn" 
+        {canShowEnquiryNotifications && (
+          <button
+            type="button"
+            className="header-icon-btn"
+            title="Notifications"
+            onClick={handleNotificationClick}
+            style={{ position: 'relative' }}
+          >
+            <Bell className={hasUnread ? 'bell-shake-subtle' : ''} />
+            {unreadCount > 0 && (
+              <span className="header-notification-badge">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
+          </button>
+        )}
+
+        <div className={cn('header-settings-wrapper', isSettingsOpen && 'is-open')} ref={settingsRef}>
+          <button
+            type="button"
+            className="header-icon-btn"
             title="Settings"
             onClick={() => setIsSettingsOpen(!isSettingsOpen)}
           >
-            <Settings />
+            <Settings className={cn('header-settings-gear', isSettingsOpen && 'header-settings-gear--open')} />
           </button>
-          
+
           {isSettingsOpen && (
-            <div style={{
-              position: 'absolute',
-              top: '45px',
-              right: 0,
-              width: '200px',
-              background: 'var(--color-bg-white)',
-              border: '1px solid var(--color-border)',
-              borderRadius: '8px',
-              boxShadow: 'var(--shadow-md)',
-              zIndex: 1000,
-              padding: '8px 0',
-              display: 'flex',
-              flexDirection: 'column'
-            }}>
-              <div style={{ padding: '8px 16px', borderBottom: '1px solid var(--color-border)', marginBottom: '4px' }}>
+            <div className="header-settings-dropdown" role="menu">
+              <div className="header-settings-dropdown__user">
                 <div style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>{user?.username || 'User'}</div>
                 <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{user?.role || 'Guest'}</div>
               </div>
 
-              <button 
-                onClick={() => { setIsDarkMode(!isDarkMode); setIsSettingsOpen(false); }}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', background: 'none',
-                  border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', color: 'var(--color-text-primary)'
+              <button
+                type="button"
+                className="header-settings-dropdown__action"
+                onClick={() => {
+                  setIsDarkMode(!isDarkMode);
+                  setIsSettingsOpen(false);
                 }}
-                onMouseOver={(e) => e.currentTarget.style.backgroundColor = 'var(--color-bg)'}
-                onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
               >
                 {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
-                <span style={{ fontSize: '13px', fontWeight: 500 }}>{isDarkMode ? 'Light Mode' : 'Dark Mode'}</span>
+                <span>{isDarkMode ? 'Light Mode' : 'Dark Mode'}</span>
               </button>
 
-              <button 
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', background: 'none',
-                  border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', color: 'var(--color-text-primary)'
-                }}
-                onMouseOver={(e) => e.currentTarget.style.backgroundColor = 'var(--color-bg)'}
-                onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-              >
+              <button type="button" className="header-settings-dropdown__action">
                 <User size={16} />
-                <span style={{ fontSize: '13px', fontWeight: 500 }}>My Profile</span>
+                <span>My Profile</span>
               </button>
 
-              <button 
-                onClick={() => { logout(); setIsSettingsOpen(false); }}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', background: 'none',
-                  border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', color: 'var(--color-error)'
+              <button
+                type="button"
+                className="header-settings-dropdown__action header-settings-dropdown__action--danger"
+                onClick={() => {
+                  logout();
+                  setIsSettingsOpen(false);
                 }}
-                onMouseOver={(e) => e.currentTarget.style.backgroundColor = 'var(--color-error-bg)'}
-                onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
               >
                 <LogOut size={16} />
-                <span style={{ fontSize: '13px', fontWeight: 500 }}>Logout</span>
+                <span>Logout</span>
               </button>
             </div>
           )}
         </div>
       </div>
 
-      <NotificationSidebar 
-        isOpen={isNotificationOpen} 
-        onClose={() => setIsNotificationOpen(false)} 
-        notifications={notifications} 
-      />
+      {canShowEnquiryNotifications && (
+        <NotificationSidebar
+          isOpen={isNotificationOpen}
+          onClose={() => setIsNotificationOpen(false)}
+          notifications={mergedNotifications}
+        />
+      )}
     </header>
   );
 }
