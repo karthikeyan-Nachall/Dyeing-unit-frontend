@@ -16,6 +16,7 @@ import LightSourceMaster from './pages/LightSourceMaster';
 import { UserManagement } from './pages/UserManagement';
 import ProcessRouteMaster from './pages/ProcessRouteMaster';
 import FinishRouteMaster from './pages/FinishRouteMaster';
+import CustomDashboard from './pages/CustomDashboard';
 
 import { ProtectedRoute } from './components/ProtectedRoute';
 import EnquiryManagement from './pages/EnquiryManagement';
@@ -49,6 +50,7 @@ function MainLayout() {
           <Route path="/rate-calculator" element={<ProtectedRoute module="RateCalculator" action="read"><RateCalculator /></ProtectedRoute>} />
           <Route path="/user-management" element={<ProtectedRoute module="User" action="read"><UserManagement /></ProtectedRoute>} />
           <Route path="/enquiry-management" element={<ProtectedRoute module="Enquiry" action="read"><EnquiryManagement /></ProtectedRoute>} />
+          <Route path="/custom-dashboard" element={<ProtectedRoute module="DyeingOverview" action="read"><CustomDashboard /></ProtectedRoute>} />
           <Route path="/dyeing/*" element={<DyeingApp />} />
         </Routes>
       </main>

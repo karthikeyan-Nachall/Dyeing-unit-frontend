@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
+  PieChart,
   Users,
   ClipboardList,
   FlaskConical,
@@ -135,6 +136,16 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
           <NavLink to="/" end className={({ isActive }) => `sidebar-nav-item${isActive ? ' active' : ''}`}>
             <LayoutDashboard size={20} />
             <span>Dashboard</span>
+          </NavLink>
+        )}
+
+        {hasPermission('DyeingOverview', 'read') && (
+          <NavLink
+            to="/custom-dashboard"
+            className={({ isActive }) => `sidebar-nav-item${isActive ? ' active' : ''}`}
+          >
+            <PieChart size={20} />
+            <span>Custom Dashboard</span>
           </NavLink>
         )}
 

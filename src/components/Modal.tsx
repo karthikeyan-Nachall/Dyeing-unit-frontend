@@ -10,6 +10,8 @@ interface ModalProps {
   icon?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
+  overlayClassName?: string;
+  contentClassName?: string;
 }
 
 export default function Modal({
@@ -21,12 +23,21 @@ export default function Modal({
   icon,
   children,
   footer,
+  overlayClassName,
+  contentClassName,
 }: ModalProps) {
   if (!isOpen) return null;
 
+  const overlayClass = ['modal-overlay', overlayClassName].filter(Boolean).join(' ');
+  const contentClass = ['modal-content', contentClassName].filter(Boolean).join(' ');
+
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()} style={width ? { maxWidth: width } : {}}>
+    <div className={overlayClass} onClick={onClose}>
+      <div
+        className={contentClass}
+        onClick={(e) => e.stopPropagation()}
+        style={width ? { maxWidth: width } : {}}
+      >
         <div className="modal-header">
           <div className="modal-header-leading">
             {icon ? <span className="modal-header-icon">{icon}</span> : null}

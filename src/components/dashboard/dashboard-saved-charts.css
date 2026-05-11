@@ -1,0 +1,915 @@
+.db-saved-charts-section {
+  margin-bottom: 28px;
+  /* Saved-chart text palette — override on a parent to restyle */
+  --db-saved-chart-heading-color: var(--color-text-secondary, #475569);
+  --db-saved-chart-muted-color: var(--color-text-muted, #64748b);
+  --db-saved-chart-strong-color: var(--color-text-primary, #0f172a);
+}
+
+.db-saved-charts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.db-saved-charts-meta {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: var(--db-saved-chart-muted-color, var(--color-text-muted, #64748b));
+}
+
+.db-saved-chart-warning {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  color: var(--db-saved-chart-heading-color, var(--color-text-secondary, #475569));
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+}
+
+.db-saved-charts-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  align-content: start;
+  /* Row height = max of items; start alignment avoids stretched cards. */
+  align-items: start;
+  grid-auto-rows: min-content;
+}
+
+@media (min-width: 768px) {
+  .db-saved-charts-grid {
+    gap: 18px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .db-saved-charts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+/* Pending/error tiles keep a card chrome; live chart tiles stay flush — saved HTML is transparent, chrome was duplicated here. */
+.db-saved-chart-card {
+  position: relative;
+}
+
+.db-saved-chart-card--chart {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: visible;
+  padding: 0;
+  width: 100%;
+  min-width: 0;
+  height: fit-content;
+}
+
+.db-saved-chart-card--pending {
+  background: var(--color-bg-card, #fff);
+  border: 1px solid var(--color-border-light, #e2e8f0);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+  min-height: 100px;
+  padding: 12px 14px 14px;
+}
+
+.db-saved-chart-chart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  min-height: 36px;
+}
+
+.db-saved-chart-card--chart .db-saved-chart-chart-header {
+  padding: 2px 2px 8px;
+  margin-bottom: 8px;
+}
+
+.db-saved-chart-heading {
+  position: relative;
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0 4px 14px;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.38;
+  letter-spacing: -0.022em;
+  color: var(--db-saved-chart-heading-color, var(--color-text-secondary, #475569));
+  text-wrap: balance;
+  -webkit-font-smoothing: antialiased;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.db-saved-chart-heading::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.4em;
+  bottom: 0.4em;
+  width: 3px;
+  border-radius: 3px;
+  background: linear-gradient(
+    180deg,
+    var(--app-primary-hex, #118a7e) 0%,
+    #14b8a6 100%
+  );
+  box-shadow: 0 1px 3px rgba(17, 138, 126, 0.25);
+}
+
+.db-saved-chart-card--pending .db-saved-chart-heading {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+@media (max-width: 640px) {
+  .db-saved-chart-heading {
+    font-size: 0.875rem;
+    padding-left: 12px;
+    letter-spacing: -0.018em;
+  }
+
+  .db-saved-chart-heading::before {
+    width: 2.5px;
+    top: 0.35em;
+    bottom: 0.35em;
+  }
+}
+
+.db-saved-chart-chart-header .db-saved-chart-dismiss {
+  flex-shrink: 0;
+}
+
+.db-saved-chart-header-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  transition: opacity 0.2s ease;
+}
+
+/* Fine-pointer devices: reveal edit/delete only on card hover or keyboard focus in header */
+@media (hover: hover) and (pointer: fine) {
+  .db-saved-chart-card .db-saved-chart-header-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .db-saved-chart-card:hover .db-saved-chart-header-actions,
+  .db-saved-chart-chart-header:focus-within .db-saved-chart-header-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.db-saved-chart-rename-btn,
+.db-saved-chart-dismiss {
+  position: relative;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition:
+    color 0.18s ease,
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.14s ease;
+}
+
+.db-saved-chart-rename-btn svg,
+.db-saved-chart-dismiss svg {
+  flex-shrink: 0;
+}
+
+.db-saved-chart-refresh-spin {
+  animation: db-saved-chart-spin 0.9s linear infinite;
+}
+
+@keyframes db-saved-chart-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-saved-chart-refresh-spin {
+    animation-duration: 2.4s;
+  }
+}
+
+/* Section-level toolbar (Refresh-all button) sits above the saved-charts grid */
+.db-saved-charts-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+/*
+ * Optional leading slot (e.g. the Custom Dashboard's Charts/Tables tab switcher).
+ * Anchored to the left of the row; auto-margin pushes the action buttons to the right.
+ */
+.db-saved-charts-toolbar-leading {
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+}
+
+.db-saved-charts-refresh-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border: 1px solid rgba(17, 138, 126, 0.32);
+  border-radius: 9999px;
+  background: rgba(17, 138, 126, 0.1);
+  color: var(--app-primary-hex, #118a7e);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow:
+    0 1px 2px rgba(17, 138, 126, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition:
+    color 0.18s ease,
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.14s ease;
+}
+
+.db-saved-charts-refresh-all svg {
+  flex-shrink: 0;
+}
+
+.db-saved-charts-refresh-all:hover:not(:disabled) {
+  color: #0f766e;
+  background: rgba(17, 138, 126, 0.18);
+  border-color: rgba(17, 138, 126, 0.5);
+  box-shadow:
+    0 2px 8px rgba(17, 138, 126, 0.18),
+    0 0 0 1px rgba(17, 138, 126, 0.12);
+}
+
+.db-saved-charts-refresh-all:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.db-saved-charts-refresh-all:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.db-saved-charts-refresh-all:focus-visible {
+  outline: 2px solid var(--app-primary-hex, #118a7e);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-saved-charts-refresh-all {
+    transition-duration: 0.01ms;
+  }
+
+  .db-saved-charts-refresh-all:active {
+    transform: none;
+  }
+}
+
+.db-saved-chart-rename-btn {
+  color: var(--app-primary-hex, #118a7e);
+  background: rgba(17, 138, 126, 0.12);
+  border-color: rgba(17, 138, 126, 0.32);
+  box-shadow:
+    0 1px 2px rgba(17, 138, 126, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.db-saved-chart-rename-btn:hover {
+  color: #0f766e;
+  background: rgba(17, 138, 126, 0.2);
+  border-color: rgba(17, 138, 126, 0.48);
+  box-shadow:
+    0 2px 8px rgba(17, 138, 126, 0.18),
+    0 0 0 1px rgba(17, 138, 126, 0.1);
+}
+
+.db-saved-chart-dismiss {
+  color: #dc2626;
+  background: rgba(254, 226, 226, 0.55);
+  border-color: rgba(252, 165, 165, 0.65);
+  box-shadow:
+    0 1px 2px rgba(185, 28, 28, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.db-saved-chart-dismiss:hover {
+  color: #b91c1c;
+  background: rgba(254, 202, 202, 0.75);
+  border-color: rgba(248, 113, 113, 0.85);
+  box-shadow:
+    0 2px 10px rgba(185, 28, 28, 0.18),
+    0 0 0 1px rgba(248, 113, 113, 0.15);
+}
+
+.db-saved-chart-rename-btn:active,
+.db-saved-chart-dismiss:active {
+  transform: scale(0.94);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-saved-chart-header-actions {
+    transition-duration: 0.01ms;
+  }
+
+  .db-saved-chart-rename-btn,
+  .db-saved-chart-dismiss {
+    transition-duration: 0.01ms;
+  }
+
+  .db-saved-chart-rename-btn:active,
+  .db-saved-chart-dismiss:active {
+    transform: none;
+  }
+}
+
+.db-saved-chart-rename-btn:focus-visible,
+.db-saved-chart-dismiss:focus-visible {
+  outline: 2px solid var(--app-primary-hex, #118a7e);
+  outline-offset: 2px;
+}
+
+.db-saved-chart-dismiss:focus-visible {
+  outline-color: #b91c1c;
+}
+
+.db-saved-chart-rename-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.db-saved-chart-rename-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border-light, #e2e8f0);
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--db-saved-chart-strong-color, var(--color-text-primary, #0f172a));
+  background: var(--color-bg-card, #fff);
+}
+
+.db-saved-chart-rename-input:focus {
+  outline: none;
+  border-color: var(--app-primary-hex, #118a7e);
+  box-shadow: 0 0 0 2px rgba(17, 138, 126, 0.2);
+}
+
+.db-saved-chart-rename-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.db-saved-chart-rename-save,
+.db-saved-chart-rename-cancel {
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.db-saved-chart-rename-save {
+  background: var(--app-primary-hex, #118a7e);
+  color: #fff;
+  border-color: var(--app-primary-hex, #118a7e);
+}
+
+.db-saved-chart-rename-save:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.db-saved-chart-rename-save:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.db-saved-chart-rename-cancel {
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--db-saved-chart-muted-color, var(--color-text-muted, #64748b));
+  border-color: var(--color-border-light, #e2e8f0);
+}
+
+.db-saved-chart-rename-cancel:hover:not(:disabled) {
+  background: #fff;
+  color: var(--db-saved-chart-strong-color, var(--color-text-primary, #0f172a));
+}
+
+.db-saved-chart-iframe-shell {
+  container-type: inline-size;
+  container-name: saved-chart;
+  width: 100%;
+  min-width: 0;
+  line-height: 0;
+  height: fit-content;
+}
+
+/*
+ * Width fills the grid cell. Height comes from JS (content `.sf-chart-fit` inside srcDoc) so the frame
+ * hugs the chart instead of a fixed 16:10 box that left empty space below scaled charts.
+ */
+.db-saved-chart-frame {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 120px;
+  max-height: min(72vh, 720px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  vertical-align: top;
+  overflow: hidden;
+}
+
+.db-saved-chart-error {
+  padding: 16px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  color: #b91c1c;
+  -webkit-font-smoothing: antialiased;
+}
+
+.db-saved-chart-hint {
+  padding: 14px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  color: var(--db-saved-chart-muted-color, var(--color-text-muted, #64748b));
+  font-style: italic;
+  -webkit-font-smoothing: antialiased;
+}
+
+.db-saved-chart-stale {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  color: #92400e;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-radius: 8px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* In-place drill bar on a saved chart card (matches the chat assistant's). */
+.db-saved-chart-drill-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  margin: 0 0 8px;
+  border: 1px solid var(--color-border-light, #e2e8f0);
+  border-radius: 8px;
+  background: rgba(17, 138, 126, 0.05);
+}
+
+.db-saved-chart-drill-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--color-border-light, #cbd5e1);
+  border-radius: 6px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--db-saved-chart-strong-color, var(--color-text-primary, #0f172a));
+  cursor: pointer;
+}
+
+.db-saved-chart-drill-back:hover {
+  border-color: var(--app-primary-hex, #118a7e);
+  color: var(--app-primary-hex, #118a7e);
+}
+
+.db-saved-chart-drill-back:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.db-saved-chart-drill-crumbs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--db-saved-chart-muted-color, var(--color-text-muted, #64748b));
+  min-width: 0;
+}
+
+.db-saved-chart-drill-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.db-saved-chart-drill-crumb:last-child {
+  color: var(--db-saved-chart-strong-color, var(--color-text-primary, #0f172a));
+  font-weight: 600;
+}
+
+/* Delete confirmation — compact card, light header (differs from default teal modal shell) */
+.db-saved-chart-delete-modal-overlay {
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(10px);
+}
+
+.db-saved-chart-delete-modal.modal-content {
+  width: min(400px, calc(100vw - 32px));
+  max-width: 400px;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow:
+    0 24px 48px -12px rgba(15, 23, 42, 0.28),
+    0 0 0 1px rgba(15, 23, 42, 0.06);
+  border-top: 4px solid #f87171;
+}
+
+.db-saved-chart-delete-modal .modal-header {
+  align-items: flex-start;
+  padding: 20px 18px 16px;
+  background: linear-gradient(180deg, #fef2f2 0%, #ffffff 55%);
+  color: var(--db-saved-chart-strong-color, var(--color-text-primary, #0f172a));
+  border-bottom: 1px solid #fecaca;
+  border-radius: 0;
+}
+
+.db-saved-chart-delete-modal .modal-header-leading {
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.db-saved-chart-delete-modal .modal-header-icon {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: rgba(248, 113, 113, 0.18);
+}
+
+.db-saved-chart-delete-modal .modal-header-icon svg {
+  color: #b91c1c !important;
+  stroke: #b91c1c !important;
+}
+
+.db-saved-chart-delete-modal .modal-header .modal-title {
+  color: var(--db-saved-chart-strong-color, var(--color-text-primary, #0f172a));
+  font-size: 1.0625rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.28;
+  text-wrap: balance;
+  -webkit-font-smoothing: antialiased;
+}
+
+.db-saved-chart-delete-modal .modal-header .modal-subtitle {
+  margin-top: 8px;
+  color: var(--db-saved-chart-heading-color, var(--color-text-secondary, #475569));
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+  -webkit-font-smoothing: antialiased;
+}
+
+.db-saved-chart-delete-modal .modal-close {
+  color: var(--db-saved-chart-muted-color, var(--color-text-muted, #64748b));
+  margin-top: -4px;
+}
+
+.db-saved-chart-delete-modal .modal-close:hover {
+  background: rgba(15, 23, 42, 0.07);
+  color: var(--db-saved-chart-strong-color, var(--color-text-primary, #0f172a));
+}
+
+.db-saved-chart-delete-modal .modal-close svg {
+  stroke: currentColor;
+}
+
+.db-saved-chart-delete-modal .modal-body {
+  padding: 14px 20px 6px;
+  background: #fff;
+}
+
+.db-saved-chart-delete-modal .modal-footer {
+  padding: 14px 20px 18px;
+  margin: 0;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+}
+
+.db-saved-chart-delete-modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.db-saved-chart-delete-modal-body {
+  margin: 0;
+  padding: 11px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.015em;
+  color: #92400e;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-radius: 10px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ───────────── Rearrange / Reorder mode ───────────── */
+
+/* Toolbar — shared button shell so the rearrange button and reorder action buttons sit flush. */
+.db-saved-charts-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border: 1px solid var(--color-border-light, #cbd5e1);
+  border-radius: 9999px;
+  background: #fff;
+  color: var(--color-text-primary, #0f172a);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  transition:
+    color 0.18s ease,
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.14s ease;
+}
+
+.db-saved-charts-toolbar-btn svg {
+  flex-shrink: 0;
+}
+
+.db-saved-charts-toolbar-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.db-saved-charts-toolbar-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.db-saved-charts-toolbar-btn:focus-visible {
+  outline: 2px solid var(--app-primary-hex, #118a7e);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-saved-charts-toolbar-btn {
+    transition-duration: 0.01ms;
+  }
+
+  .db-saved-charts-toolbar-btn:active {
+    transform: none;
+  }
+}
+
+.db-saved-charts-toolbar-btn-rearrange {
+  border-color: rgba(99, 102, 241, 0.32);
+  background: rgba(99, 102, 241, 0.08);
+  color: #4338ca;
+}
+
+.db-saved-charts-toolbar-btn-rearrange:hover:not(:disabled) {
+  background: rgba(99, 102, 241, 0.16);
+  border-color: rgba(99, 102, 241, 0.5);
+  color: #3730a3;
+  box-shadow:
+    0 2px 8px rgba(67, 56, 202, 0.18),
+    0 0 0 1px rgba(99, 102, 241, 0.12);
+}
+
+.db-saved-charts-toolbar-btn-cancel {
+  background: #fff;
+  border-color: var(--color-border-light, #cbd5e1);
+  color: var(--color-text-secondary, #475569);
+}
+
+.db-saved-charts-toolbar-btn-cancel:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: var(--color-text-primary, #0f172a);
+}
+
+.db-saved-charts-toolbar-btn-save {
+  background: var(--app-primary-hex, #118a7e);
+  border-color: var(--app-primary-hex, #118a7e);
+  color: #fff;
+  box-shadow:
+    0 2px 6px rgba(17, 138, 126, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.db-saved-charts-toolbar-btn-save:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow:
+    0 4px 12px rgba(17, 138, 126, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* Reorder hint pushes the action buttons to the right via the toolbar's flex layout. */
+.db-saved-charts-toolbar-hint {
+  margin-right: auto;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  color: var(--db-saved-chart-strong-color, var(--color-text-primary, #0f172a));
+  background: rgba(99, 102, 241, 0.08);
+  border: 1px solid rgba(99, 102, 241, 0.22);
+  border-radius: 9999px;
+}
+
+.db-saved-charts-toolbar-hint strong {
+  color: #3730a3;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .db-saved-charts-toolbar {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .db-saved-charts-toolbar-hint {
+    flex-basis: 100%;
+    text-align: center;
+    margin-right: 0;
+  }
+}
+
+.db-saved-charts-reorder-error {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  background: rgba(254, 226, 226, 0.55);
+  border-radius: 10px;
+}
+
+/* While rearranging: muted backdrop + pause hover-only header actions on every card. */
+.db-saved-charts-section--reorder .db-saved-charts-grid {
+  padding: 6px;
+  background: linear-gradient(
+    180deg,
+    rgba(99, 102, 241, 0.05) 0%,
+    rgba(99, 102, 241, 0.02) 100%
+  );
+  border: 1px dashed rgba(99, 102, 241, 0.3);
+  border-radius: 14px;
+}
+
+.db-saved-charts-section--reorder .db-saved-chart-header-actions {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Per-card reorder bar (handle + position indicator + up/down). */
+.db-saved-chart-card--reorder {
+  position: relative;
+  padding: 8px;
+  background: var(--color-bg-card, #fff);
+  border: 1px solid var(--color-border-light, #e2e8f0);
+  border-radius: 14px;
+  box-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.06),
+    0 8px 22px -16px rgba(15, 23, 42, 0.18);
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    border-color 0.18s ease,
+    opacity 0.18s ease;
+}
+
+.db-saved-chart-card--reorder:hover:not(.db-saved-chart-card--dragging) {
+  border-color: rgba(99, 102, 241, 0.4);
+  box-shadow:
+    0 4px 12px rgba(15, 23, 42, 0.08),
+    0 14px 32px -18px rgba(67, 56, 202, 0.28);
+}
+
+.db-saved-chart-card--reorder.db-saved-chart-card--chart {
+  background: var(--color-bg-card, #fff);
+  overflow: hidden;
+}
+
+.db-saved-chart-card--dragging {
+  opacity: 0.55;
+  transform: scale(0.985);
+  border-style: dashed !important;
+  border-color: rgba(99, 102, 241, 0.55) !important;
+  box-shadow: 0 16px 32px -18px rgba(67, 56, 202, 0.45) !important;
+  cursor: grabbing;
+}
+
+.db-saved-chart-card--drop-above {
+  box-shadow:
+    inset 0 4px 0 0 var(--app-primary-hex, #118a7e),
+    0 4px 12px rgba(15, 23, 42, 0.08);
+  border-color: rgba(17, 138, 126, 0.45) !important;
+}
+
+.db-saved-chart-card--drop-below {
+  box-shadow:
+    inset 0 -4px 0 0 var(--app-primary-hex, #118a7e),
+    0 4px 12px rgba(15, 23, 42, 0.08);
+  border-color: rgba(17, 138, 126, 0.45) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-saved-chart-card--reorder {
+    transition-duration: 0.01ms;
+  }
+}
+
+/*
+ * Transparent overlay sitting on top of the iframe while reordering. Without it the iframe
+ * captures pointer events (and HTML5 drag would never fire on the parent article).
+ */
+.db-saved-chart-reorder-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: grab;
+  z-index: 5;
+}
+
+.db-saved-chart-card--dragging .db-saved-chart-reorder-overlay {
+  cursor: grabbing;
+}

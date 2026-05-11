@@ -50,6 +50,7 @@ import { fetchEntries, type DyeingEntry } from "@/services/dyeingApi"
 import StatCard from "@/components/StatCard"
 import LoadingSpinner from "@/components/LoadingSpinner"
 import Header from "@/components/Header"
+import DyeingDashboardChartAssistant from "@/components/dashboard/DyeingDashboardChartAssistant"
 import { enquiryService } from "@/services/api"
 
 // Color palette for charts
@@ -451,7 +452,6 @@ export function Dashboard() {
       <div className="page-content page-content--dyeing-dashboard">
         {/* Unified Dashboard Container */}
         <div className="dashboard-wrapper">
-
           {/* Enquiry Stats Grid */}
           <div className="stat-cards-grid" style={{ marginBottom: '24px' }}>
             <StatCard
@@ -794,6 +794,7 @@ export function Dashboard() {
           )}
         </div>
       </div>
+      <DyeingDashboardChartAssistant />
     </div>
   )
 }

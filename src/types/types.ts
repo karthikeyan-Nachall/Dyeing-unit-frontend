@@ -254,6 +254,37 @@ export interface EnquiryItem {
   finishRoutes?: FinishRoute[];
 }
 
+/** Persisted smart chart from chat assistant (live HTML via smart_charts `/render-chart`). */
+export interface DashboardSavedSmartChart {
+  id?: string;
+  title: string;
+  chartType: string;
+  xKey: string;
+  yKey: string;
+  sqlQuery: string;
+  chartThemeJson?: string;
+  documentCss?: string;
+  chartHtmlSnapshot?: string;
+  chartPreset?: string;
+  chartRenderSpecJson?: string;
+  drillDownJson?: string;
+  displayOrder?: number | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/** Data table the user pinned from the dashboard chat assistant. */
+export interface DashboardSavedSmartTable {
+  /** UUID v4 minted by the backend on `create`. See {@link DashboardSavedSmartChart.id}. */
+  id?: string;
+  title: string;
+  sqlQuery: string;
+  rowCount?: number;
+  displayOrder?: number | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export const ENQUIRY_PRIORITY = {
   0: 'Very Low',
   1: 'Low',

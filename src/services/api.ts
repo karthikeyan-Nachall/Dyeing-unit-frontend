@@ -19,6 +19,8 @@ import type {
   Enquiry,
   ProcessRoute,
   FinishRoute,
+  DashboardSavedSmartChart,
+  DashboardSavedSmartTable,
 } from '../types/types';
 
 /* ───────────── Axios Instance ───────────── */
@@ -51,7 +53,7 @@ api.interceptors.response.use(
 );
 
 /* ───────────── Generic CRUD Factory ───────────── */
-function createCrudService<T>(basePath: string) {
+function createCrudService<T, Id extends string | number = number>(basePath: string) {
   return {
     getAll: async (filter?: object): Promise<T[]> => {
       const params = filter ? { filter: JSON.stringify(filter) } : {};
@@ -59,7 +61,7 @@ function createCrudService<T>(basePath: string) {
       return data;
     },
 
-    getById: async (id: number, filter?: object): Promise<T> => {
+    getById: async (id: Id, filter?: object): Promise<T> => {
       const params = filter ? { filter: JSON.stringify(filter) } : {};
       const { data } = await api.get<T>(`${basePath}/${id}`, { params });
       return data;
@@ -76,15 +78,15 @@ function createCrudService<T>(basePath: string) {
       return data;
     },
 
-    update: async (id: number, body: Partial<T>): Promise<void> => {
+    update: async (id: Id, body: Partial<T>): Promise<void> => {
       await api.put(`${basePath}/${id}`, body);
     },
 
-    patch: async (id: number, body: Partial<T>): Promise<void> => {
+    patch: async (id: Id, body: Partial<T>): Promise<void> => {
       await api.patch(`${basePath}/${id}`, body);
     },
 
-    delete: async (id: number): Promise<void> => {
+    delete: async (id: Id): Promise<void> => {
       await api.delete(`${basePath}/${id}`);
     },
   };
@@ -174,6 +176,26 @@ export const userService = {
 export const enquiryService = {
   ...createCrudService<Enquiry>('/api/enquiries'),
   // Add any custom enquiry methods here
+};
+
+export const dashboardSavedSmartChartsService = {
+  ...createCrudService<DashboardSavedSmartChart, string>(
+    '/api/dashboard-saved-smart-charts',
+  ),
+  /** Persist a manual rearrangement: backend assigns sequential displayOrder by array index. */
+  reorder: async (orderedIds: string[]): Promise<void> => {
+    await api.post('/api/dashboard-saved-smart-charts/reorder', { orderedIds });
+  },
+};
+
+export const dashboardSavedSmartTablesService = {
+  ...createCrudService<DashboardSavedSmartTable, string>(
+    '/api/dashboard-saved-smart-tables',
+  ),
+  /** Persist a manual rearrangement: backend assigns sequential displayOrder by array index. */
+  reorder: async (orderedIds: string[]): Promise<void> => {
+    await api.post('/api/dashboard-saved-smart-tables/reorder', { orderedIds });
+  },
 };
 
 export default api;
