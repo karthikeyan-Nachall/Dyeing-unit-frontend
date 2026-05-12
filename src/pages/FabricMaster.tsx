@@ -132,7 +132,7 @@ export default function FabricMaster() {
         breadcrumbs={[{ label: 'Master' }, { label: 'Fabric Master', active: true }]}
         searchPlaceholder="Filter fabrics..."
         onSearch={setSearchQuery}
-        toolbarBeforeSearch={
+        actions={
           <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <Layers size={14} /> {totalCount} Fabrics

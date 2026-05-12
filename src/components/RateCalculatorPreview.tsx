@@ -26,6 +26,7 @@ interface RateCalculatorPreviewProps {
   totalChemicalCost: number;
   totalDyeCost: number;
   grandTotal: number;
+  fabricName?: string;
 }
 
 export default function RateCalculatorPreview({
@@ -36,18 +37,12 @@ export default function RateCalculatorPreview({
   totalChemicalCost,
   totalDyeCost,
   grandTotal,
+  fabricName,
 }: RateCalculatorPreviewProps) {
   return (
     <div style={{ padding: '24px', background: '#fff', maxWidth: '900px', margin: '0 auto', fontSize: '13px' }}>
 
       {/* Header Info */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '24px', paddingBottom: '16px', borderBottom: '2px solid #1a3a6b' }}>
-        <div>
-          <h2 style={{ fontSize: '20px', color: '#1a3a6b', margin: '0 0 8px 0' }}>Rate Calculation Recipe</h2>
-          <p style={{ margin: '4px 0', color: '#475569' }}><strong>Customer:</strong> {customerName || 'N/A'}</p>
-          <p style={{ margin: '4px 0', color: '#475569' }}><strong>Color / MLR:</strong> {colorName || labCode || 'N/A'}</p>
-        </div>
-      </div>
 
       {/* Grid Layout */}
       <div style={{ overflowX: 'auto' }}>

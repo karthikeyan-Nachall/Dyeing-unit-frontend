@@ -145,7 +145,7 @@ export default function DyeMaster() {
         breadcrumbs={[{ label: 'Master' }, { label: 'Dye Master', active: true }]}
         searchPlaceholder="Filter dyes..."
         onSearch={setSearchQuery}
-        toolbarBeforeSearch={
+        actions={
           <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <Droplets size={14} /> {totalCount} Items

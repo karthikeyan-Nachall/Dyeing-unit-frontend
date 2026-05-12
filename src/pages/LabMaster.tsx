@@ -140,7 +140,7 @@ export default function LabMasterPage() {
         breadcrumbs={[{ label: 'Master' }, { label: 'Lab Master', active: true }]}
         searchPlaceholder="Filter labs..."
         onSearch={setSearchQuery}
-        toolbarBeforeSearch={
+        actions={
           <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <TestTubes size={14} /> {totalCount} Labs

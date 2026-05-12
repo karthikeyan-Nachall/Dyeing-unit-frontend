@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, Fragment } from 'react';
 import Header from '../components/Header';
-import Modal from '../components/Modal';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useToast } from '../components/Toast';
 import { Select } from "../components/ui/select";
+import { DatePicker } from "../components/ui/date-picker";
 
 import {
   enquiryService,
@@ -29,14 +29,24 @@ import {
 import {
   Plus, Pencil, Trash2, Search, Filter,
   Users, Mail, Phone, Calendar, Clock,
-  UserCheck, AlertCircle, ChevronLeft, ChevronRight,
-  ExternalLink, X, Building2, MapPin, Scale, Info, Layers, Palette, Route, User as UserIcon, MessageSquare,
-  Check
+  UserCheck, AlertCircle, ChevronLeft, ChevronRight,ChevronDown,
+  ExternalLink, X, Building2, MapPin, Scale, Info, Layers, Route, User as UserIcon, MessageSquare,
+  Check,
+  Settings,
+  Truck,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { emitEnquiryCreated } from '../lib/enquiryNotificationEvents';
 
+import EnquiryLineItemsNestedTable from '../components/EnquiryLineItemsNestedTable';
+
 const PAGE_SIZE = 8;
+
+const LOT_LINE_OPTIONS = [
+  { value: 'Lot Not Received', label: 'Lot Not Received' },
+  { value: 'Lot In', label: 'Lot In' },
+  { value: 'Lot Out', label: 'Lot Out' },
+];
 
 // Add custom styles for the requirement hover popover
 const hoverStyles = `
@@ -79,7 +89,7 @@ export default function EnquiryManagement() {
   const [searchQuery, setSearchQuery] = useState('');
 
   /* Enquiry Form State */
-  const [editingEnquiry, setEditingEnquiry] = useState<Enquiry | null>({} as Enquiry);
+  const [editingEnquiry, setEditingEnquiry] = useState<Enquiry | null>(null);
   const [form, setForm] = useState<Partial<Enquiry>>({
     customerName: '',
     email: '',
@@ -88,12 +98,17 @@ export default function EnquiryManagement() {
     companyAddress: '',
     weight: undefined,
     priority: 1,
-    status: 1,
+    status: 0,
     fabricId: undefined,
     lightSourceId: undefined,
     reason: '',
     followUpDate: '',
     remarks: '',
+    finishingDA: '',
+    finishingGSM: undefined,
+    dcNo: '',
+    dcDate: '',
+    expectedDeliveryDate: '',
     items: []
   });
 
@@ -102,17 +117,23 @@ export default function EnquiryManagement() {
   const [nameSuggestions, setNameSuggestions] = useState<any[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [activeColumn, setActiveColumn] = useState<string | null>(null);
+  const [restrictedMode, setRestrictedMode] = useState(false);
+  const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
+  const [assignableUsers, setAssignableUsers] = useState<Array<{ id: number; username: string }>>([]);
+  const [itemsCollapsed, setItemsCollapsed] = useState(false);
+  const [expandedItemIdx, setExpandedItemIdx] = useState<number | null>(null);
 
   /* Load Masters */
   const loadMasters = useCallback(async () => {
     try {
-      const [fabRes, lightRes, custRes, colorRes, routeRes, finishRes] = await Promise.all([
+      const [fabRes, lightRes, custRes, colorRes, routeRes, finishRes, assignRes] = await Promise.all([
         fabricService.getAll(),
         lightSourceService.getAll(),
         customerService.getAll({ order: ['customerName ASC'] }),
         colorService.getAll(),
         processRouteService.getAll(),
-        finishRouteService.getAll()
+        finishRouteService.getAll(),
+        userService.getAssignable().catch(() => ({ data: [] })),
       ]);
       setFabrics(fabRes);
       setLightSources(lightRes);
@@ -120,6 +141,19 @@ export default function EnquiryManagement() {
       setColors(colorRes);
       setRoutes(routeRes);
       setFinishRoutes(finishRes);
+      const rawList = Array.isArray((assignRes as { data?: unknown })?.data)
+        ? (assignRes as { data: Array<{ id?: string; username?: string }> }).data
+        : Array.isArray(assignRes)
+          ? (assignRes as Array<{ id?: string; username?: string }>)
+          : [];
+      setAssignableUsers(
+        rawList
+          .map((u) => ({
+            id: Number(u.id),
+            username: u.username || '',
+          }))
+          .filter((u) => !Number.isNaN(u.id)),
+      );
     } catch (err) {
       console.error('Failed to load masters:', err);
     }
@@ -138,12 +172,14 @@ export default function EnquiryManagement() {
             { relation: 'customerMaster' },
             { relation: 'fabric' },
             { relation: 'lightSource' },
+            { relation: 'assignee' },
             {
               relation: 'items',
               scope: {
                 include: [
                   { relation: 'fabric' },
-                  { relation: 'color' }
+                  { relation: 'color' },
+                  { relation: 'assignee' },
                 ]
               }
             }
@@ -203,10 +239,24 @@ export default function EnquiryManagement() {
   };
 
   const addItem = () => {
-    setForm({
-      ...form,
-      items: [...(form.items || []), { fabricId: undefined, colorId: undefined, processRouteIds: [], finishRouteIds: [], weight: undefined, pantoneCode: '' }]
-    });
+    const nextLine = (form.items?.length || 0) + 1;
+    const newItems = [
+      ...(form.items || []),
+      {
+        fabricId: undefined,
+        colorId: undefined,
+        processRouteIds: [],
+        finishRouteIds: [],
+        weight: undefined,
+        pantoneCode: '',
+        lotStatus: 'Lot Not Received',
+        status: 0,
+        lineNo: nextLine,
+        assignedTo: user?.id ? Number(user.id) : undefined,
+      },
+    ];
+    setForm({ ...form, items: newItems });
+    setExpandedItemIdx(newItems.length - 1);
   };
 
   const removeItem = (index: number) => {
@@ -227,39 +277,53 @@ export default function EnquiryManagement() {
       return;
     }
 
-    if (form.status === 1) {
-      if (!form.reason || !form.followUpDate) {
-        addToast('error', 'Pending status requires Reason and Follow-up Date');
-        return;
-      }
-    } else if (form.status === 2 || form.status === 3) {
-      if (!form.remarks) {
-        addToast('error', 'On Hold or Cancelled status requires Remarks');
-        return;
-      }
+    const lines = form.items || [];
+    if (lines.some((it) => it.status === 1 || it.status === 12) && !form.remarks?.trim()) {
+      addToast('error', 'Remarks are required when any line is Pending Review or Cancelled');
+      return;
+    }
+    if (lines.some((it) => it.status === 2) && (!form.remarks?.trim() || !form.followUpDate)) {
+      addToast('error', 'On Hold on any line requires remarks and follow-up date');
+      return;
     }
 
     try {
+      const maxLineStatus =
+        lines.length > 0
+          ? Math.max(...lines.map((it) => Number(it.status ?? 0)))
+          : Number(form.status ?? 0);
+
       const payload: any = {
         customerName: form.customerName,
         email: form.email,
-        phone: form.phone || undefined,
-        companyName: form.companyName || undefined,
-        companyAddress: form.companyAddress || undefined,
+        phone: form.phone,
+        companyName: form.companyName,
+        companyAddress: form.companyAddress,
+        priority: Number(form.priority),
+        status: Number(form.status),
         weight: form.weight ? Number(form.weight) : undefined,
-        priority: typeof form.priority === 'number' ? form.priority : Number(form.priority) || 1,
-        status: typeof form.status === 'number' ? form.status : Number(form.status) || 1,
         fabricId: form.fabricId ? Number(form.fabricId) : undefined,
         lightSourceId: form.lightSourceId ? Number(form.lightSourceId) : undefined,
         customerMasterId: form.customerMasterId ? Number(form.customerMasterId) : undefined,
-        items: form.items?.map(item => ({
+        assignedTo: form.assignedTo ? Number(form.assignedTo) : undefined,
+        finishingDA: form.finishingDA,
+        finishingGSM: form.finishingGSM ? Number(form.finishingGSM) : undefined,
+        dcNo: form.dcNo,
+        dcDate: form.dcDate ? new Date(form.dcDate).toISOString() : undefined,
+        expectedDeliveryDate: form.expectedDeliveryDate ? new Date(form.expectedDeliveryDate).toISOString() : undefined,
+        items: lines.map((item, ix) => ({
+          id: item.id,
           fabricId: item.fabricId ? Number(item.fabricId) : undefined,
           colorId: item.colorId ? Number(item.colorId) : undefined,
           processRouteIds: JSON.stringify(item.processRouteIds || []),
           finishRouteIds: JSON.stringify(item.finishRouteIds || []),
           pantoneCode: item.pantoneCode || undefined,
-          weight: item.weight ? Number(item.weight) : undefined
-        }))
+          weight: item.weight ? Number(item.weight) : undefined,
+          lotStatus: item.lotStatus || 'Pending',
+          lineNo: item.lineNo != null ? Number(item.lineNo) : ix + 1,
+          status: item.status != null ? Number(item.status) : 0,
+          assignedTo: item.assignedTo != null ? Number(item.assignedTo) : undefined,
+        })),
       };
 
       if (form.reason?.trim()) payload.reason = form.reason;
@@ -269,8 +333,6 @@ export default function EnquiryManagement() {
       }
 
       if (editingEnquiry?.id) {
-        // For editing, backend might need special handling for items (e.g., delete existing and recreate)
-        // For simplicity here, we send the whole payload and the controller should handle it.
         await enquiryService.patch(editingEnquiry.id, payload);
         addToast('success', 'Enquiry updated successfully');
       } else {
@@ -303,12 +365,18 @@ export default function EnquiryManagement() {
       companyAddress: '',
       weight: undefined,
       priority: 1,
-      status: 1,
+      status: 0,
       fabricId: undefined,
       lightSourceId: undefined,
+      assignedTo: undefined,
       reason: '',
       followUpDate: '',
       remarks: '',
+      finishingDA: '',
+      finishingGSM: undefined,
+      dcNo: '',
+      dcDate: '',
+      expectedDeliveryDate: '',
       items: []
     });
     setEditingEnquiry(null);
@@ -316,9 +384,7 @@ export default function EnquiryManagement() {
     setActiveColumn(null);
   };
 
-  const openEdit = (e: Enquiry, col: string | null = null) => {
-    setEditingEnquiry(e);
-    setActiveColumn(col);
+  const populateForm = (e: Enquiry) => {
     setForm({
       customerName: e.customerName,
       email: e.email,
@@ -331,16 +397,44 @@ export default function EnquiryManagement() {
       fabricId: e.fabricId,
       lightSourceId: e.lightSourceId,
       customerMasterId: e.customerMasterId,
+      assignedTo: e.assignedTo,
       reason: e.reason || '',
       followUpDate: e.followUpDate ? new Date(e.followUpDate).toISOString().split('T')[0] : '',
       remarks: e.remarks || '',
-      items: e.items?.map(item => ({
+      finishingDA: e.finishingDA || '',
+      finishingGSM: e.finishingGSM,
+      dcNo: e.dcNo || '',
+      dcDate: e.dcDate ? new Date(e.dcDate).toISOString().split('T')[0] : '',
+      expectedDeliveryDate: e.expectedDeliveryDate ? new Date(e.expectedDeliveryDate).toISOString().split('T')[0] : '',
+      items: e.items?.map((item, ix) => ({
         ...item,
+        lineNo: item.lineNo ?? ix + 1,
+        status: item.status ?? e.status ?? 0,
+        lotStatus: item.lotStatus || 'Pending',
+        assignedTo: item.assignedTo,
         processRouteIds: typeof item.processRouteIds === 'string' ? JSON.parse(item.processRouteIds) : (item.processRouteIds || []),
         finishRouteIds: typeof item.finishRouteIds === 'string' ? JSON.parse(item.finishRouteIds) : (item.finishRouteIds || []),
         pantoneCode: item.pantoneCode || ''
       })) || []
     });
+  };
+
+  const openEdit = (e: Enquiry, col?: string) => {
+    setEditingEnquiry(JSON.parse(JSON.stringify(e)));
+    setActiveColumn(col || null);
+    setRestrictedMode(false);
+    setItemsCollapsed(true);
+    setExpandedItemIdx(null);
+    populateForm(e);
+  };
+
+  const handleInnerItemClick = (e: Enquiry, item: any, index: number) => {
+    setEditingEnquiry(JSON.parse(JSON.stringify(e)));
+    setRestrictedMode(true);
+    setItemsCollapsed(false);
+    setExpandedItemIdx(index);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    populateForm(e);
   };
 
   const handleDelete = async (id: number) => {
@@ -372,7 +466,7 @@ export default function EnquiryManagement() {
         breadcrumbs={[{ label: 'Enquiry Module' }, { label: 'Management', active: true }]}
         searchPlaceholder="Filter enquiries by client..."
         onSearch={setSearchQuery}
-        toolbarBeforeSearch={
+        actions={
           <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <MessageSquare size={14} /> {totalCount} Enquiries
@@ -391,8 +485,8 @@ export default function EnquiryManagement() {
       />
 
       <div className="page-content">
-        <div className={editingEnquiry ? "page-grid" : ""} style={editingEnquiry ? { gridTemplateColumns: '1fr 450px' } : {}}>
-          <div className="table-container">
+        <div className={editingEnquiry ? "page-grid" : ""} style={editingEnquiry ? { gridTemplateColumns: '1fr 450px', gap: '16px' } : {}}>
+          <div className="table-container" style={{ borderRadius: '12px', border: '1px solid #e2e8f0', backgroundColor: 'white', overflowX: 'auto', minWidth: 0 }}>
             <div className="table-header">
               <div>
                 <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '4px' }}>Inbound Enquires</h3>
@@ -406,13 +500,16 @@ export default function EnquiryManagement() {
               <LoadingSpinner />
             ) : (
               <>
-                <table className="data-table">
+                <table className="data-table" style={{ width: '100%' }}>
                   <thead>
                     <tr>
+                      <th style={{ width: '24px' }}></th>
                       <th>Enquiry ID</th>
                       <th>Company / Email</th>
+                      <th>DC NO</th>
+                      <th>DC Date</th>
+                      <th>Exp. Delivery</th>
                       <th>Priority</th>
-                      <th>Status</th>
                       <th>Created By</th>
                       <th>Created At</th>
                     </tr>
@@ -421,65 +518,119 @@ export default function EnquiryManagement() {
                     {enquiries.length === 0 ? (
                       <tr><td colSpan={6} style={{ textAlign: 'center', padding: '40px' }}>No enquiries found.</td></tr>
                     ) : enquiries.filter(e => e.customerName?.toLowerCase().includes(searchQuery.toLowerCase()) || e.companyName?.toLowerCase().includes(searchQuery.toLowerCase())).map((e) => (
-                      <tr key={e.id} className={editingEnquiry?.id === e.id ? "active-row" : ""} style={{ cursor: canUpdate ? 'pointer' : 'default' }}>
-                        <td style={{ fontWeight: 600, color: '#1e293b' }}>
-                          ENQ{10000 + (e.id || 0)}
-                        </td>
-                        <td
-                          className={editingEnquiry?.id === e.id && activeColumn === 'customer' ? "active-cell" : ""}
-                          style={{ maxWidth: '250px' }}
-                          onClick={() => canUpdate && openEdit(e, 'customer')}
-                        >
-                          <div style={{ fontWeight: 600, color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <Building2 size={12} /> {e.companyName || 'Unknown Company'}
-                            {e.selfService ? (
-                              <span className="badge badge-info" style={{ fontSize: '9px', padding: '2px 4px' }}>Customer</span>
-                            ) : (
-                              <span className="badge badge-pending" style={{ fontSize: '9px', padding: '2px 4px' }}>Self-Service</span>
-                            )}
-                          </div>
-                          <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-                            <Mail size={12} /> {e.email}
-                          </div>
-                        </td>
-                        <td
-                          className={editingEnquiry?.id === e.id && activeColumn === 'priority' ? "active-cell" : ""}
-                          onClick={() => canUpdate && openEdit(e, 'priority')}
-                        >
-                          <span className={`badge ${e.priority === 3 ? 'badge-error' :
-                              e.priority === 2 ? 'badge-warning' :
-                                'badge-info'
-                            }`}>
-                            {ENQUIRY_PRIORITY[e.priority as keyof typeof ENQUIRY_PRIORITY] || e.priority}
-                          </span>
-                        </td>
-                        <td
-                          className={editingEnquiry?.id === e.id && activeColumn === 'status' ? "active-cell" : ""}
-                          onClick={() => canUpdate && openEdit(e, 'status')}
-                        >
-                          <span className={`badge ${e.status === 0 ? 'badge-verified' :
-                              e.status === 1 ? 'badge-pending' :
-                                e.status === 2 ? 'badge-warning' :
-                                  'badge-error'
-                            }`}>
-                            {ENQUIRY_STATUS[e.status as keyof typeof ENQUIRY_STATUS] || e.status}
-                          </span>
-                        </td>
-                        <td
-                          className={editingEnquiry?.id === e.id && activeColumn === 'created' ? "active-cell" : ""}
-                          onClick={() => canUpdate && openEdit(e, 'created')}
-                        >
-                          <div style={{ fontSize: '13px', fontWeight: 500 }}>{e.createdBy || 'System'}</div>
-                        </td>
-                        <td style={{ fontSize: '11px', color: '#64748b', lineHeight: '1.4' }}>
-                          <div style={{ fontWeight: 500, color: '#475569' }}>
-                            {new Date(e.createdAt || '').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
-                          </div>
-                          <div style={{ fontSize: '10px' }}>
-                            {new Date(e.createdAt || '').toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}
-                          </div>
-                        </td>
-                      </tr>
+                      <Fragment key={e.id}>
+                        <tr className={editingEnquiry?.id === e.id ? "active-row" : ""} style={{ cursor: 'default' }}>
+                          <td style={{ textAlign: 'center' }}>
+                            <button
+                              type="button"
+                              className="action-btn"
+                              style={{
+                                padding: '4px',
+                                transform: expandedRows.has(e.id!) ? 'rotate(90deg)' : 'none',
+                                transition: 'transform 0.2s'
+                              }}
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                const next = new Set(expandedRows);
+                                if (next.has(e.id!)) next.delete(e.id!);
+                                else next.add(e.id!);
+                                setExpandedRows(next);
+                              }}
+                            >
+                              <ChevronRight size={16} />
+                            </button>
+                          </td>
+                          <td
+                            style={{ fontWeight: 600, color: '#1e293b', cursor: canUpdate ? 'pointer' : 'default' }}
+                            onClick={() => canUpdate && openEdit(e, 'id')}
+                          >
+                            ENQ{10000 + (e.id || 0)}
+                          </td>
+                          <td
+                            className={editingEnquiry?.id === e.id && activeColumn === 'customer' ? "active-cell" : ""}
+                            style={{ maxWidth: '250px', cursor: canUpdate ? 'pointer' : 'default' }}
+                            onClick={() => canUpdate && openEdit(e, 'customer')}
+                          >
+                            <div style={{ fontWeight: 600, color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <Building2 size={12} /> {e.companyName || 'Unknown Company'}
+                              {e.selfService ? (
+                                <span className="badge badge-info" style={{ fontSize: '9px', padding: '2px 4px' }}>Customer</span>
+                              ) : (
+                                <span className="badge badge-pending" style={{ fontSize: '9px', padding: '2px 4px' }}>Self-Service</span>
+                              )}
+                            </div>
+                            <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
+                              <Mail size={12} /> {e.email}
+                            </div>
+                          </td>
+                          <td style={{ fontSize: '12px' }}>{e.dcNo || '—'}</td>
+                          <td style={{ fontSize: '11px' }}>{e.dcDate ? new Date(e.dcDate).toLocaleDateString('en-GB') : '—'}</td>
+                          <td style={{ fontSize: '11px' }}>{e.expectedDeliveryDate ? new Date(e.expectedDeliveryDate).toLocaleDateString('en-GB') : '—'}</td>
+                          <td
+                            className={editingEnquiry?.id === e.id && activeColumn === 'priority' ? "active-cell" : ""}
+                            style={{ cursor: canUpdate ? 'pointer' : 'default' }}
+                            onClick={() => canUpdate && openEdit(e, 'priority')}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <div style={{
+                                width: '8px', height: '8px', borderRadius: '50%',
+                                backgroundColor: e.priority === 3 ? '#ef4444' : e.priority === 2 ? '#f59e0b' : '#10b981'
+                              }}></div>
+                              <span style={{ fontSize: '13px' }}>{e.priority === 3 ? 'High' : e.priority === 2 ? 'Medium' : 'Low'}</span>
+                            </div>
+                          </td>
+                          <td
+                            className={editingEnquiry?.id === e.id && activeColumn === 'created' ? "active-cell" : ""}
+                            style={{ cursor: canUpdate ? 'pointer' : 'default' }}
+                            onClick={() => canUpdate && openEdit(e, 'created')}
+                          >
+                            <div style={{ fontSize: '13px', fontWeight: 500 }}>{e.createdBy || 'System'}</div>
+                          </td>
+                          <td style={{ fontSize: '11px', color: '#64748b', lineHeight: '1.4' }}>
+                            <div style={{ fontWeight: 500, color: '#475569' }}>
+                              {new Date(e.createdAt || '').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                            </div>
+                            <div style={{ fontSize: '10px' }}>
+                              {new Date(e.createdAt || '').toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}
+                            </div>
+                          </td>
+                        </tr>
+                        {expandedRows.has(e.id!) && (
+                          <tr className="expanded-row enquiry-expanded-row" style={{ backgroundColor: '#f8fafc' }}>
+                            <td colSpan={9} className="enquiry-expanded-cell">
+                              <div className="enquiry-expand-panel enquiry-expand-panel--bounded" style={{ overflowX: 'auto', minWidth: 0 }}>
+                                <EnquiryLineItemsNestedTable
+                                  enquiryNumericId={e.id!}
+                                  items={e.items ?? []}
+                                  processRoutes={routes}
+                                  finishRoutes={finishRoutes}
+                                  mode="editable"
+                                  onItemClick={(_item, idx) => handleInnerItemClick(e, _item, idx)}
+                                  lotOptions={LOT_LINE_OPTIONS}
+                                  onPatchLotStatus={async (enquiryId, itemId, lotStatus) => {
+                                    try {
+                                      await enquiryService.patchItemLotStatus(enquiryId, itemId, { lotStatus });
+                                      addToast('success', 'Lot status updated');
+                                      fetchEnquiries();
+                                    } catch {
+                                      addToast('error', 'Failed to update lot status');
+                                    }
+                                  }}
+                                  onPatchLineStatus={async (enquiryId, itemId, status) => {
+                                    try {
+                                      await enquiryService.patchItemStatus(enquiryId, itemId, { status });
+                                      addToast('success', 'Line status updated');
+                                      fetchEnquiries();
+                                    } catch {
+                                      addToast('error', 'Failed to update status');
+                                    }
+                                  }}
+                                />
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>
@@ -504,8 +655,19 @@ export default function EnquiryManagement() {
           </div>
 
           {editingEnquiry && (
-            <div className="card" style={{ position: 'sticky', top: '24px', maxHeight: 'calc(100vh - 120px)', overflowY: 'auto', padding: '24px' }}>
-              <div className="form-panel-header">
+            <div
+              className="card enquiry-form-panel"
+              style={{
+                position: 'sticky',
+                top: '24px',
+                maxHeight: 'calc(100vh - 96px)',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                padding: 0,
+              }}
+            >
+              <div className="form-panel-header enquiry-form-panel__header">
                 <div>
                   <h3 className="form-panel-header__title">
                     {editingEnquiry.id ? 'Review Request' : 'New Inbound Request'}
@@ -519,287 +681,390 @@ export default function EnquiryManagement() {
                 </button>
               </div>
 
-              {/* Section 1: Customer & Company */}
-              <div style={{ marginBottom: '32px' }}>
-                <h4 style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <UserIcon size={16} /> Customer Profile
-                </h4>
-                <div className="form-group" style={{ position: 'relative' }}>
-                  <label className="form-label">Full Name</label>
-                  <input
-                    className="form-input"
-                    placeholder="Search or enter name"
-                    value={form.customerName}
-                    onChange={(e) => handleNameChange(e.target.value)}
-                    onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-                  />
-                  {showSuggestions && nameSuggestions.length > 0 && (
-                    <div className="suggestions-dropdown">
-                      {nameSuggestions.map(c => (
-                        <div
-                          key={c.customerId}
-                          className="suggestion-item"
-                          onClick={() => selectCustomer(c)}
-                          onMouseDown={(e) => e.preventDefault()}
-                        >
-                          <div style={{ fontWeight: 600, fontSize: '13px' }}>{c.customerName}</div>
-                          <div style={{ fontSize: '11px', color: '#6b7280' }}>{c.email}</div>
+              <div className="enquiry-form-panel__body">
+                {/* Section 1: Customer & Company */}
+                <div style={{ marginBottom: '24px' }}>
+                  <h4 style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <UserIcon size={16} /> Customer Profile
+                  </h4>
+                  <div className="form-group">
+                    <label className="form-label">Company Name</label>
+                    <input className="form-input" value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
+                  </div>
+                  <div className="form-group" style={{ position: 'relative' }}>
+                    <label className="form-label">Contact Person Name</label>
+                    <input
+                      className="form-input"
+                      placeholder="Search or enter name"
+                      value={form.customerName}
+                      onChange={(e) => handleNameChange(e.target.value)}
+                      onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+                    />
+                    {showSuggestions && nameSuggestions.length > 0 && (
+                      <div className="suggestions-dropdown">
+                        {nameSuggestions.map(c => (
+                          <div
+                            key={c.customerId}
+                            className="suggestion-item"
+                            onClick={() => selectCustomer(c)}
+                            onMouseDown={(e) => e.preventDefault()}
+                          >
+                            <div style={{ fontWeight: 600, fontSize: '13px' }}>{c.customerName}</div>
+                            <div style={{ fontSize: '11px', color: '#6b7280' }}>{c.email}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+
+                    <div className="form-group">
+                      <label className="form-label">Email</label>
+                      <input className="form-input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Phone</label>
+                      <input className="form-input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                    </div>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Company Address</label>
+                    <textarea className="form-input" rows={2} value={form.companyAddress} onChange={(e) => setForm({ ...form, companyAddress: e.target.value })} />
+                  </div>
+
+                  {/* Section 1.5: Logistics & Finishing */}
+                  <div style={{ marginTop: '24px' }}>
+                    <h4 style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Truck size={15} /> Logistics & Finishing
+                    </h4>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                      <div className="form-group">
+                        <label className="form-label">DC No</label>
+                        <input className="form-input" value={form.dcNo} onChange={(e) => setForm({ ...form, dcNo: e.target.value })} />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">DC Date</label>
+                        <DatePicker value={form.dcDate} onChange={(val) => setForm({ ...form, dcDate: val })} />
+                      </div>
+                      <div className="form-group" style={{ gridColumn: 'span 2' }}>
+                        <label className="form-label">Expected Delivery</label>
+                        <DatePicker value={form.expectedDeliveryDate} onChange={(val) => setForm({ ...form, expectedDeliveryDate: val })} />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Finishing D/A</label>
+                        <input className="form-input" value={form.finishingDA} onChange={(e) => setForm({ ...form, finishingDA: e.target.value })} />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Finishing GSM</label>
+                        <input type="number" className="form-input" value={form.finishingGSM} onChange={(e) => setForm({ ...form, finishingGSM: e.target.value ? Number(e.target.value) : undefined })} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 2: Items */}
+                <div className="enquiry-form-items-block" style={{ marginBottom: '24px' }}>
+                  <div 
+                    style={{ 
+                      display: 'flex', 
+                      justifyContent: 'space-between', 
+                      alignItems: 'center', 
+                      marginBottom: '10px',
+                      cursor: 'pointer' 
+                    }}
+                    onClick={() => setItemsCollapsed(!itemsCollapsed)}
+                  >
+                    <h4 style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Layers size={15} /> Enquiry Items {itemsCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                    </h4>
+                    <button 
+                      className="btn btn-secondary" 
+                      onClick={(e) => { e.stopPropagation(); addItem(); }} 
+                      style={{ height: '26px', padding: '0 8px', fontSize: '11px' }}
+                    >
+                      <Plus size={12} /> Add Item
+                    </button>
+                  </div>
+
+                  {!itemsCollapsed && (
+                    <div className="enquiry-form-items-block__list">
+                    {form.items?.map((item, idx) => {
+                      const isExpanded = expandedItemIdx === idx;
+                      const otherItemsFabricIds = (form.items || [])
+                        .filter((_, i) => i !== idx)
+                        .map(i => Number(i.fabricId))
+                        .filter(Boolean);
+
+                      const fabricName = fabrics.find(f => String(f.fabricId) === String(item.fabricId))?.fabricName || 'No Fabric';
+                      const colorName = colors.find(c => String(c.colorMasterId) === String(item.colorId))?.colorName || 'No Color';
+
+                      return (
+                        <div key={idx} className={`enquiry-form-item-card ${isExpanded ? 'expanded' : 'collapsed'}`}>
+                          <div 
+                            className="enquiry-form-item-card__header"
+                            style={{ 
+                              display: 'flex', 
+                              alignItems: 'center', 
+                              justifyContent: 'space-between', 
+                              padding: '8px 12px',
+                              cursor: 'pointer',
+                              borderBottom: isExpanded ? '1px solid #e2e8f0' : 'none',
+                              backgroundColor: isExpanded ? '#f8fafc' : 'transparent'
+                            }}
+                            onClick={() => {
+                              setExpandedItemIdx(expandedItemIdx === idx ? null : idx);
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1 }}>
+                              <span style={{ fontSize: '11px', fontWeight: 700, color: '#64748b' }}>#{item.lineNo ?? idx + 1}</span>
+                              {!isExpanded && (
+                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#1e293b' }}>{fabricName}</span>
+                                  <span style={{ color: '#cbd5e1' }}>•</span>
+                                  <span style={{ fontSize: '12px', color: '#64748b' }}>{colorName}</span>
+                                  {item.weight && (
+                                    <>
+                                      <span style={{ color: '#cbd5e1' }}>•</span>
+                                      <span style={{ fontSize: '12px', color: '#64748b' }}>{item.weight} kg</span>
+                                    </>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <button 
+                                type="button" 
+                                onClick={(e) => { e.stopPropagation(); removeItem(idx); }} 
+                                className="action-btn text-error" 
+                                style={{ padding: '4px' }}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                              {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                            </div>
+                          </div>
+
+                          {isExpanded && (
+                            <div className="enquiry-form-item-card__grid" style={{ padding: '12px' }}>
+                              <div style={{ gridColumn: 'span 2', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
+                                <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b' }}>
+                                  Details
+                                  {editingEnquiry?.id ? (
+                                    <span style={{ marginLeft: 8, color: '#0f172a' }}>
+                                      ENQ{10000 + editingEnquiry.id}-{item.lineNo ?? idx + 1}
+                                    </span>
+                                  ) : null}
+                                </span>
+                              </div>
+
+                              <div>
+                                <label style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>Fabric</label>
+                                <Select
+                                  value={item.fabricId ? String(item.fabricId) : ""}
+                                  onValueChange={(val) => updateItem(idx, 'fabricId', val)}
+                                  className="h-8 text-[12px]"
+                                  placeholder="Select"
+                                  options={fabrics
+                                    .filter(f => !otherItemsFabricIds.includes(f.fabricId!))
+                                    .map(f => ({ value: String(f.fabricId), label: f.fabricName }))}
+                                />
+                              </div>
+
+                              <div>
+                                <label style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>Color</label>
+                                <Select
+                                  value={item.colorId ? String(item.colorId) : ""}
+                                  onValueChange={(val) => updateItem(idx, 'colorId', val)}
+                                  className="h-8 text-[12px]"
+                                  placeholder="Select"
+                                  options={colors.map(c => ({ value: String(c.colorMasterId), label: c.colorName }))}
+                                />
+                              </div>
+
+                              <div>
+                                <label style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>Weight (kg)</label>
+                                <input type="number" className="form-input" style={{ padding: '4px 8px', height: '32px', fontSize: '12px' }} value={item.weight || ''} onChange={(e) => updateItem(idx, 'weight', e.target.value)} />
+                              </div>
+
+                              {!restrictedMode && (
+                                <>
+                                  <div>
+                                    <label style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>Pantone Code</label>
+                                    <input
+                                      className="form-input"
+                                      style={{ padding: '4px 8px', height: '32px', fontSize: '12px' }}
+                                      placeholder="e.g. 19-4052"
+                                      value={item.pantoneCode || ''}
+                                      onChange={(e) => updateItem(idx, 'pantoneCode', e.target.value)}
+                                    />
+                                  </div>
+                                  <div style={{ gridColumn: 'span 2' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>Assigned to</label>
+                                    <Select
+                                      value={item.assignedTo ? String(item.assignedTo) : ''}
+                                      onValueChange={(val) =>
+                                        updateItem(idx, 'assignedTo', val === '' ? undefined : Number(val))
+                                      }
+                                      className="h-8 text-[12px]"
+                                      placeholder="Unassigned"
+                                      options={[
+                                        { value: '', label: '— Unassigned —' },
+                                        ...assignableUsers.map((u) => ({ value: String(u.id), label: u.username })),
+                                      ]}
+                                    />
+                                  </div>
+                                </>
+                              )}
+                              {/* Process Routes */}
+                              <div style={{ gridColumn: 'span 2' }}>
+                                <label style={{ fontSize: '10px', fontWeight: 600, color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '6px' }}>
+                                  <Route size={12} /> Process Routes
+                                </label>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                  <Select
+                                    value=""
+                                    onValueChange={(val) => {
+                                      const v = Number(val);
+                                      if (!v) return;
+                                      const currentIds = (item.processRouteIds || []).map((id: any) => Number(id));
+                                      if (!currentIds.includes(v)) {
+                                        updateItem(idx, 'processRouteIds', [...currentIds, v]);
+                                      }
+                                    }}
+                                    placeholder="Add Process Route..."
+                                    className="h-10 text-xs"
+                                    options={routes
+                                      .filter(r => !(item.processRouteIds || []).map((id: any) => Number(id)).includes(Number(r.routeId)))
+                                      .map(r => ({ value: String(r.routeId), label: r.routeName }))}
+                                  />
+                                  <div className="enquiry-form-route-chips">
+                                    {(item.processRouteIds || []).map((rid: any) => {
+                                      const r = routes.find(route => Number(route.routeId) === Number(rid));
+                                      if (!r) return null;
+                                      return (
+                                        <div key={rid} style={{
+                                          display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 8px',
+                                          background: 'var(--color-primary)', color: 'white', borderRadius: '4px', fontSize: '10px', fontWeight: 600
+                                        }}>
+                                          {r.routeName}
+                                          <X size={12} style={{ cursor: 'pointer' }} onClick={() => {
+                                            const nextIds = (item.processRouteIds || []).filter((id: any) => Number(id) !== Number(rid));
+                                            updateItem(idx, 'processRouteIds', nextIds);
+                                          }} />
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Finish Routes */}
+                              <div style={{ gridColumn: 'span 2' }}>
+                                <label style={{ fontSize: '10px', fontWeight: 600, color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '6px' }}>
+                                  <Layers size={12} /> Finish Routes
+                                </label>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                  <Select
+                                    value=""
+                                    onValueChange={(val) => {
+                                      const v = Number(val);
+                                      if (!v) return;
+                                      const currentIds = (item.finishRouteIds || []).map((id: any) => Number(id));
+                                      if (!currentIds.includes(v)) {
+                                        updateItem(idx, 'finishRouteIds', [...currentIds, v]);
+                                      }
+                                    }}
+                                    placeholder="Add Finish Route..."
+                                    className="h-10 text-xs"
+                                    options={finishRoutes
+                                      .filter(r => !(item.finishRouteIds || []).map((id: any) => Number(id)).includes(Number(r.routeId)))
+                                      .map(r => ({ value: String(r.routeId), label: r.routeName }))}
+                                  />
+                                  <div className="enquiry-form-route-chips enquiry-form-route-chips--finish">
+                                    {(item.finishRouteIds || []).map((rid: any) => {
+                                      const r = finishRoutes.find(route => Number(route.routeId) === Number(rid));
+                                      if (!r) return null;
+                                      return (
+                                        <div key={rid} style={{
+                                          display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 8px',
+                                          background: '#6366f1', color: 'white', borderRadius: '4px', fontSize: '10px', fontWeight: 600
+                                        }}>
+                                          {r.routeName}
+                                          <X size={12} style={{ cursor: 'pointer' }} onClick={() => {
+                                            const nextIds = (item.finishRouteIds || []).filter((id: any) => Number(id) !== Number(rid));
+                                            updateItem(idx, 'finishRouteIds', nextIds);
+                                          }} />
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          )}
                         </div>
-                      ))}
+                      );
+                    })}
                     </div>
                   )}
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
 
-                  <div className="form-group">
-                    <label className="form-label">Email</label>
-                    <input className="form-input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Phone</label>
-                    <input className="form-input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-                  </div>
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Company Name</label>
-                  <input className="form-input" value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Company Address</label>
-                  <textarea className="form-input" rows={2} value={form.companyAddress} onChange={(e) => setForm({ ...form, companyAddress: e.target.value })} />
-                </div>
-              </div>
-
-              {/* Section 2: Items */}
-              <div style={{ marginBottom: '32px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                  <h4 style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Layers size={16} /> Enquiry Items
+                {/* Section 3: Configuration */}
+                <div style={{ marginBottom: '20px' }}>
+                  <h4 style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Settings size={16} /> Global Configuration
                   </h4>
-                  <button className="btn btn-secondary" onClick={addItem} style={{ height: '28px', padding: '0 8px', fontSize: '11px' }}>
-                    <Plus size={12} /> Add Item
-                  </button>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                    <div className="form-group">
+                      <label className="form-label">Priority</label>
+                      <Select
+                        value={String(form.priority)}
+                        onValueChange={(val) => setForm({ ...form, priority: Number(val) })}
+                        options={[0, 1, 2, 3].map(v => ({ value: String(v), label: ENQUIRY_PRIORITY[v as keyof typeof ENQUIRY_PRIORITY] }))}
+                      />
+
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Light Source</label>
+                      <Select
+                        value={form.lightSourceId ? String(form.lightSourceId) : ""}
+                        onValueChange={(val) => setForm({ ...form, lightSourceId: Number(val) })}
+                        placeholder="Select"
+                        options={lightSources.map(ls => ({ value: String(ls.lightSourceId), label: ls.lightSourceName }))}
+                      />
+
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Total Weight (kg)</label>
+                    <input
+                      type="number"
+                      className="form-input"
+                      style={{ background: '#f1f5f9', fontWeight: 600 }}
+                      value={form.weight || ''}
+                      readOnly
+                    />
+                  </div>
+
+
+                  {(form.items || []).some((it) => it.status === 2) && (
+                    <div className="form-group">
+                      <label className="form-label">Follow-up Date <span style={{ color: 'red' }}>*</span></label>
+                      <DatePicker value={form.followUpDate || ''} onChange={(val) => setForm({ ...form, followUpDate: val })} />
+                    </div>
+                  )}
+                  {(form.items || []).some((it) => it.status === 1 || it.status === 2 || it.status === 12) && (
+                    <div className="form-group">
+                      <label className="form-label">Remarks <span style={{ color: 'red' }}>*</span></label>
+                      <textarea className="form-input" value={form.remarks || ''} onChange={(e) => setForm({ ...form, remarks: e.target.value })} rows={2} />
+                    </div>
+                  )}
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {form.items?.map((item, idx) => {
-                    const otherItemsFabricIds = (form.items || [])
-                      .filter((_, i) => i !== idx)
-                      .map(i => Number(i.fabricId))
-                      .filter(Boolean);
-
-                    return (
-                      <div key={idx} style={{ padding: '16px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0', position: 'relative' }}>
-                        <button onClick={() => removeItem(idx)} style={{ position: 'absolute', top: '8px', right: '8px', color: '#94a3b8', background: 'none', border: 'none', cursor: 'pointer' }}>
-                          <X size={14} />
-                        </button>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-
-                          <div>
-                            <label style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>Fabric</label>
-                             <Select
-                               value={item.fabricId ? String(item.fabricId) : ""}
-                               onValueChange={(val) => updateItem(idx, 'fabricId', val)}
-                               className="h-8 text-[12px]"
-                               placeholder="Select"
-                               options={fabrics
-                                 .filter(f => !otherItemsFabricIds.includes(f.fabricId!))
-                                 .map(f => ({ value: String(f.fabricId), label: f.fabricName }))}
-                             />
-
-                          </div>
-
-                          <div>
-                            <label style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>Color</label>
-                             <Select
-                               value={item.colorId ? String(item.colorId) : ""}
-                               onValueChange={(val) => updateItem(idx, 'colorId', val)}
-                               className="h-8 text-[12px]"
-                               placeholder="Select"
-                               options={colors.map(c => ({ value: String(c.colorMasterId), label: c.colorName }))}
-                             />
-
-                          </div>
-
-                          <div>
-                            <label style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>Pantone Code</label>
-                            <input
-                              className="form-input"
-                              style={{ padding: '4px 8px', height: '32px', fontSize: '12px' }}
-                              placeholder="e.g. 19-4052"
-                              value={item.pantoneCode || ''}
-                              onChange={(e) => updateItem(idx, 'pantoneCode', e.target.value)}
-                            />
-                          </div>
-                          <div>
-                            <label style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>Weight (kg)</label>
-                            <input type="number" className="form-input" style={{ padding: '4px 8px', height: '32px', fontSize: '12px' }} value={item.weight || ''} onChange={(e) => updateItem(idx, 'weight', e.target.value)} />
-                          </div>
-                          {/* Process Routes */}
-                          <div style={{ gridColumn: 'span 2' }}>
-                            <label style={{ fontSize: '10px', fontWeight: 600, color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '6px' }}>
-                              <Route size={12} /> Process Routes
-                            </label>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                               <Select
-                                 value=""
-                                 onValueChange={(val) => {
-                                   const v = Number(val);
-                                   if (!v) return;
-                                   const currentIds = (item.processRouteIds || []).map((id: any) => Number(id));
-                                   if (!currentIds.includes(v)) {
-                                     updateItem(idx, 'processRouteIds', [...currentIds, v]);
-                                   }
-                                 }}
-                                 placeholder="Add Process Route..."
-                                 className="h-10 text-xs"
-                                 options={routes
-                                   .filter(r => !(item.processRouteIds || []).map((id: any) => Number(id)).includes(Number(r.routeId)))
-                                   .map(r => ({ value: String(r.routeId), label: r.routeName }))}
-                               />
-
-
-
-                              {/* Selected Tags */}
-                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                                {(item.processRouteIds || []).map((rid: any) => {
-                                  const r = routes.find(route => Number(route.routeId) === Number(rid));
-                                  if (!r) return null;
-                                  return (
-                                    <div key={rid} style={{
-                                      display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 8px',
-                                      background: 'var(--color-primary)', color: 'white', borderRadius: '4px', fontSize: '10px', fontWeight: 600
-                                    }}>
-                                      {r.routeName}
-                                      <X size={12} style={{ cursor: 'pointer' }} onClick={() => {
-                                        const nextIds = (item.processRouteIds || []).filter((id: any) => Number(id) !== Number(rid));
-                                        updateItem(idx, 'processRouteIds', nextIds);
-                                      }} />
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Finish Routes */}
-                          <div style={{ gridColumn: 'span 2' }}>
-                            <label style={{ fontSize: '10px', fontWeight: 600, color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '6px' }}>
-                              <Layers size={12} /> Finish Routes
-                            </label>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                               <Select
-                                 value=""
-                                 onValueChange={(val) => {
-                                   const v = Number(val);
-                                   if (!v) return;
-                                   const currentIds = (item.finishRouteIds || []).map((id: any) => Number(id));
-                                   if (!currentIds.includes(v)) {
-                                     updateItem(idx, 'finishRouteIds', [...currentIds, v]);
-                                   }
-                                 }}
-                                 placeholder="Add Finish Route..."
-                                 className="h-10 text-xs"
-                                 options={finishRoutes
-                                   .filter(r => !(item.finishRouteIds || []).map((id: any) => Number(id)).includes(Number(r.routeId)))
-                                   .map(r => ({ value: String(r.routeId), label: r.routeName }))}
-                               />
-
-
-
-                              {/* Selected Tags */}
-                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                                {(item.finishRouteIds || []).map((rid: any) => {
-                                  const r = finishRoutes.find(route => Number(route.routeId) === Number(rid));
-                                  if (!r) return null;
-                                  return (
-                                    <div key={rid} style={{
-                                      display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 8px',
-                                      background: '#6366f1', color: 'white', borderRadius: '4px', fontSize: '10px', fontWeight: 600
-                                    }}>
-                                      {r.routeName}
-                                      <X size={12} style={{ cursor: 'pointer' }} onClick={() => {
-                                        const nextIds = (item.finishRouteIds || []).filter((id: any) => Number(id) !== Number(rid));
-                                        updateItem(idx, 'finishRouteIds', nextIds);
-                                      }} />
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          </div>
-
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
               </div>
 
-              {/* Section 3: Configuration */}
-              <div style={{ marginBottom: '32px' }}>
-                <h4 style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Settings size={16} /> Global Configuration
-                </h4>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                  <div className="form-group">
-                    <label className="form-label">Priority</label>
-                    <Select
-                      value={String(form.priority)}
-                      onValueChange={(val) => setForm({ ...form, priority: Number(val) })}
-                      options={[0, 1, 2, 3].map(v => ({ value: String(v), label: ENQUIRY_PRIORITY[v as keyof typeof ENQUIRY_PRIORITY] }))}
-                    />
-
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Light Source</label>
-                    <Select
-                      value={form.lightSourceId ? String(form.lightSourceId) : ""}
-                      onValueChange={(val) => setForm({ ...form, lightSourceId: Number(val) })}
-                      placeholder="Select"
-                      options={lightSources.map(ls => ({ value: String(ls.lightSourceId), label: ls.lightSourceName }))}
-                    />
-
-                  </div>
-
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Total Weight (kg)</label>
-                  <input
-                    type="number"
-                    className="form-input"
-                    style={{ background: '#f1f5f9', fontWeight: 600 }}
-                    value={form.weight || ''}
-                    readOnly
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Status</label>
-                  <Select
-                    value={String(form.status)}
-                    onValueChange={(val) => setForm({ ...form, status: Number(val) })}
-                    disabled={!canChangeStatus && !!editingEnquiry.id}
-                    options={Object.keys(ENQUIRY_STATUS).map(v => ({ value: v, label: ENQUIRY_STATUS[Number(v) as keyof typeof ENQUIRY_STATUS] }))}
-                  />
-
-                </div>
-
-
-                {form.status === 2 && (
-                  <div className="form-group">
-                    <label className="form-label">Follow-up Date <span style={{ color: 'red' }}>*</span></label>
-                    <input type="date" className="form-input" value={form.followUpDate || ''} onChange={(e) => setForm({ ...form, followUpDate: e.target.value })} />
-                  </div>
-                )}
-                {(form.status === 1 || form.status === 2 || form.status === 12) && (
-                  <div className="form-group">
-                    <label className="form-label">Remarks <span style={{ color: 'red' }}>*</span></label>
-                    <textarea className="form-input" value={form.remarks || ''} onChange={(e) => setForm({ ...form, remarks: e.target.value })} rows={2} />
-                  </div>
-                )}
-              </div>
-
-              <div style={{ display: 'flex', gap: '12px', marginTop: 'auto', paddingTop: '24px', borderTop: '1px solid #e2e8f0' }}>
+              <div className="enquiry-form-panel__footer">
                 <button className="btn btn-secondary btn-full" onClick={() => setEditingEnquiry(null)}>Cancel</button>
                 <button className="btn btn-primary btn-full" onClick={handleSubmit} disabled={!canUpdate && !!editingEnquiry.id}>
                   {editingEnquiry.id ? 'Update Record' : 'Create Record'}
@@ -812,6 +1077,3 @@ export default function EnquiryManagement() {
     </>
   );
 }
-
-// Add missing lucide icons
-import { Settings } from 'lucide-react';

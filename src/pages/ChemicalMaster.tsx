@@ -146,7 +146,7 @@ export default function ChemicalMaster() {
         breadcrumbs={[{ label: 'Master' }, { label: 'Chemical Master', active: true }]}
         searchPlaceholder="Filter chemicals..."
         onSearch={setSearchQuery}
-        toolbarBeforeSearch={
+        actions={
           <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <FlaskConical size={14} /> {totalCount} Items

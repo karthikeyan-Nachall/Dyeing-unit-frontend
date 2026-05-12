@@ -118,13 +118,19 @@ export default function PublicEnquiry() {
         lightSourceId: form.lightSourceId ? Number(form.lightSourceId) : undefined,
         priority: 1, // Default
         selfService: true,
-        items: form.items.map(item => ({
+        items: form.items.map((item, ix) => ({
           fabricId: item.fabricId ? Number(item.fabricId) : undefined,
           colorId: item.colorId ? Number(item.colorId) : undefined,
-          processRouteIds: Array.isArray(item.processRouteIds) ? item.processRouteIds.map(Number) : [],
-          weight: item.weight ? Number(item.weight) : undefined
-        }))
-      });
+          processRouteIds: JSON.stringify(
+            Array.isArray(item.processRouteIds) ? item.processRouteIds.map(Number) : [],
+          ),
+          finishRouteIds: JSON.stringify([]),
+          weight: item.weight ? Number(item.weight) : undefined,
+          lineNo: ix + 1,
+          status: 1,
+          lotStatus: 'Pending',
+        })),
+      } as never);
       emitEnquiryCreated(
         (created as Enquiry) || {
           customerName: form.customerName,
@@ -313,7 +319,7 @@ export default function PublicEnquiry() {
       </div>
 
       {/* Right Sidebar: Fixed Height Info */}
-      <div style={{ width: '340px', background: '#0f172a', color: 'white', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ width: '340px', background: '#1f6f78', color: 'white', display: 'flex', flexDirection: 'column' }}>
         <div style={{ padding: '30px' }}>
           <h2 style={{ fontSize: '18px', fontWeight: 800, marginBottom: '20px' }}>Ganapathy Process</h2>
           

@@ -151,7 +151,7 @@ export default function CustomerMaster() {
         breadcrumbs={[{ label: 'Master' }, { label: 'Customer Master', active: true }]}
         searchPlaceholder="Filter customers..."
         onSearch={setSearchQuery}
-        toolbarBeforeSearch={
+        actions={
           <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <Users size={14} /> {totalCount} Customers

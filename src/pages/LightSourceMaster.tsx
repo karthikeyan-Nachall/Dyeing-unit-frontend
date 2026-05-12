@@ -132,7 +132,7 @@ export default function LightSourceMaster() {
         breadcrumbs={[{ label: 'Master' }, { label: 'Light Source Master', active: true }]}
         searchPlaceholder="Filter light sources..."
         onSearch={setSearchQuery}
-        toolbarBeforeSearch={
+        actions={
           <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <Sun size={14} /> {totalCount} Light Sources

@@ -188,10 +188,28 @@ export interface Order {
   recipe?: any[];
   createdAt?: string;
   updatedAt?: string;
+  enquiryId?: number;
+  enquiryItemId?: number;
+  quotationVersion?: number;
+  parentQuotationOrderId?: number;
+  /** Snapshot from Rate Calculator (read-only in UI). */
+  calculatedRate?: number;
+  /** Final / negotiated rate shown to customer. */
+  confirmedRate?: number;
+  processRouteIds?: number[];
+  finishRouteIds?: number[];
+  /** Per-route confirmed amounts (quotation workflow). */
+  quotationRouteConfirmedRates?: Array<{
+    kind: string;
+    routeId: number;
+    confirmedRate?: number | null;
+  }>;
+  quotationUpdatedBy?: number;
 
   // Relations
   customer?: CustomerMaster;
   mlrMaster?: MlrMaster;
+  enquiryItem?: EnquiryItem;
 }
 
 /* ───────────────────────── Count Response ───────────────────────── */
@@ -230,6 +248,11 @@ export interface Enquiry {
   companyName?: string;
   companyAddress?: string;
   weight?: number;
+  finishingDA?: string;
+  finishingGSM?: number;
+  dcNo?: string;
+  dcDate?: string;
+  expectedDeliveryDate?: string;
   items?: EnquiryItem[];
 
   // Relations
@@ -242,14 +265,22 @@ export interface Enquiry {
 export interface EnquiryItem {
   id?: number;
   enquiryId?: number;
+  lineNo?: number;
+  /** Workflow status (same codes as ENQUIRY_STATUS) */
+  status?: number;
   fabricId?: number;
   colorId?: number;
   processRouteIds?: number[];
   finishRouteIds?: number[];
   pantoneCode?: string;
   weight?: number;
+  lotStatus?: string;
+  assignedTo?: number;
+  createdAt?: string;
+  updatedAt?: string;
   fabric?: FabricMaster;
   color?: ColorMaster;
+  assignee?: { id?: number; username?: string; role?: string };
   processRoutes?: ProcessRoute[];
   finishRoutes?: FinishRoute[];
 }
@@ -285,12 +316,154 @@ export interface DashboardSavedSmartTable {
   updatedAt?: string;
 }
 
+/** Audit trail of saved master recipes from Rate Calculator (not quotations). */
+export interface MlrRecipeHistory {
+  id?: number;
+  customerId: number;
+  fabricId?: number;
+  colorMasterId: number;
+  mlrId: number;
+  companyName?: string;
+  fabricName?: string;
+  colorName?: string;
+  mlrCode?: string;
+  mlrName?: string;
+  recipe?: unknown[];
+  costBreakdown?: unknown[];
+  totalCost?: number;
+  createdAt?: string;
+  createdBy?: string;
+}
+
+/** Persisted Rate Calculator snapshot for an enquiry line (Save MLR). */
+export interface EnquiryItemSavedMlr {
+  id?: number;
+  enquiryId: number;
+  enquiryItemId: number;
+  customerId: number;
+  mlrId: number;
+  recipe?: unknown[];
+  costBreakdown?: unknown[];
+  totalCost?: number;
+  processRouteIds?: number[];
+  finishRouteIds?: number[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export const ENQUIRY_PRIORITY = {
   0: 'Very Low',
   1: 'Low',
   2: 'High',
   3: 'Very High',
 } as const;
+
+/** Derived queue row (enquiry × line filtered by enquiry_item.status) */
+export interface RateCalculatorQueueRow {
+  enquiryId: number;
+  enquiryItemId: number;
+  lineNo: number | null;
+  companyName: string | null;
+  itemStatus: number | null;
+  quantity: number | null;
+  lotStatus: string | null;
+  fabricName: string | null;
+  colorName: string | null;
+  createdBy: string | null;
+  assigneeName: string | null;
+  rowUpdatedAt: string | null;
+  rowCreatedAt: string | null;
+}
+
+export interface RateCalculatorQueueListPayload {
+  rows: RateCalculatorQueueRow[];
+  total: number;
+}
+
+/** Quotation queue (enquiry_item.status in 5 / 6 / 7) */
+export interface QuotationQueueRow {
+  enquiryId: number;
+  enquiryItemId: number;
+  lineNo: number | null;
+  companyName: string | null;
+  itemStatus: number | null;
+  quantity: number | null;
+  lotStatus: string | null;
+  fabricName: string | null;
+  colorName: string | null;
+  quotationOrderId: number | null;
+  quotationOrderNo: string | null;
+  calculatedRate: number | null;
+  confirmedRate: number | null;
+  quotationVersion: number | null;
+  processRouteIds?: number[];
+  finishRouteIds?: number[];
+  lineCreatedAt?: string | null;
+  lineUpdatedAt?: string | null;
+}
+
+export interface QuotationQueueListPayload {
+  rows: QuotationQueueRow[];
+  total: number;
+}
+
+/** Opening Rate Calculator from queue — server-built context */
+export interface CalculatorQueueContext {
+  enquiryId: number;
+  enquiryItemId: number;
+  customerMasterId: number | null;
+  customerName: string | null;
+  companyName: string | null;
+  enquiry: {
+    id?: number;
+    email?: string;
+    phone?: string;
+    status?: number;
+    weight?: number;
+    fabricId?: number;
+    createdBy?: string;
+    remarks?: string;
+  };
+  selectedItem: {
+    id?: number;
+    lineNo?: number | null;
+    status?: number | null;
+    weight?: number;
+    colorId?: number | null;
+    fabricId?: number | null;
+    pantoneCode?: string | null;
+    processRouteIds?: number[];
+    finishRouteIds?: number[];
+  };
+  allowedColors: Array<{
+    colorMasterId: number;
+    colorName: string;
+    colorCode?: string | null;
+    isActive?: boolean;
+  }>;
+  allowedFabrics: Array<{
+    fabricId: number;
+    fabricName: string;
+    isActive?: boolean;
+  }>;
+  mlrs: Array<{
+    id: number;
+    mlrCode: string;
+    mlrName: string;
+    colorMasterId: number;
+    version?: number;
+    isActive?: boolean;
+  }>;
+  enquiryItemsSummary: Array<{
+    id?: number;
+    lineNo?: number | null;
+    status?: number | null;
+    weight?: number;
+    colorId?: number | null;
+    fabricId?: number | null;
+  }>;
+  warnings: string[];
+}
 
 export const ENQUIRY_STATUS = {
   0: 'Open',
@@ -303,8 +476,124 @@ export const ENQUIRY_STATUS = {
   7: 'Quotation Approved',
   8: 'Awaiting Lot',
   9: 'Lot Received',
-  10: 'Production In Progress',
-  11: 'Delivered',
-  12: 'Cancelled',
-} as const;
+  10: 'Start Production',
+  11: 'Production In Progress',
+  12: 'Delivered',
+  13: 'Cancelled',
+};
 
+/* ───────────────────────── Lot Management ───────────────────────── */
+export interface Lot {
+  id?: number;
+  enquiryId?: number;
+  enquiryItemId?: number;
+  customerId?: number;
+  quotationId?: number;
+  mlrId?: number;
+  lotStatus: string;
+  lotFrom: string;
+  remarks?: string;
+  inwardDcNumber?: string;
+  inwardWeight?: number;
+  handledBy?: string;
+  assignedTo?: number;
+  createdBy?: number;
+  updatedBy?: number;
+  createdAt?: string;
+  updatedAt?: string;
+
+  // Relations
+  enquiry?: Enquiry;
+  enquiryItem?: EnquiryItem;
+  customer?: CustomerMaster;
+  quotation?: Order;
+  mlr?: MlrMaster;
+  assignee?: { id: number; username: string; role: string };
+}
+
+export const LOT_STATUS_OPTIONS = [
+  { value: 'Lot Not Received', label: 'Lot Not Received' },
+  { value: 'Lot In', label: 'Lot In' },
+  { value: 'Lot Out', label: 'Lot Out' },
+];
+
+export const LOT_FROM_OPTIONS = [
+  { value: 'Knitting', label: 'Knitting' },
+  { value: 'Spinning', label: 'Spinning' },
+  { value: 'Direct', label: 'Direct' },
+];
+
+export const LOT_IN_REMARKS_OPTIONS = [
+  { value: 'Lot Received With Quotation', label: 'Lot Received With Quotation' },
+  { value: 'Lot Received Without Quotation', label: 'Lot Received Without Quotation' },
+  { value: 'Lot Received No Rate Calculated', label: 'Lot Received No Rate Calculated' },
+];
+/* ───────────────────────── Batch Management ───────────────────────── */
+export interface Batch {
+  id?: number;
+  batchId: string;
+  enquiryItemId: number;
+  quantity: number;
+  status?: string;
+  remarks?: string;
+  createdAt?: string;
+  updatedAt?: string;
+
+  // Relations (extended for detail page)
+  enquiryItem?: EnquiryItem;
+  lot?: Lot; // If batch links to a lot record
+}
+
+/** Batch production workflow route progress (API + DB). */
+export interface BatchRouteProgress {
+  id?: number;
+  batchInternalId?: number;
+  enquiryId?: number;
+  enquiryItemId?: number;
+  quotationOrderId?: number;
+  enquiryItemSavedMlrId?: number;
+  routeKind?: 'process' | 'finish';
+  processRouteId?: number;
+  finishRouteId?: number;
+  stepSequence?: number;
+  status?: 'in_progress' | 'completed';
+  inWeight?: number;
+  outWeight?: number;
+  processStartTime?: string;
+  processEndTime?: string;
+  attendedByUserId?: number;
+  attendedByUsername?: string | null;
+  mrsMatch?: boolean;
+  additionalDyesColor?: boolean;
+  ghsAchievable?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface BatchRouteProgressUpsert {
+  action: 'save' | 'complete';
+  routeKind: 'process' | 'finish';
+  routeId: number;
+  stepSequence: number;
+  enquiryId: number;
+  enquiryItemId: number;
+  quotationOrderId?: number;
+  enquiryItemSavedMlrId?: number;
+  inWeight?: number | string;
+  outWeight?: number | string;
+  processStartTime?: string;
+  processEndTime?: string;
+  attendedByUserId?: number | string;
+  mrsMatch?: boolean | string;
+  additionalDyesColor?: boolean | string;
+  ghsAchievable?: boolean | string;
+}
+
+export interface BatchDetailedResponse extends Batch {
+  enquiry?: Enquiry;
+  quotation?: Order;
+  mlrRecipe?: EnquiryItemSavedMlr;
+  lotDetails?: Lot;
+  processRoutesData?: ProcessRoute[];
+  finishRoutesData?: FinishRoute[];
+}

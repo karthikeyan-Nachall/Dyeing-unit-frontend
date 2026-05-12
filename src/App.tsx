@@ -20,7 +20,12 @@ import CustomDashboard from './pages/CustomDashboard';
 
 import { ProtectedRoute } from './components/ProtectedRoute';
 import EnquiryManagement from './pages/EnquiryManagement';
+import QuotationManagement from './pages/QuotationManagement';
+import QuotationWorkflow from './pages/QuotationWorkflow';
 import PublicEnquiry from './pages/PublicEnquiry';
+import LotManagement from './pages/LotManagement';
+import JobSection from './pages/JobSection';
+import BatchDetails from './pages/BatchDetails';
 import { Login } from './modules/dyeing-module/components/Login';
 import RootRedirect from './components/RootRedirect';
 import { useState } from 'react';
@@ -37,6 +42,8 @@ function MainLayout() {
           <Route path="/" element={<RootRedirect />} />
           <Route path="/customers" element={<ProtectedRoute module="Masters" action="read"><CustomerMaster /></ProtectedRoute>} />
           <Route path="/orders" element={<ProtectedRoute module="Orders" action="read"><OrderManagement /></ProtectedRoute>} />
+          <Route path="/quotation-queue" element={<ProtectedRoute module="Orders" action="read"><QuotationManagement /></ProtectedRoute>} />
+          <Route path="/quotation-workflow" element={<ProtectedRoute module="Orders" action="read"><QuotationWorkflow /></ProtectedRoute>} />
           <Route path="/chemicals" element={<ProtectedRoute module="Masters" action="read"><ChemicalMaster /></ProtectedRoute>} />
           <Route path="/dyes" element={<ProtectedRoute module="Masters" action="read"><DyeMaster /></ProtectedRoute>} />
           <Route path="/colors" element={<ProtectedRoute module="Masters" action="read"><ColorMaster /></ProtectedRoute>} />
@@ -51,6 +58,9 @@ function MainLayout() {
           <Route path="/user-management" element={<ProtectedRoute module="User" action="read"><UserManagement /></ProtectedRoute>} />
           <Route path="/enquiry-management" element={<ProtectedRoute module="Enquiry" action="read"><EnquiryManagement /></ProtectedRoute>} />
           <Route path="/custom-dashboard" element={<ProtectedRoute module="DyeingOverview" action="read"><CustomDashboard /></ProtectedRoute>} />
+          <Route path="/lot-management" element={<ProtectedRoute module="Masters" action="read"><LotManagement /></ProtectedRoute>} />
+          <Route path="/job-section" element={<ProtectedRoute module="Orders" action="read"><JobSection /></ProtectedRoute>} />
+          <Route path="/batch-details/:batchId" element={<ProtectedRoute module="Orders" action="read"><BatchDetails /></ProtectedRoute>} />
           <Route path="/dyeing/*" element={<DyeingApp />} />
         </Routes>
       </main>

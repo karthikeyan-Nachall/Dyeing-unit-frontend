@@ -142,7 +142,7 @@ export default function ColorMaster() {
         breadcrumbs={[{ label: 'Master' }, { label: 'Color Master', active: true }]}
         searchPlaceholder="Filter colors..."
         onSearch={setSearchQuery}
-        toolbarBeforeSearch={
+        actions={
           <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <Palette size={14} /> {totalCount} Colors

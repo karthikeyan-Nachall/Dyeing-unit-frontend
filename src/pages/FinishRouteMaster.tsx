@@ -139,7 +139,7 @@ export default function FinishRouteMaster() {
         breadcrumbs={[{ label: 'Master' }, { label: 'Finish Route Master', active: true }]}
         searchPlaceholder="Filter routes..."
         onSearch={setSearchQuery}
-        toolbarBeforeSearch={
+        actions={
           <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <Route size={14} /> {totalCount} Routes

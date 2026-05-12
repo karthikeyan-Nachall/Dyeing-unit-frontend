@@ -443,7 +443,7 @@ export function UserManagement() {
       <Header
         breadcrumbs={[{ label: 'Master' }, { label: 'User Management', active: true }]}
         showSearch={false}
-        toolbarBeforeSearch={
+        actions={
           <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <Users size={14} /> {users.length} Users

@@ -133,7 +133,7 @@ export default function ProcessStageMaster() {
         breadcrumbs={[{ label: 'Master' }, { label: 'MLR Stage Master', active: true }]}
         searchPlaceholder="Filter stages..."
         onSearch={setSearchQuery}
-        toolbarBeforeSearch={
+        actions={
           <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <ListOrdered size={14} /> {totalCount} Items

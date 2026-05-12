@@ -243,13 +243,14 @@ export function Dashboard() {
 
   const loadEnquiryStats = async () => {
     try {
-      const [proceeding, pending, onHold, cancelled] = await Promise.all([
-        enquiryService.count({ status: 0 }),
-        enquiryService.count({ status: 1 }),
-        enquiryService.count({ status: 2 }),
-        enquiryService.count({ status: 3 })
-      ])
-      setEnquiryStats({ proceeding, pending, onHold, cancelled })
+      const { counts } = await enquiryService.getItemStatusCounts()
+      const n = (code: number) => Number(counts[String(code)] ?? 0)
+      setEnquiryStats({
+        proceeding: n(0),
+        pending: n(1),
+        onHold: n(2),
+        cancelled: n(3) + n(4),
+      })
     } catch (err) {
       console.error('Failed to load enquiry stats:', err)
     }
@@ -373,7 +374,7 @@ export function Dashboard() {
         title="Ganapathy Process"
         breadcrumbs={[{ label: 'Dyeing' }, { label: 'Dashboard', active: true }]}
         showSearch={false}
-        toolbarBeforeSearch={
+        actions={
           <div className="header-dashboard-toolbar">
             <div
               className="tab-switcher"
@@ -455,24 +456,24 @@ export function Dashboard() {
           {/* Enquiry Stats Grid */}
           <div className="stat-cards-grid" style={{ marginBottom: '24px' }}>
             <StatCard
-              label="Proceeding Enquiries"
+              label="Open enquiry lines"
               value={enquiryStats.proceeding}
               icon={<CheckCircle size={24} className="text-[#118a7e]" />}
             />
             <StatCard
-              label="Pending Enquiries"
+              label="Pending review lines"
               value={enquiryStats.pending}
               icon={<Clock size={24} className="text-[#3baea0]" />}
             />
             <StatCard
-              label="On Hold Enquiries"
+              label="On hold lines"
               value={enquiryStats.onHold}
               icon={<PauseCircle size={24} className="text-yellow-500" />}
             />
             <StatCard
-              label="Cancelled Enquiries"
+              label="In rate calculation"
               value={enquiryStats.cancelled}
-              icon={<XCircle size={24} className="text-red-500" />}
+              icon={<FlaskConical size={24} className="text-indigo-500" />}
             />
           </div>
 

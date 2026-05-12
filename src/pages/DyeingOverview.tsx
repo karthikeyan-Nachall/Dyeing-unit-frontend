@@ -461,7 +461,7 @@ export function DyeingOverview() {
         showSearch
         searchPlaceholder="Search across all fields..."
         onSearch={setSearchTerm}
-        toolbarBeforeSearch={
+        actions={
           <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <Table2 size={14} /> {filteredEntries.length} Entries

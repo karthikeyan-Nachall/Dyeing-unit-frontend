@@ -132,7 +132,7 @@ export default function BrandMaster() {
         breadcrumbs={[{ label: 'Master' }, { label: 'Brand Master', active: true }]}
         searchPlaceholder="Filter brands..."
         onSearch={setSearchQuery}
-        toolbarBeforeSearch={
+        actions={
           <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <Tag size={14} /> {totalCount} Brands

@@ -16,6 +16,7 @@ export interface SelectProps<T extends string | number = string | number> {
   className?: string;
   disabled?: boolean;
   transparent?: boolean;
+  footer?: React.ReactNode;
 }
 
 export function Select<T extends string | number>({
@@ -25,7 +26,8 @@ export function Select<T extends string | number>({
   placeholder = "Select option",
   className,
   disabled,
-  transparent
+  transparent,
+  footer
 }: SelectProps<T>) {
 
   const [isOpen, setIsOpen] = useState(false);
@@ -119,9 +121,14 @@ export function Select<T extends string | number>({
                 {option.value === value && <Check size={14} className="text-primary" />}
               </div>
             ))}
-            {options.length === 0 && (
+            {options.length === 0 && !footer && (
               <div className="premium-select-empty" style={{ padding: '20px', textAlign: 'center', color: '#94a3b8', fontSize: '13px' }}>
                 No options found
+              </div>
+            )}
+            {footer && (
+              <div className="premium-select-footer" style={{ borderTop: '1px solid #f1f5f9', padding: '4px' }}>
+                {footer}
               </div>
             )}
           </div>

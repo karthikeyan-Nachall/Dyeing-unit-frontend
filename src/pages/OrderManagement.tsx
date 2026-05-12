@@ -3,47 +3,20 @@ import Header from '../components/Header';
 import Modal from '../components/Modal';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useToast } from '../components/Toast';
-import { customerService, colorService, mlrService, orderService, fabricService } from '../services/api';
-import type { CustomerMaster, ColorMaster, MlrMaster, Order, FabricMaster } from '../types/types';
-import { Eye, Plus, Trash2, Pencil, ClipboardList, Banknote, Clock, X, FileText, FileSpreadsheet, ChevronLeft, ChevronRight } from 'lucide-react';
+import { customerService, colorService, mlrService, orderService, fabricService, processRouteService, finishRouteService } from '../services/api';
+import type { CustomerMaster, ColorMaster, MlrMaster, Order, FabricMaster, ProcessRoute, FinishRoute } from '../types/types';
+import { Eye, Plus, Trash2, Pencil, ClipboardList, Banknote, Clock, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import RateCalculatorPreview from '../components/RateCalculatorPreview';
-import {
-lineAmountFromRecipeItem,
-  chemicalDyeTotalsFromRecipe,
-} from '../utils/quotationRecipeTotals';
 import { Select } from "../components/ui/select";
-
-
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import QuotationRecipePreviewModal from '../components/QuotationRecipePreviewModal';
+import {
+  colorNamesForOrder,
+  exportOrderQuotationToExcel,
+  exportOrderQuotationToPdf,
+  orderColorIds,
+} from '../utils/orderQuotationExport';
 
 type ModalMode = 'closed' | 'create' | 'view' | 'edit';
-
-function normalizeColorIds(raw: unknown): number[] {
-  if (!raw) return [];
-  if (!Array.isArray(raw)) return [];
-  return raw.map((x) => Number(x)).filter((n) => !Number.isNaN(n));
-}
-
-/** Prefer persisted color_master_ids; otherwise infer from included mlr → color. */
-function orderColorIds(o: Order): number[] {
-  const fromField = normalizeColorIds((o as Order).colorMasterIds);
-  if (fromField.length) return fromField;
-  const single =
-    o.mlrMaster?.colorMasterId;
-  return single != null ? [Number(single)] : [];
-}
-
-function colorNamesForOrder(o: Order, colorList: ColorMaster[]): string {
-  const ids = orderColorIds(o);
-  if (!ids.length) return o.mlrMaster?.colorMaster?.colorName || '—';
-  const names = ids
-    .map((id) => colorList.find((c) => c.colorMasterId === id)?.colorName)
-    .filter(Boolean) as string[];
-  return names.length ? names.join(', ') : o.mlrMaster?.colorMaster?.colorName || '—';
-}
 
 function numFromApi(v: unknown): number {
   if (v === null || v === undefined || v === '') return 0;
@@ -59,6 +32,8 @@ export default function OrderManagement() {
   const [mlrs, setMlrs] = useState<MlrMaster[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [fabrics, setFabrics] = useState<FabricMaster[]>([]);
+  const [processRoutes, setProcessRoutes] = useState<ProcessRoute[]>([]);
+  const [finishRoutes, setFinishRoutes] = useState<FinishRoute[]>([]);
   
   const [page, setPage] = useState(0);
   const [totalCount, setTotalCount] = useState(0);
@@ -257,12 +232,16 @@ export default function OrderManagement() {
       colorService.getAll(),
       mlrService.getAll(),
       fabricService.getAll(),
+      processRouteService.getAll(),
+      finishRouteService.getAll(),
     ])
-      .then(([custs, cols, ms, fabs]) => {
+      .then(([custs, cols, ms, fabs, prs, frs]) => {
         setCustomers(custs.filter((c) => c.customerId != null));
         setColors(cols.filter((c) => c.colorMasterId != null));
         setMlrs(ms);
         setFabrics(fabs);
+        setProcessRoutes(prs);
+        setFinishRoutes(frs);
       })
       .catch((err) => {
         console.error('Error loading static data:', err);
@@ -395,151 +374,11 @@ export default function OrderManagement() {
     }
   };
 
-  const formatExportNumber = (num: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }).format(num);
-  };
+  const exportOrderToExcel = (order: Order) =>
+    exportOrderQuotationToExcel(order, customers, colors, addToast);
 
-  const exportOrderToExcel = (order: Order) => {
-    try {
-      const savedRecipe = order.recipe as any[] || [];
-      const savedBreakdown = (order.costBreakdown as any[]) || [];
-      const customerName = order.customer?.customerName || customers.find(c => c.customerId === order.customerId)?.customerName || 'N/A';
-      const colorName = order.mlrMaster?.colorMaster?.colorName || 'N/A';
-      const mlrCode = order.mlrMaster?.mlrCode || 'N/A';
-
-      const wsData: any[][] = [
-        ["Ganapathy Process"],
-        ["123 Industrial Area, Tirupur - 641652"],
-        ["Email: contact@Ganapathyprocess.com"],
-        [],
-        ["Rate Calculation Recipe"],
-        [`Customer: ${customerName}`],
-        [`Color: ${colorName}`],
-        [`MLR No: ${mlrCode}`],
-        [`Date: ${formatDate(order.createdAt)}`],
-        [],
-        ["Stage / Type", "Item Name", "Quantity (KG)", "Rate (Rs)", "Amount (Rs)"]
-      ];
-
-      savedRecipe.forEach((stage, sIdx) => {
-        wsData.push([`${sIdx + 1}. ${stage.stageName}`]);
-        const breakdown = savedBreakdown.find(cb => cb.stage === stage.stageName) || savedBreakdown[sIdx];
-
-        (stage.items || []).forEach((item: any) => {
-          wsData.push([
-            item.type.charAt(0).toUpperCase() + item.type.slice(1),
-            item.itemName || "—",
-            Number(item.quantity || 0),
-            Number(item.rate || 0),
-            Number(item.amount || (Number(item.quantity || 0) * Number(item.rate || 0)))
-          ]);
-        });
-
-        wsData.push(["", "", "", "Stage Total", Number(breakdown?.cost || 0)]);
-        wsData.push([]);
-      });
-
-      wsData.push(["", "", "", "Grand Total", Number(order.totalCost || 0)]);
-
-      const ws = XLSX.utils.aoa_to_sheet(wsData);
-      ws['!cols'] = [{ wch: 25 }, { wch: 30 }, { wch: 15 }, { wch: 15 }, { wch: 20 }];
-      
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Quotation");
-      XLSX.writeFile(wb, `Quotation_${order.orderNo || 'Recipe'}.xlsx`);
-      addToast('success', 'Exported to Excel successfully!');
-    } catch (err) {
-      addToast('error', 'Failed to export to Excel');
-    }
-  };
-
-  const exportOrderToPdf = (order: Order) => {
-    try {
-      const doc = new jsPDF();
-      const pageWidth = doc.internal.pageSize.width;
-      const customerName = order.customer?.customerName || customers.find(c => c.customerId === order.customerId)?.customerName || 'N/A';
-      const colorName = order.mlrMaster?.colorMaster?.colorName || 'N/A';
-      const mlrCode = order.mlrMaster?.mlrCode || 'N/A';
-
-      doc.setFontSize(16);
-      doc.setFont("helvetica", "bold");
-      doc.text("Ganapathy Process", pageWidth / 2, 15, { align: "center" });
-
-      doc.setFontSize(10);
-      doc.setFont("helvetica", "normal");
-      doc.text("123 Industrial Area, Tirupur - 641652", pageWidth / 2, 21, { align: "center" });
-      doc.text("Email: contact@Ganapathyprocess.com", pageWidth / 2, 26, { align: "center" });
-
-      doc.setDrawColor(200, 200, 200);
-      doc.setLineWidth(0.5);
-      doc.line(14, 30, pageWidth - 14, 30);
-
-      doc.setFontSize(12);
-      doc.setFont("helvetica", "bold");
-      doc.text("Rate Calculation Recipe", 14, 38);
-
-      doc.setFontSize(10);
-      doc.setFont("helvetica", "normal");
-      doc.text(`Customer: ${customerName}`, 14, 45);
-      doc.text(`Color: ${colorName}`, 14, 50);
-      doc.text(`MLR No: ${mlrCode}`, 14, 55);
-      doc.text(`Quo No: ${order.orderNo || '—'}`, pageWidth - 60, 45);
-      doc.text(`Date: ${formatDate(order.createdAt)}`, pageWidth - 60, 50);
-
-      const tableColumn = ["Stage / Type", "Item Name", "Quantity (KG)", "Rate (Rs)", "Amount (Rs)"];
-      const tableRows: any[][] = [];
-
-      const savedRecipe = order.recipe as any[] || [];
-      const savedBreakdown = (order.costBreakdown as any[]) || [];
-
-      savedRecipe.forEach((stage, sIdx) => {
-        tableRows.push([
-          { content: `${sIdx + 1}. ${stage.stageName}`, colSpan: 5, styles: { fillColor: [226, 232, 240], fontStyle: 'bold' } }
-        ]);
-
-        const breakdown = savedBreakdown.find(cb => cb.stage === stage.stageName) || savedBreakdown[sIdx];
-
-        (stage.items || []).forEach((item: any) => {
-          tableRows.push([
-            item.type.charAt(0).toUpperCase() + item.type.slice(1),
-            item.itemName || "—",
-            formatExportNumber(Number(item.quantity || 0)),
-            formatExportNumber(Number(item.rate || 0)),
-            formatExportNumber(Number(item.amount || (Number(item.quantity || 0) * Number(item.rate || 0))))
-          ]);
-        });
-
-        tableRows.push([
-          { content: `${stage.stageName} Total`, colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } },
-          { content: formatExportNumber(Number(breakdown?.cost || 0)), styles: { halign: 'right', fontStyle: 'bold' } }
-        ]);
-      });
-
-      tableRows.push([
-        { content: 'Grand Total Cost', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold', fillColor: [254, 243, 199], textColor: [146, 64, 14] } },
-        { content: formatExportNumber(Number(order.totalCost || 0)), styles: { halign: 'right', fontStyle: 'bold', fillColor: [254, 243, 199], textColor: [146, 64, 14] } }
-      ]);
-
-      autoTable(doc, {
-        head: [tableColumn],
-        body: tableRows,
-        startY: 65,
-        theme: 'grid',
-        styles: { fontSize: 9, cellPadding: 4 },
-        headStyles: { fillColor: [26, 58, 107], textColor: [255, 255, 255] }
-      });
-
-      doc.save(`Quotation_${order.orderNo || 'Recipe'}.pdf`);
-      addToast('success', 'Exported to PDF successfully!');
-    } catch (err) {
-      console.error(err);
-      addToast('error', 'Failed to export to PDF');
-    }
-  };
-
+  const exportOrderToPdf = (order: Order) =>
+    exportOrderQuotationToPdf(order, customers, colors, addToast);
 
 
   const selectedCustomer = customers.find((c) => c.customerId === form.customerId);
@@ -559,7 +398,7 @@ export default function OrderManagement() {
         breadcrumbs={[{ label: 'Orders' }, { label: 'Order Management', active: true }]}
         searchPlaceholder="Filter orders..."
         onSearch={setSearchQuery}
-        toolbarBeforeSearch={
+        actions={
           <>
             <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
               <ClipboardList size={14} /> {orders.length} Orders
@@ -993,59 +832,15 @@ export default function OrderManagement() {
         </div>
       </Modal>
 
-      {/* History Preview Modal */}
-      {previewingQuo && (
-        <div className="modal-overlay" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
-          <div className="modal-content" style={{ background: '#fff', borderRadius: '8px', width: '100%', maxWidth: '1000px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)' }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 24px', borderBottom: '1px solid #e2e8f0' }}>
-              <h2 style={{ margin: 0, fontSize: '18px', display: 'flex', alignItems: 'center', gap: '8px' }}><Eye size={20} color="var(--color-primary)" /> View Quotation Recipe</h2>
-              <button onClick={() => setPreviewingQuo(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', color: '#64748b' }}>
-                <X size={24} />
-              </button>
-            </div>
-
-            <div style={{ overflowY: 'auto', padding: '16px', flex: 1, background: '#f8fafc' }}>
-              {(() => {
-                const savedRecipe = previewingQuo.recipe as any[] || [];
-                const savedBreakdown = (previewingQuo.costBreakdown as any[]) || [];
-                const { totalChemicalCost, totalDyeCost } = chemicalDyeTotalsFromRecipe(savedRecipe);
-
-                const computedStages = savedRecipe.map((stage, idx) => {
-                  const breakdown = savedBreakdown.find(cb => cb.stage === stage.stageName) || savedBreakdown[idx];
-
-                  return {
-                    id: stage.id || String(idx),
-                    stageName: stage.stageName,
-                    stageTotal: breakdown?.cost || 0,
-                    items: (stage.items || []).map((item: any) => ({
-                      ...item,
-                      amount: lineAmountFromRecipeItem(item),
-                    })),
-                  };
-                });
-
-                return (
-                  <RateCalculatorPreview
-                    customerName={previewingQuo.customer?.customerName || customers.find(c => c.customerId === previewingQuo.customerId)?.customerName || 'N/A'}
-                    colorName={previewingQuo.mlrMaster?.colorMaster?.colorName || 'N/A'}
-                    labCode={previewingQuo.mlrMaster?.mlrCode || 'N/A'}
-                    computedStages={computedStages}
-                    totalChemicalCost={totalChemicalCost}
-                    totalDyeCost={totalDyeCost}
-                    grandTotal={previewingQuo.totalCost || 0}
-                  />
-                );
-              })()}
-            </div>
-
-            <div style={{ padding: '16px 24px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: '12px', background: '#fff', borderRadius: '0 0 8px 8px' }}>
-              <button className="btn btn-secondary" onClick={() => setPreviewingQuo(null)}>Close</button>
-              <button className="btn btn-secondary" onClick={() => exportOrderToPdf(previewingQuo)}><FileText size={16} /> Export PDF</button>
-              <button className="btn btn-success" onClick={() => exportOrderToExcel(previewingQuo)}><FileSpreadsheet size={16} /> Export Excel</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <QuotationRecipePreviewModal
+        order={previewingQuo}
+        onClose={() => setPreviewingQuo(null)}
+        customers={customers}
+        colors={colors}
+        processRoutes={processRoutes}
+        finishRoutes={finishRoutes}
+        addToast={addToast}
+      />
     </>
   );
 }

@@ -49,7 +49,12 @@ interface RecipeEditorProps {
   isSaving?: boolean;
   saveButtonText?: string;
   showSummarySideBar?: boolean;
+  /** When true, recipe grid is display-only (no add/remove/edit rows or stages). */
+  readOnly?: boolean;
+  /** Hide cancel when embedded in a locked quotation workflow. */
+  hideCancel?: boolean;
   footer?: React.ReactNode;
+  extraActions?: React.ReactNode;
 }
 
 export default function RecipeEditor({
@@ -66,12 +71,16 @@ export default function RecipeEditor({
   isSaving = false,
   saveButtonText = "Save Changes",
   showSummarySideBar = true,
-  footer
+  readOnly = false,
+  hideCancel = false,
+  footer,
+  extraActions
 }: RecipeEditorProps) {
 
   /* ═══ Handlers ═══ */
 
   const handleAddStage = () => {
+    if (readOnly) return;
     onChange([...stages, {
       id: `stage_${Date.now()}`,
       stageName: 'New Stage',
@@ -81,6 +90,7 @@ export default function RecipeEditor({
   };
 
   const handleRemoveStage = (id: string) => {
+    if (readOnly) return;
     onChange(stages.filter(s => s.id !== id));
   };
 
@@ -89,6 +99,7 @@ export default function RecipeEditor({
   };
 
   const handleAddRow = (stageId: string) => {
+    if (readOnly) return;
     onChange(stages.map(s => {
       if (s.id === stageId) {
         return {
@@ -109,6 +120,7 @@ export default function RecipeEditor({
   };
 
   const handleRemoveRow = (stageId: string, itemId: string) => {
+    if (readOnly) return;
     onChange(stages.map(s => {
       if (s.id === stageId) {
         return { ...s, items: s.items.filter(i => i.id !== itemId) };
@@ -118,6 +130,7 @@ export default function RecipeEditor({
   };
 
   const handleItemChange = (stageId: string, itemId: string, field: keyof UsageItem, value: any) => {
+    if (readOnly) return;
     onChange(stages.map(s => {
       if (s.id === stageId) {
         const newItems = s.items.map(i => {
@@ -164,6 +177,7 @@ export default function RecipeEditor({
   };
 
   const handleStageNameChange = (stageId: string, value: string) => {
+    if (readOnly) return;
     const selectedStage = allProcessStages.find(s => s.stageId === Number(value));
     onChange(stages.map(s => {
       if (s.id === stageId) {
@@ -258,6 +272,24 @@ export default function RecipeEditor({
                   </div>
                   
                   <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                    {readOnly ? (
+                      <div
+                        style={{
+                          background: '#f1f5f9',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '8px',
+                          padding: '8px 16px',
+                          fontSize: '15px',
+                          fontWeight: 700,
+                          color: '#1e293b',
+                          minWidth: '220px',
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {stage.stageName || '—'}
+                      </div>
+                    ) : (
+                      <>
                     <select 
                       className="stage-name-select"
                       value={stage.stageId || ''}
@@ -286,6 +318,8 @@ export default function RecipeEditor({
                       }
                     </select>
                     <ChevronDown size={16} style={{ position: 'absolute', right: '12px', pointerEvents: 'none', color: '#64748b' }} />
+                      </>
+                    )}
                   </div>
 
                   <div className="recipe-badge-group" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -298,6 +332,7 @@ export default function RecipeEditor({
                   </div>
                 </div>
 
+                {!readOnly && (
                 <div className="stage-controls" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                    <button 
                     className="icon-btn danger" 
@@ -308,6 +343,7 @@ export default function RecipeEditor({
                     <Trash2 size={18} />
                   </button>
                 </div>
+                )}
               </div>
 
               {!stage.collapsed && (
@@ -322,7 +358,7 @@ export default function RecipeEditor({
                         <th style={{ width: '110px', textAlign: 'center' }}>Qty (KG)</th>
                         <th style={{ width: '110px', textAlign: 'center' }}>Rate (₹)</th>
                         <th style={{ width: '120px', textAlign: 'right' }}>Amount (₹)</th>
-                        <th style={{ width: '40px' }}></th>
+                        {!readOnly && <th style={{ width: '40px' }}></th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -343,7 +379,8 @@ export default function RecipeEditor({
                               className="excel-cell-input"
                               value={item.type}
                               onChange={(e) => handleItemChange(stage.id, item.id, 'type', e.target.value)}
-                              style={{ width: '100%', padding: '0 8px', height: '100%', border: 'none', background: 'transparent', outline: 'none' }}
+                              disabled={readOnly}
+                              style={{ width: '100%', padding: '0 8px', height: '100%', border: 'none', background: readOnly ? '#f8fafc' : 'transparent', outline: 'none' }}
                             >
                               <option value="chemical">Chemical</option>
                               <option value="dye">Dye</option>
@@ -358,6 +395,7 @@ export default function RecipeEditor({
                               }}
                               placeholder={`Search ${item.type}...`}
                               transparent={true}
+                              disabled={readOnly}
                             />
                           </td>
                           <td style={{ padding: '0' }}>
@@ -366,9 +404,10 @@ export default function RecipeEditor({
                               type="number" 
                               className="excel-cell-input text-center"
                               value={item.percentage}
+                              readOnly={readOnly}
                               onChange={(e) => handleItemChange(stage.id, item.id, 'percentage', e.target.value)}
                               onKeyDown={(e) => handleKeyDown(e, stage.id, iIdx, 'percentage')}
-                              style={{ width: '100%', padding: '10px', textAlign: 'center', border: 'none', background: 'transparent' }}
+                              style={{ width: '100%', padding: '10px', textAlign: 'center', border: 'none', background: readOnly ? '#f8fafc' : 'transparent' }}
                             />
                           </td>
                           <td style={{ padding: '0' }}>
@@ -377,9 +416,10 @@ export default function RecipeEditor({
                               type="number" 
                               className="excel-cell-input text-center"
                               value={item.quantity}
+                              readOnly={readOnly}
                               onChange={(e) => handleItemChange(stage.id, item.id, 'quantity', e.target.value)}
                                onKeyDown={(e) => handleKeyDown(e, stage.id, iIdx, 'quantity')}
-                               style={{ width: '100%', padding: '10px', textAlign: 'center', border: 'none', background: 'transparent' }}
+                               style={{ width: '100%', padding: '10px', textAlign: 'center', border: 'none', background: readOnly ? '#f8fafc' : 'transparent' }}
                             />
                           </td>
                           <td style={{ padding: '0' }}>
@@ -388,14 +428,16 @@ export default function RecipeEditor({
                               type="number" 
                               className="excel-cell-input text-center"
                               value={item.rate}
+                              readOnly={readOnly}
                               onChange={(e) => handleItemChange(stage.id, item.id, 'rate', e.target.value)}
                                onKeyDown={(e) => handleKeyDown(e, stage.id, iIdx, 'rate')}
-                               style={{ width: '100%', padding: '10px', textAlign: 'center', border: 'none', background: 'transparent' }}
+                               style={{ width: '100%', padding: '10px', textAlign: 'center', border: 'none', background: readOnly ? '#f8fafc' : 'transparent' }}
                             />
                           </td>
                           <td style={{ textAlign: 'right', fontWeight: 700, color: '#1e293b', padding: '0 12px' }}>
                             {formatNumber(Number(item.quantity || 0) * Number(item.rate || 0))}
                           </td>
+                          {!readOnly && (
                           <td style={{ textAlign: 'center' }}>
                             <button 
                               className="icon-btn danger" 
@@ -405,12 +447,14 @@ export default function RecipeEditor({
                               <X size={14} />
                             </button>
                           </td>
+                          )}
                         </tr>
                       ))}
                     </tbody>
                   </table>
 
                   <div className="stage-footer" style={{ borderTop: '1px solid #e2e8f0', padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fff' }}>
+                    {!readOnly && (
                     <button 
                       className="btn btn-outline" 
                       onClick={() => handleAddRow(stage.id)}
@@ -429,6 +473,8 @@ export default function RecipeEditor({
                     >
                       <Plus size={18} /> Add Chemical/Dye
                     </button>
+                    )}
+                    {readOnly && <div />}
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                       <span style={{ fontSize: '13px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Stage Total</span>
@@ -445,15 +491,27 @@ export default function RecipeEditor({
           {stages.length === 0 && (
             <div className="empty-stages" style={{ textAlign: 'center', padding: '60px', background: '#fff', borderRadius: '12px', border: '2px dashed #e2e8f0' }}>
               <Calculator size={48} color="#cbd5e1" />
-              <p style={{ marginTop: '16px', color: '#64748b' }}>No stages added yet. Start by adding a process stage.</p>
-              <button className="btn btn-primary" style={{ marginTop: '16px' }} onClick={handleAddStage}>Add Your First Stage</button>
+              <p style={{ marginTop: '16px', color: '#64748b' }}>
+                {readOnly
+                  ? 'No process recipe in the saved MLR for this line.'
+                  : 'No stages added yet. Start by adding a process stage.'}
+              </p>
+              {!readOnly && (
+                <button className="btn btn-primary" style={{ marginTop: '16px' }} onClick={handleAddStage}>Add Your First Stage</button>
+              )}
             </div>
           )}
-          {stages.length > 0 && (
-            <div style={{ display: 'flex', justifyContent: 'center', marginTop: '12px', paddingBottom: '24px' }}>
+          {stages.length > 0 && !readOnly && (
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '16px', marginTop: '12px', paddingBottom: '24px' }}>
               <button className="btn btn-secondary" onClick={handleAddStage} style={{ borderRadius: '24px', padding: '10px 24px', display: 'flex', alignItems: 'center', gap: '8px', border: '1px dashed var(--color-primary)', background: '#f0f9ff', color: 'var(--color-primary)' }}>
                 <PlusCircle size={20} /> Add Next Process Stage
               </button>
+              {extraActions}
+            </div>
+          )}
+          {stages.length > 0 && readOnly && extraActions && (
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: '12px', paddingBottom: '24px' }}>
+              {extraActions}
             </div>
           )}
         </div>
@@ -482,12 +540,13 @@ export default function RecipeEditor({
                 <button 
                   className="btn btn-primary btn-full" 
                   onClick={() => onSave(stages, { totalChemicalCost, totalDyeCost, grandTotal })}
-                  disabled={isSaving || stages.length === 0}
+                  disabled={isSaving || stages.length === 0 || readOnly}
                   style={{ height: '48px', fontSize: '15px' }}
                 >
                   {isSaving ? 'Processing...' : <><Save size={18} /> {saveButtonText}</>}
                 </button>
                 
+                {!hideCancel && (
                 <button 
                   className="btn btn-secondary btn-full" 
                   onClick={onCancel}
@@ -496,6 +555,7 @@ export default function RecipeEditor({
                 >
                   Cancel
                 </button>
+                )}
               </div>
             </div>
           </div>

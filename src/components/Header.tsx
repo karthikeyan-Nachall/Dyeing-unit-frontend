@@ -12,14 +12,22 @@ import {
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
+export interface HeaderBreadcrumbItem {
+  label: string;
+  active?: boolean;
+  onClick?: () => void;
+}
+
 interface HeaderProps {
   title?: string;
-  breadcrumbs?: { label: string; active?: boolean }[];
+  breadcrumbs?: HeaderBreadcrumbItem[];
   searchPlaceholder?: string;
   onSearch?: (query: string) => void;
   showSearch?: boolean;
   /** Count badges, primary actions, etc. — rendered before the search field */
   toolbarBeforeSearch?: ReactNode;
+  /** Extra controls on the right (e.g. print, status) before notifications */
+  actions?: ReactNode;
 }
 
 function mergeById(primary: Enquiry[], extras: Enquiry[]): Enquiry[] {
@@ -48,6 +56,7 @@ export default function Header({
   onSearch,
   showSearch = true,
   toolbarBeforeSearch,
+  actions,
 }: HeaderProps) {
   const { user, logout, hasPermission } = useAuth();
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
@@ -170,7 +179,17 @@ export default function Header({
             {breadcrumbs.map((b, i) => (
               <span key={i}>
                 {i > 0 && <span className="separator"> › </span>}
-                <span className={b.active ? 'active' : ''}>{b.label}</span>
+                {b.onClick && !b.active ? (
+                  <button
+                    type="button"
+                    className="header-breadcrumb-link"
+                    onClick={b.onClick}
+                  >
+                    {b.label}
+                  </button>
+                ) : (
+                  <span className={b.active ? 'active' : ''}>{b.label}</span>
+                )}
               </span>
             ))}
           </div>
@@ -178,6 +197,7 @@ export default function Header({
       </div>
 
       <div className="header-right">
+        {actions ? <div className="header-actions">{actions}</div> : null}
         {toolbarBeforeSearch ? (
           <div className="header-toolbar">{toolbarBeforeSearch}</div>
         ) : null}

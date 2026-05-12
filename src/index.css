@@ -657,6 +657,7 @@ img {
   gap: var(--space-lg);
   position: relative;
   z-index: 1;
+  min-width: 0;
 }
 
 .header-brand {
@@ -670,16 +671,21 @@ img {
 .header-breadcrumb {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  flex-wrap: wrap;
+  row-gap: 4px;
+  column-gap: var(--space-sm);
+  max-width: min(100%, 72vw);
   font-size: 12px;
   color: var(--color-text-secondary);
-  padding: 4px 12px 4px 10px;
+  padding: 6px 14px 6px 12px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(241, 245, 249, 0.55));
   border: 1px solid rgba(15, 23, 42, 0.07);
   border-radius: var(--radius-full);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.85),
     0 2px 6px -2px rgba(15, 23, 42, 0.06);
+  white-space: normal;
+  word-break: break-word;
 }
 
 .header-breadcrumb a {
@@ -703,11 +709,39 @@ img {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.65),
     0 1px 3px rgba(16, 185, 129, 0.12);
+  white-space: normal;
+  word-break: break-word;
 }
 
 .header-breadcrumb .separator {
   color: rgba(100, 116, 139, 0.45);
   font-weight: var(--font-medium);
+}
+
+.header-breadcrumb-link {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-size: inherit;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.header-breadcrumb-link:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .header-right {
@@ -979,6 +1013,20 @@ img {
   padding: var(--space-2xl);
 }
 
+.premium-card {
+  background: white;
+  border-radius: 24px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.03), 0 8px 10px -6px rgba(0, 0, 0, 0.03);
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+.premium-card:hover {
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 10px 10px -5px rgba(0, 0, 0, 0.02);
+  border-color: rgba(31, 111, 120, 0.15);
+}
+
 .stat-card {
   background: var(--color-bg-white);
   border-radius: var(--radius-lg);
@@ -1082,10 +1130,11 @@ img {
   padding: 8px 12px;
   font-weight: var(--font-bold);
   white-space: nowrap;
+  height: 50px;
 }
 
 .data-table tbody td {
-  padding: 0 12px;
+  padding: 0 8px;
   /* Vertical padding handled by row height */
   height: 50px;
   /* Standardized height for both static and editing rows */
@@ -1114,6 +1163,3200 @@ img {
   box-shadow: inset 0 0 0 2px var(--color-primary); */
   position: relative;
   z-index: 1;
+}
+
+.enquiry-expand-panel {
+  animation: enquiryExpandIn 0.32s ease-out;
+}
+
+@keyframes enquiryExpandIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.enquiry-nested-scroll {
+  max-width: 100%;
+}
+
+/* Expandable enquiry line items: bounded height, horizontal grid scroll */
+.enquiry-expanded-cell {
+  padding: 6px 10px 8px;
+  vertical-align: top;
+}
+
+.enquiry-expand-panel--bounded {
+  background: #fff;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+}
+
+.enquiry-inner-viewport {
+  overflow: visible;
+  -webkit-overflow-scrolling: touch;
+}
+
+.enquiry-inner-viewport::-webkit-scrollbar {
+  width: 8px;
+}
+
+.enquiry-inner-viewport::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 4px;
+}
+
+.enquiry-inner-viewport::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+.enquiry-inner-viewport::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.enquiry-inner-grid-scroll {
+  overflow: auto;
+  max-height: min(280px, 42vh);
+  max-width: 100%;
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 #f1f5f9;
+}
+
+.enquiry-inner-grid-scroll::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+
+.enquiry-inner-grid-scroll::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 4px;
+}
+
+.enquiry-inner-grid-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+.enquiry-inner-grid-scroll::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.enquiry-nested-items-table {
+  width: max-content;
+  min-width: 100%;
+  table-layout: auto;
+}
+
+.enquiry-nested-items-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: linear-gradient(180deg, var(--table-col-header-bg-start) 0%, var(--table-col-header-bg-end) 100%);
+  white-space: nowrap;
+  word-break: keep-all;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid var(--table-col-header-border);
+  padding: 8px 12px;
+  line-height: 1.5;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--table-col-header-fg);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.enquiry-nested-items-table tbody tr {
+  transition: background-color 0.12s ease;
+}
+
+.enquiry-nested-items-table tbody tr:hover {
+  background-color: #f1f5f9;
+}
+
+.enquiry-nested-items-table tbody td {
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: middle;
+  padding: 5px 10px;
+  line-height: 1.25;
+  box-sizing: border-box;
+}
+
+.enquiry-nested-items-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.enquiry-nested-cell {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: normal;
+  max-width: none;
+  font-size: 11px;
+}
+
+.enquiry-nested-cell--muted {
+  color: #64748b;
+}
+
+.enquiry-nested-cell--control {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.enquiry-nested-cell--with-icon {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.enquiry-nested-cell__icon {
+  flex-shrink: 0;
+}
+
+.enquiry-nested-cell__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.enquiry-nested-routes-cell {
+  font-size: 11px;
+  font-weight: 500;
+  color: #334155;
+}
+
+.enquiry-routes-sequence {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: normal;
+  max-width: 100%;
+}
+
+.enquiry-routes-sequence--empty {
+  color: #cbd5e1;
+}
+
+.enquiry-line-items-nested-table tbody tr {
+  height: 36px;
+}
+
+.enquiry-route-badges {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  align-items: center;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.enquiry-route-badge {
+  display: inline-block;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+}
+
+.enquiry-route-badge--process {
+  border-color: #bae6fd;
+  background: #f0f9ff;
+  color: #0369a1;
+}
+
+.enquiry-route-badge--finish {
+  border-color: #ddd6fe;
+  background: #faf5ff;
+  color: #5b21b6;
+}
+
+.quotation-routes-table tbody tr {
+  height: 36px;
+}
+
+/* ERP pills (header toolbar + job section) */
+.erp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border: 1px solid transparent;
+}
+
+.erp-pill--jobs {
+  background: rgba(31, 111, 120, 0.1);
+  color: var(--color-primary-dark);
+  border-color: rgba(31, 111, 120, 0.2);
+}
+
+/* ─── Job Section / Batch History — ERP table & filters ─── */
+.job-section-erp {
+  --erp-border: rgba(15, 23, 42, 0.08);
+  --erp-surface: #ffffff;
+  --erp-muted: #f8fafc;
+}
+
+.job-section-erp .erp-filter-shell {
+  background: var(--erp-surface);
+  border: 1px solid var(--erp-border);
+  border-radius: 12px;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 4px 16px -4px rgba(15, 23, 42, 0.06);
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px 20px;
+}
+
+.job-section-erp .erp-filter-shell__title h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+}
+
+.job-section-erp .erp-filter-shell__title p {
+  margin: 4px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.job-section-erp .erp-filter-shell__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1;
+  min-width: 200px;
+}
+
+.job-section-erp .erp-stage-tab {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 8px;
+  border: 1px solid var(--erp-border);
+  background: var(--erp-muted);
+  color: #475569;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.job-section-erp .erp-stage-tab:hover {
+  border-color: rgba(31, 111, 120, 0.35);
+  color: var(--color-primary);
+}
+
+.job-section-erp .erp-stage-tab.is-active {
+  background: linear-gradient(180deg, rgba(31, 111, 120, 0.12), rgba(31, 111, 120, 0.06));
+  border-color: rgba(31, 111, 120, 0.35);
+  color: var(--color-primary-dark);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.job-section-erp .erp-filter-shell__search {
+  flex: 0 1 280px;
+  min-width: 180px;
+}
+
+.job-section-erp .erp-filter-shell__search label {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+.job-section-erp .erp-search-input-wrap {
+  position: relative;
+}
+
+.job-section-erp .erp-search-input-wrap svg {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.job-section-erp .erp-search-input-wrap input {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px 0 36px;
+  font-size: 13px;
+  border: 1px solid var(--erp-border);
+  border-radius: 8px;
+  background: #fff;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.job-section-erp .erp-search-input-wrap input:focus {
+  outline: none;
+  border-color: rgba(31, 111, 120, 0.45);
+  box-shadow: 0 0 0 3px rgba(31, 111, 120, 0.12);
+}
+
+.job-section-erp .erp-table-shell {
+  background: var(--erp-surface);
+  border: 1px solid var(--erp-border);
+  border-radius: 12px;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 8px 24px -8px rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+.job-section-erp .erp-table-scroll {
+  max-height: min(580px, 68vh);
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.job-section-erp .erp-data-table {
+  width: 100%;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.job-section-erp .erp-data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: linear-gradient(180deg, #f1f5f9 0%, #e8eef4 100%);
+  border-bottom: 1px solid var(--erp-border);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #475569;
+  padding: 10px 12px;
+  white-space: nowrap;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.06);
+}
+
+.job-section-erp .erp-data-table tbody td {
+  padding: 10px 12px;
+  font-size: 12px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  vertical-align: middle;
+  transition: background 0.12s ease;
+}
+
+.job-section-erp .erp-data-table tbody tr:nth-child(even) td {
+  background: #fafbfc;
+}
+
+.job-section-erp .erp-data-table tbody tr:hover td {
+  background: rgba(14, 165, 233, 0.06);
+}
+
+.job-section-erp .erp-data-table tbody tr.active-row td {
+  background: rgba(31, 111, 120, 0.08);
+}
+
+.batch-history-erp {
+  padding: 12px 8px 8px;
+  margin: 8px 0 12px;
+}
+
+.batch-history-erp .batch-history-erp__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 4px 16px;
+  margin: 0 0 16px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.batch-history-erp .batch-history-erp__table-wrap {
+  max-height: min(420px, 55vh);
+  overflow: auto;
+  margin: 0 0 16px;
+  padding: 4px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 10px;
+}
+
+.batch-history-erp table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 0;
+}
+
+.batch-history-erp thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f1f5f9;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #475569;
+  padding: 12px 14px;
+  text-align: left;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.batch-history-erp tbody td {
+  padding: 12px 14px;
+  font-size: 12px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.05);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.batch-history-erp tbody tr:nth-child(even) td {
+  background: #fafbfc;
+}
+
+.batch-history-erp tbody tr:hover td {
+  background: rgba(14, 165, 233, 0.06);
+}
+
+.batch-history-erp .erp-batch-id-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(31, 111, 120, 0.25);
+  background: rgba(31, 111, 120, 0.06);
+  color: var(--color-primary-dark);
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.batch-history-erp .erp-batch-id-btn:hover {
+  background: rgba(31, 111, 120, 0.12);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  transform: translateY(-1px);
+}
+
+.batch-history-erp .erp-batch-footer {
+  margin-top: 4px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ─── Batch detail page — ERP sections & route timeline ─── */
+.batch-detail-erp {
+  --bd-border: rgba(15, 23, 42, 0.08);
+}
+
+.batch-detail-erp .erp-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 768px) {
+  .batch-detail-erp .erp-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .batch-detail-erp .erp-kpi-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
+.batch-detail-erp .erp-kpi-card {
+  background: #fff;
+  border: 1px solid var(--bd-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  min-height: 88px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition:
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.batch-detail-erp .erp-kpi-card:hover {
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  border-color: rgba(31, 111, 120, 0.2);
+}
+
+.batch-detail-erp .erp-kpi-card__label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.batch-detail-erp .erp-kpi-card__value {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.batch-detail-erp .erp-kpi-card__value--wrap {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.batch-detail-erp .erp-section-card {
+  background: #fff;
+  border: 1px solid var(--bd-border);
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
+}
+
+.batch-detail-erp .erp-section-card__head {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--bd-border);
+  background: linear-gradient(180deg, #fafbfc, #fff);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.batch-detail-erp .erp-section-card__body {
+  padding: 18px 20px;
+}
+
+@media (min-width: 640px) {
+  .batch-detail-erp .erp-section-card__body {
+    padding: 22px 24px;
+  }
+}
+
+/* Printable job card strip */
+.batch-job-card-sheet {
+  background: #fff;
+  border: 1px solid var(--bd-border);
+  border-radius: 14px;
+  box-shadow:
+    0 2px 8px rgba(15, 23, 42, 0.06),
+    0 1px 0 rgba(255, 255, 255, 0.9) inset;
+  padding: 22px 24px 24px;
+  margin-bottom: 4px;
+}
+
+@media (min-width: 768px) {
+  .batch-job-card-sheet {
+    padding: 26px 32px 28px;
+  }
+}
+
+.batch-job-card-sheet__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 18px;
+  margin-bottom: 20px;
+  border-bottom: 2px solid rgba(31, 111, 120, 0.15);
+}
+
+.batch-job-card-sheet__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+
+.batch-job-card-sheet__subtitle {
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: 0.02em;
+}
+
+.batch-job-card-print-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: linear-gradient(180deg, #fff, #f8fafc);
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  transition:
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.15s ease;
+}
+
+.batch-job-card-print-btn:hover {
+  border-color: rgba(31, 111, 120, 0.35);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+  transform: translateY(-1px);
+}
+
+.batch-job-card-sheet__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px 28px;
+}
+
+@media (min-width: 640px) {
+  .batch-job-card-sheet__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.batch-job-card-sheet__field-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+.batch-job-card-sheet__field-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.batch-job-card-sheet__routes {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px dashed rgba(15, 23, 42, 0.12);
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  line-height: 1.55;
+}
+
+.batch-job-card-sheet__footer {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 32px;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.batch-quotation-mlr-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+@media (min-width: 900px) {
+  .batch-quotation-mlr-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0;
+    align-items: stretch;
+  }
+}
+
+.batch-quotation-panel {
+  padding: 20px 22px 24px;
+  min-height: 0;
+}
+
+@media (min-width: 640px) {
+  .batch-quotation-panel {
+    padding: 24px 28px 28px;
+  }
+}
+
+@media (min-width: 900px) {
+  .batch-quotation-panel:first-child {
+    border-right: 1px solid rgba(15, 23, 42, 0.08);
+  }
+}
+
+@media (max-width: 899px) {
+  .batch-quotation-panel + .batch-quotation-panel {
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+  }
+}
+
+.batch-quotation-panel h4 {
+  margin-bottom: 18px !important;
+  line-height: 1.4;
+}
+
+.batch-quotation-panel .detail-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Workflow timeline — motion */
+.batch-detail-erp .erp-route-workflow {
+  position: relative;
+}
+
+.batch-detail-erp .erp-route-timeline--animated .erp-route-timeline__rail {
+  background: linear-gradient(180deg, #94a3b8 0%, #cbd5e1 40%, #e2e8f0 100%);
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.batch-detail-erp .erp-route-timeline--animated .erp-route-timeline__rail::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -100%;
+  width: 100%;
+  height: 80%;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(31, 111, 120, 0.35),
+    transparent
+  );
+  animation: erpRailFlow 2.8s ease-in-out infinite;
+}
+
+@keyframes erpRailFlow {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(220%);
+    opacity: 0;
+  }
+}
+
+.batch-detail-erp .erp-route-step--animate {
+  animation: erpWorkflowStepIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.batch-detail-erp .erp-route-step--animate:nth-child(1) {
+  animation-delay: 0.05s;
+}
+
+.batch-detail-erp .erp-route-arrow svg {
+  animation: erpArrowPulse 2s ease-in-out infinite;
+}
+
+@keyframes erpWorkflowStepIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes erpArrowPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(3px);
+  }
+}
+
+.batch-detail-erp .erp-route-node:focus-visible {
+  outline: 2px solid rgba(31, 111, 120, 0.55);
+  outline-offset: 3px;
+}
+
+.batch-detail-erp .erp-route-node:active {
+  transform: scale(0.99);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .batch-detail-erp .erp-route-timeline--animated .erp-route-timeline__rail::after,
+  .batch-detail-erp .erp-route-arrow svg,
+  .batch-detail-erp .erp-route-step--animate {
+    animation: none !important;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 12mm;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .erp-route-backdrop,
+  .erp-route-drawer,
+  .erp-route-modal-backdrop,
+  .erp-route-modal {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .batch-detail-erp {
+    background: #fff !important;
+    min-height: auto !important;
+  }
+
+  .batch-print-root {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .batch-job-card-sheet {
+    box-shadow: none !important;
+    border: 1px solid #94a3b8 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .batch-detail-erp .erp-section-card,
+  .batch-detail-erp .erp-kpi-grid {
+    break-inside: avoid;
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+
+  .batch-detail-erp .erp-route-workflow {
+    break-inside: avoid;
+  }
+
+  .batch-detail-erp .erp-route-node {
+    break-inside: avoid;
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+}
+
+.batch-detail-erp .erp-route-timeline {
+  position: relative;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 8px 0 24px;
+}
+
+.batch-detail-erp .erp-route-timeline__rail {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: linear-gradient(180deg, #cbd5e1, #e2e8f0);
+  border-radius: 3px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.batch-detail-erp .erp-route-step {
+  position: relative;
+  z-index: 1;
+  margin-bottom: 8px;
+}
+
+.batch-detail-erp .erp-route-node {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid var(--bd-border);
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  cursor: pointer;
+  text-align: center;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.batch-detail-erp .erp-route-node:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
+  border-color: rgba(31, 111, 120, 0.35);
+}
+
+.batch-detail-erp .erp-route-node.is-active {
+  border-color: rgba(31, 111, 120, 0.5);
+  box-shadow:
+    0 0 0 3px rgba(31, 111, 120, 0.12),
+    0 8px 24px rgba(15, 23, 42, 0.1);
+}
+
+.batch-detail-erp .erp-route-node__badge {
+  display: inline-block;
+  margin-bottom: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.batch-detail-erp .erp-route-node__badge--process {
+  background: rgba(14, 165, 233, 0.12);
+  color: #0369a1;
+  border: 1px solid rgba(14, 165, 233, 0.25);
+}
+
+.batch-detail-erp .erp-route-node__badge--finish {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+.batch-detail-erp .erp-route-arrow {
+  display: flex;
+  justify-content: center;
+  padding: 6px 0 14px;
+  color: #94a3b8;
+}
+
+.batch-detail-erp .erp-route-phase-label {
+  text-align: center;
+  margin: 20px 0 16px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: #64748b;
+}
+
+.erp-route-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(4px);
+  animation: erpFadeIn 0.25s ease forwards;
+}
+
+.erp-route-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 121;
+  height: 100%;
+  width: 100%;
+  max-width: min(440px, 100vw);
+  background: #fff;
+  box-shadow: -12px 0 40px rgba(15, 23, 42, 0.18);
+  display: flex;
+  flex-direction: column;
+  animation: erpSlideInRight 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  overflow: hidden;
+}
+
+@media (max-width: 639px) {
+  .erp-route-drawer {
+    max-width: 100%;
+    border-radius: 16px 16px 0 0;
+    top: auto;
+    bottom: 0;
+    height: min(92vh, 720px);
+    animation: erpSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+}
+
+@keyframes erpFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes erpSlideInRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes erpSlideUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* Batch route workflow — centered ERP modal */
+@keyframes erpModalIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -46%) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.batch-detail-erp .erp-route-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(6px);
+  animation: erpFadeIn 0.22s ease forwards;
+}
+
+.batch-detail-erp .erp-route-modal {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 131;
+  width: min(100vw - 24px, 520px);
+  max-height: min(92vh, 720px);
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: erpModalIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (max-width: 639px) {
+  .batch-detail-erp .erp-route-modal {
+    left: 0;
+    top: 0;
+    transform: none;
+    width: 100vw;
+    max-height: 100dvh;
+    height: 100dvh;
+    border-radius: 0;
+    animation: erpFadeIn 0.22s ease forwards;
+  }
+}
+
+.batch-detail-erp .erp-route-modal__header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 18px 16px;
+  color: #fff;
+}
+
+.batch-detail-erp .erp-route-modal__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 18px 10px;
+  scrollbar-width: thin;
+}
+
+.batch-detail-erp .erp-route-modal__footer {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  padding: 14px 18px 18px;
+  border-top: 1px solid #e2e8f0;
+  background: #fafbfc;
+}
+
+.batch-detail-erp .erp-route-modal__btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.batch-detail-erp .erp-route-modal__btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.batch-detail-erp .erp-route-modal__btn--primary {
+  background: var(--color-primary);
+  color: #fff;
+  border: none;
+}
+
+.batch-detail-erp .erp-route-modal__btn--primary:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.batch-detail-erp .erp-route-modal__btn--secondary {
+  background: #fff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+}
+
+.batch-detail-erp .erp-route-modal__btn--secondary:hover:not(:disabled) {
+  background: #f8fafc;
+}
+
+.batch-detail-erp .erp-route-modal__btn--ghost {
+  background: transparent;
+  color: #64748b;
+  border: 1px solid transparent;
+}
+
+.batch-detail-erp .erp-route-modal__btn--ghost:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.batch-detail-erp .erp-route-node-card {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.batch-detail-erp .erp-route-node-card--locked .erp-route-node-card__hit {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.batch-detail-erp .erp-route-node-card--completed .erp-route-node-card__hit {
+  border-color: rgba(16, 185, 129, 0.45);
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.12);
+}
+
+.batch-detail-erp .erp-route-node-card__hit {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.batch-detail-erp .erp-route-node-card__hit:disabled {
+  cursor: not-allowed;
+}
+
+.batch-detail-erp .erp-route-node-card__view {
+  flex-shrink: 0;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #475569;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.batch-detail-erp .erp-route-node-card__view:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: var(--color-primary);
+  transform: scale(1.04);
+}
+
+.batch-detail-erp .erp-route-node-card__lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  margin-top: 6px;
+}
+
+.batch-detail-erp .erp-route-node-card__done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #059669;
+  margin-top: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .batch-detail-erp .erp-route-modal {
+    animation: none;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Production workflow — horizontal roadmap & section header
+   ───────────────────────────────────────────────────────────── */
+.batch-detail-erp .erp-roadmap-section {
+  background: linear-gradient(180deg, #ffffff 0%, #f6fbfa 100%);
+  border: 1px solid var(--bd-border);
+  border-radius: 18px;
+  box-shadow:
+    0 6px 20px rgba(15, 23, 42, 0.05),
+    0 1px 0 rgba(255, 255, 255, 0.7) inset;
+  overflow: hidden;
+  position: relative;
+}
+
+.batch-detail-erp .erp-roadmap-section::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(1200px 220px at 0% 0%, rgba(31, 111, 120, 0.06), transparent 60%),
+    radial-gradient(900px 180px at 100% 100%, rgba(17, 138, 126, 0.05), transparent 65%);
+  pointer-events: none;
+}
+
+.batch-detail-erp .erp-roadmap-section__head {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 24px 18px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  background: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(2px);
+}
+
+@media (min-width: 768px) {
+  .batch-detail-erp .erp-roadmap-section__head {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 26px 30px 22px;
+  }
+}
+
+.batch-detail-erp .erp-roadmap-section__title-block {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.batch-detail-erp .erp-roadmap-section__icon {
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(31, 111, 120, 0.12), rgba(17, 138, 126, 0.16));
+  color: var(--color-primary);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    inset 0 0 0 1px rgba(31, 111, 120, 0.18);
+}
+
+.batch-detail-erp .erp-roadmap-section__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.batch-detail-erp .erp-roadmap-section__subtitle {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #64748b;
+  line-height: 1.55;
+  max-width: 60ch;
+}
+
+.batch-detail-erp .erp-roadmap-section__progress {
+  flex-shrink: 0;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.batch-detail-erp .erp-roadmap-section__progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.batch-detail-erp .erp-roadmap-section__progress-label {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #94a3b8;
+}
+
+.batch-detail-erp .erp-roadmap-section__progress-value {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--color-primary);
+  letter-spacing: 0.02em;
+}
+
+.batch-detail-erp .erp-roadmap-section__progress-bar {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+.batch-detail-erp .erp-roadmap-section__progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-primary-light));
+  border-radius: 999px;
+  transition: width 0.4s ease;
+  box-shadow: 0 0 10px rgba(31, 111, 120, 0.35);
+}
+
+.batch-detail-erp .erp-roadmap-section__empty {
+  position: relative;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #64748b;
+  padding: 36px 24px;
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.batch-detail-erp .erp-roadmap-scroll {
+  position: relative;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 22px 24px 26px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+@media (min-width: 768px) {
+  .batch-detail-erp .erp-roadmap-scroll {
+    padding: 26px 30px 30px;
+  }
+}
+
+.batch-detail-erp .erp-roadmap-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+
+.batch-detail-erp .erp-roadmap-scroll::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.18);
+  border-radius: 999px;
+}
+
+.batch-detail-erp .erp-roadmap-track {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  min-width: max-content;
+}
+
+.batch-detail-erp .erp-roadmap-step {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  animation: erpStageStepIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes erpStageStepIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── Stage card ── */
+.batch-detail-erp .erp-stage-card {
+  position: relative;
+  width: 224px;
+  min-height: 156px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 16px;
+  padding: 14px 16px 16px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 6px 16px rgba(15, 23, 42, 0.04);
+  transition:
+    transform 0.22s ease,
+    box-shadow 0.22s ease,
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.batch-detail-erp .erp-stage-card::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 999px 999px 0 0;
+  background: rgba(15, 23, 42, 0.06);
+  transition: background 0.2s ease;
+}
+
+.batch-detail-erp .erp-stage-card:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    0 2px 4px rgba(15, 23, 42, 0.06),
+    0 14px 28px rgba(15, 23, 42, 0.1);
+  border-color: rgba(31, 111, 120, 0.3);
+}
+
+.batch-detail-erp .erp-stage-card--pending {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+}
+
+.batch-detail-erp .erp-stage-card--pending::before {
+  background: linear-gradient(90deg, #cbd5e1, #e2e8f0);
+}
+
+.batch-detail-erp .erp-stage-card--active {
+  background: linear-gradient(180deg, #ffffff 0%, #ecfdf6 100%);
+  border-color: rgba(31, 111, 120, 0.32);
+  box-shadow:
+    0 0 0 1px rgba(31, 111, 120, 0.18),
+    0 8px 22px rgba(31, 111, 120, 0.1);
+}
+
+.batch-detail-erp .erp-stage-card--active::before {
+  background: linear-gradient(90deg, var(--color-primary), var(--color-primary-light));
+}
+
+.batch-detail-erp .erp-stage-card--completed {
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgba(16, 185, 129, 0.16), transparent 60%),
+    linear-gradient(180deg, #ecfdf5 0%, #f0fdf4 100%);
+  border-color: rgba(16, 185, 129, 0.55);
+  box-shadow:
+    0 0 0 1px rgba(16, 185, 129, 0.25),
+    0 10px 22px rgba(16, 185, 129, 0.16);
+  animation: erpStageCompletedPulse 0.9s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+.batch-detail-erp .erp-stage-card--completed::before {
+  background: linear-gradient(90deg, #059669, #10b981, #34d399);
+  height: 4px;
+}
+
+.batch-detail-erp .erp-stage-card--completed::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #10b981, #059669);
+  box-shadow:
+    0 0 0 3px rgba(16, 185, 129, 0.18),
+    0 4px 10px rgba(16, 185, 129, 0.35);
+  background-image:
+    linear-gradient(135deg, #10b981, #059669),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'><polyline points='20 6 9 17 4 12'/></svg>");
+  background-blend-mode: normal;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% 100%, 14px 14px;
+  pointer-events: none;
+}
+
+.batch-detail-erp .erp-stage-card--completed .erp-stage-card__name {
+  color: #064e3b;
+}
+
+.batch-detail-erp .erp-stage-card--completed .erp-stage-card__rate {
+  color: #047857;
+}
+
+.batch-detail-erp .erp-stage-card--completed .erp-stage-card__indicator {
+  display: none;
+}
+
+@keyframes erpStageCompletedPulse {
+  0% {
+    transform: translateY(0) scale(1);
+    box-shadow:
+      0 0 0 0 rgba(16, 185, 129, 0.55),
+      0 10px 22px rgba(16, 185, 129, 0.16);
+  }
+  40% {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow:
+      0 0 0 8px rgba(16, 185, 129, 0.18),
+      0 14px 30px rgba(16, 185, 129, 0.22);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    box-shadow:
+      0 0 0 1px rgba(16, 185, 129, 0.25),
+      0 10px 22px rgba(16, 185, 129, 0.16);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .batch-detail-erp .erp-stage-card--completed {
+    animation: none !important;
+  }
+}
+
+.batch-detail-erp .erp-stage-card--hold {
+  background: linear-gradient(180deg, #ffffff 0%, #fef2f2 100%);
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+.batch-detail-erp .erp-stage-card--hold::before {
+  background: linear-gradient(90deg, #ef4444, #f87171);
+}
+
+.batch-detail-erp .erp-stage-card--selected {
+  border-color: rgba(31, 111, 120, 0.55);
+  box-shadow:
+    0 0 0 3px rgba(31, 111, 120, 0.18),
+    0 14px 32px rgba(15, 23, 42, 0.12);
+  transform: translateY(-2px);
+}
+
+.batch-detail-erp .erp-stage-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.batch-detail-erp .erp-stage-card__index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: rgba(15, 23, 42, 0.05);
+  color: #475569;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.batch-detail-erp .erp-stage-card__index--process {
+  background: rgba(14, 165, 233, 0.12);
+  color: #0369a1;
+  border-color: rgba(14, 165, 233, 0.25);
+}
+
+.batch-detail-erp .erp-stage-card__index--finish {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.28);
+}
+
+.batch-detail-erp .erp-stage-card__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.batch-detail-erp .erp-stage-card__status--pending {
+  background: rgba(148, 163, 184, 0.15);
+  color: #475569;
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+.batch-detail-erp .erp-stage-card__status--active {
+  background: rgba(31, 111, 120, 0.12);
+  color: var(--color-primary);
+  border-color: rgba(31, 111, 120, 0.28);
+}
+
+.batch-detail-erp .erp-stage-card__status--completed {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.32);
+}
+
+.batch-detail-erp .erp-stage-card__status--hold {
+  background: rgba(239, 68, 68, 0.14);
+  color: #b91c1c;
+  border-color: rgba(239, 68, 68, 0.32);
+}
+
+.batch-detail-erp .erp-stage-card__name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.3;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  letter-spacing: -0.01em;
+}
+
+.batch-detail-erp .erp-stage-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.batch-detail-erp .erp-stage-card__rate {
+  font-weight: 800;
+  color: var(--color-primary);
+  letter-spacing: 0.01em;
+}
+
+.batch-detail-erp .erp-stage-card__divider {
+  width: 1px;
+  height: 12px;
+  background: rgba(15, 23, 42, 0.12);
+}
+
+.batch-detail-erp .erp-stage-card__timing {
+  font-size: 10.5px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 130px;
+}
+
+.batch-detail-erp .erp-stage-card__indicator {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: none;
+}
+
+.batch-detail-erp .erp-stage-card__indicator--completed {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.18);
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  margin-left: auto;
+}
+
+/* ── Connector between stages ── */
+.batch-detail-erp .erp-roadmap-connector {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  flex-shrink: 0;
+  color: #94a3b8;
+}
+
+.batch-detail-erp .erp-roadmap-connector__line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.12), rgba(15, 23, 42, 0.18));
+  border-radius: 999px;
+  transform: translateY(-50%);
+}
+
+.batch-detail-erp .erp-roadmap-connector__chevron {
+  position: relative;
+  z-index: 1;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 999px;
+  padding: 2px;
+  width: 22px;
+  height: 22px;
+  color: #94a3b8;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.batch-detail-erp .erp-roadmap-connector--done .erp-roadmap-connector__line {
+  background: linear-gradient(90deg, #10b981, #34d399);
+}
+
+.batch-detail-erp .erp-roadmap-connector--done .erp-roadmap-connector__chevron {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.4);
+}
+
+/* ── Inline expandable stage panel ── */
+.batch-detail-erp .erp-stage-inline-wrap {
+  max-height: 0;
+  overflow: hidden;
+  transition:
+    max-height 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s ease;
+  opacity: 0;
+  margin: 0 24px;
+}
+
+.batch-detail-erp .erp-stage-inline-wrap--open {
+  max-height: 1800px;
+  opacity: 1;
+  margin: 0 24px 26px;
+}
+
+@media (min-width: 768px) {
+  .batch-detail-erp .erp-stage-inline-wrap {
+    margin: 0 30px;
+  }
+  .batch-detail-erp .erp-stage-inline-wrap--open {
+    margin: 0 30px 30px;
+  }
+}
+
+.batch-detail-erp .erp-stage-inline-panel {
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 18px;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 18px 40px rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+  animation: erpInlinePanelIn 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: top center;
+}
+
+@keyframes erpInlinePanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.batch-detail-erp .erp-stage-inline-panel__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 26px 18px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  background: linear-gradient(180deg, #f6fbfa 0%, #ffffff 100%);
+}
+
+.batch-detail-erp .erp-stage-inline-panel__head-left {
+  min-width: 0;
+}
+
+.batch-detail-erp .erp-stage-inline-panel__eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.batch-detail-erp .erp-stage-inline-panel__kind {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.batch-detail-erp .erp-stage-inline-panel__kind--process {
+  background: rgba(14, 165, 233, 0.12);
+  color: #0369a1;
+  border-color: rgba(14, 165, 233, 0.25);
+}
+
+.batch-detail-erp .erp-stage-inline-panel__kind--finish {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.28);
+}
+
+.batch-detail-erp .erp-stage-inline-panel__status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.batch-detail-erp .erp-stage-inline-panel__status-pill--pending {
+  background: rgba(148, 163, 184, 0.16);
+  color: #475569;
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+.batch-detail-erp .erp-stage-inline-panel__status-pill--active {
+  background: rgba(31, 111, 120, 0.12);
+  color: var(--color-primary);
+  border-color: rgba(31, 111, 120, 0.28);
+}
+
+.batch-detail-erp .erp-stage-inline-panel__status-pill--completed {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.32);
+}
+
+.batch-detail-erp .erp-stage-inline-panel__title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  word-break: break-word;
+}
+
+.batch-detail-erp .erp-stage-inline-panel__subtitle {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #64748b;
+  line-height: 1.5;
+  max-width: 60ch;
+}
+
+.batch-detail-erp .erp-stage-inline-panel__close {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  color: #475569;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.batch-detail-erp .erp-stage-inline-panel__close:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+  transform: scale(1.04);
+}
+
+/* Compact header variant for the table-based stage panel */
+.batch-detail-erp .erp-stage-inline-panel__head--compact {
+  padding: 16px 22px 14px;
+}
+
+@media (min-width: 768px) {
+  .batch-detail-erp .erp-stage-inline-panel__head--compact {
+    padding: 18px 26px 16px;
+  }
+}
+
+/* ── Inline editable production-entry table ── */
+.batch-detail-erp .erp-stage-table-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 18px 18px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+}
+
+@media (min-width: 768px) {
+  .batch-detail-erp .erp-stage-table-wrap {
+    padding: 16px 22px 22px;
+  }
+}
+
+.batch-detail-erp .erp-stage-table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.batch-detail-erp .erp-stage-table-toolbar__title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.batch-detail-erp .erp-stage-table-toolbar__title-text {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--color-primary);
+  line-height: 1.2;
+}
+
+.batch-detail-erp .erp-stage-table-toolbar__sub {
+  font-size: 11px;
+  font-weight: 500;
+  color: #94a3b8;
+  letter-spacing: 0.01em;
+}
+
+.batch-detail-erp .erp-stage-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark));
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  border: none;
+  cursor: pointer;
+  box-shadow:
+    0 3px 10px rgba(31, 111, 120, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.18s ease,
+    filter 0.15s ease;
+}
+
+.batch-detail-erp .erp-stage-add-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+  box-shadow:
+    0 6px 16px rgba(31, 111, 120, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.batch-detail-erp .erp-stage-add-btn:active {
+  transform: translateY(0);
+}
+
+.batch-detail-erp .erp-stage-table-scroll {
+  border-radius: 14px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: #ffffff;
+  overflow: hidden;
+  overflow-x: auto;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  -webkit-overflow-scrolling: touch;
+}
+
+.batch-detail-erp .erp-stage-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+}
+
+.batch-detail-erp .erp-stage-table__th {
+  position: sticky;
+  top: 0;
+  padding: 11px 14px;
+  text-align: left;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #64748b;
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  white-space: nowrap;
+}
+
+.batch-detail-erp .erp-stage-table__th--actions {
+  text-align: right;
+  width: 130px;
+}
+
+.batch-detail-erp .erp-stage-table__td {
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.04);
+  vertical-align: middle;
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.batch-detail-erp .erp-stage-table__td--actions {
+  text-align: right;
+}
+
+.batch-detail-erp .erp-stage-table__empty {
+  padding: 28px 18px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: 0.01em;
+}
+
+/* Row variants */
+.batch-detail-erp .erp-stage-row--view td {
+  background: #ffffff;
+}
+
+.batch-detail-erp .erp-stage-row--view:hover td {
+  background: rgba(31, 111, 120, 0.05);
+}
+
+.batch-detail-erp .erp-stage-row--completed td {
+  background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 100%);
+}
+
+.batch-detail-erp .erp-stage-row--completed:hover td {
+  background: linear-gradient(180deg, #dcfce7 0%, #ecfdf5 100%);
+}
+
+.batch-detail-erp .erp-stage-row--just-saved td {
+  animation: erpStageRowFlash 1.4s ease-out;
+}
+
+@keyframes erpStageRowFlash {
+  0% {
+    background-color: rgba(16, 185, 129, 0.32);
+    box-shadow: inset 0 0 0 0 rgba(16, 185, 129, 0.4);
+  }
+  60% {
+    background-color: rgba(16, 185, 129, 0.12);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.batch-detail-erp .erp-stage-row--edit td {
+  background: linear-gradient(180deg, #f6fbfa 0%, #ffffff 100%);
+  vertical-align: middle;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.batch-detail-erp .erp-stage-row--create td {
+  background: linear-gradient(180deg, #f1f7f6 0%, #ffffff 100%);
+}
+
+/* Cell content */
+.batch-detail-erp .erp-stage-row__num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  color: var(--color-primary);
+}
+
+.batch-detail-erp .erp-stage-row--completed .erp-stage-row__num {
+  color: #047857;
+}
+
+.batch-detail-erp .erp-stage-row__time {
+  color: #475569;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.batch-detail-erp .erp-stage-row__cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.batch-detail-erp .erp-stage-row__cell-icon {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(31, 111, 120, 0.12);
+  color: var(--color-primary);
+  border: 1px solid rgba(31, 111, 120, 0.22);
+  pointer-events: none;
+}
+
+/* Inline inputs inside the table */
+.batch-detail-erp .erp-stage-row__input {
+  width: 100%;
+  min-width: 110px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background 0.15s ease;
+}
+
+.batch-detail-erp select.erp-stage-row__input {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, #94a3b8 50%),
+    linear-gradient(135deg, #94a3b8 50%, transparent 50%);
+  background-position: calc(100% - 14px) 14px, calc(100% - 9px) 14px;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 28px;
+}
+
+.batch-detail-erp .erp-stage-row__input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(31, 111, 120, 0.18);
+  background: #ffffff;
+}
+
+.batch-detail-erp .erp-stage-row__input--autofill {
+  background: linear-gradient(180deg, #f6fbfa 0%, #ecfdf6 100%);
+  border-color: rgba(31, 111, 120, 0.28);
+  padding-right: 30px;
+}
+
+.batch-detail-erp .erp-stage-row__input--autofill:focus {
+  background: #ffffff;
+}
+
+/* Status pills */
+.batch-detail-erp .erp-stage-row__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.batch-detail-erp .erp-stage-row__status--in-progress {
+  background: rgba(31, 111, 120, 0.12);
+  color: var(--color-primary);
+  border-color: rgba(31, 111, 120, 0.28);
+}
+
+.batch-detail-erp .erp-stage-row__status--completed {
+  background: rgba(16, 185, 129, 0.16);
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.34);
+}
+
+.batch-detail-erp .erp-stage-row__status--editing {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+  border-color: rgba(245, 158, 11, 0.32);
+}
+
+.batch-detail-erp .erp-stage-row__locked-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  color: #475569;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+
+/* Action icon buttons inside rows */
+.batch-detail-erp .erp-stage-row__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+.batch-detail-erp .erp-stage-row__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  color: #475569;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.12s ease,
+    box-shadow 0.18s ease,
+    opacity 0.15s ease;
+}
+
+.batch-detail-erp .erp-stage-row__icon-btn:hover:not(:disabled) {
+  background: #f1f7f6;
+  color: var(--color-primary);
+  border-color: rgba(31, 111, 120, 0.4);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.06);
+}
+
+.batch-detail-erp .erp-stage-row__icon-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.batch-detail-erp .erp-stage-row__icon-btn--save {
+  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark));
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 3px 10px rgba(31, 111, 120, 0.28);
+}
+
+.batch-detail-erp .erp-stage-row__icon-btn--save:hover:not(:disabled) {
+  filter: brightness(1.05);
+  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark));
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 6px 16px rgba(31, 111, 120, 0.32);
+}
+
+.batch-detail-erp .erp-stage-row__icon-btn--complete {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 3px 10px rgba(16, 185, 129, 0.28);
+}
+
+.batch-detail-erp .erp-stage-row__icon-btn--complete:hover:not(:disabled) {
+  filter: brightness(1.05);
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.32);
+}
+
+.batch-detail-erp .erp-stage-row__spin {
+  animation: erpStageSpin 0.9s linear infinite;
+}
+
+/* Auto-fill helper banner under the table */
+.batch-detail-erp .erp-stage-table-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(31, 111, 120, 0.08);
+  color: var(--color-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border: 1px solid rgba(31, 111, 120, 0.18);
+  align-self: flex-start;
+}
+
+.batch-detail-erp .erp-stage-inline-panel__error {
+  margin-top: 4px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  color: #b91c1c;
+  font-size: 12.5px;
+  font-weight: 600;
+  align-self: flex-start;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Delivered status — premium success styling
+   ───────────────────────────────────────────────────────────── */
+.batch-detail-erp .erp-status-pill--delivered {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #ffffff;
+  background: linear-gradient(135deg, #10b981, #059669);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  box-shadow:
+    0 0 0 3px rgba(16, 185, 129, 0.18),
+    0 6px 14px rgba(16, 185, 129, 0.28);
+  animation: erpDeliveredPulse 1s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@keyframes erpDeliveredPulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
+  }
+  40% {
+    transform: scale(1.04);
+    box-shadow: 0 0 0 10px rgba(16, 185, 129, 0.2);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow:
+      0 0 0 3px rgba(16, 185, 129, 0.18),
+      0 6px 14px rgba(16, 185, 129, 0.28);
+  }
+}
+
+.batch-detail-erp .erp-kpi-card--delivered {
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgba(16, 185, 129, 0.16), transparent 60%),
+    linear-gradient(180deg, #ecfdf5 0%, #f0fdf4 100%);
+  border-color: rgba(16, 185, 129, 0.45);
+  box-shadow:
+    0 0 0 1px rgba(16, 185, 129, 0.2),
+    0 6px 14px rgba(16, 185, 129, 0.12);
+}
+
+.batch-detail-erp .erp-kpi-card__value--delivered {
+  color: #047857;
+  font-weight: 800;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Roadmap final delivery indicator
+   ───────────────────────────────────────────────────────────── */
+.batch-detail-erp .erp-roadmap-connector--end {
+  width: 36px;
+}
+
+.batch-detail-erp .erp-roadmap-end {
+  display: flex;
+  align-items: stretch;
+  animation: erpStageStepIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: 0.05s;
+}
+
+.batch-detail-erp .erp-roadmap-end-card {
+  width: 152px;
+  min-height: 156px;
+  padding: 14px 16px 16px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px dashed rgba(15, 23, 42, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+  position: relative;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.batch-detail-erp .erp-roadmap-end-card__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.06);
+  color: #64748b;
+}
+
+.batch-detail-erp .erp-roadmap-end-card__label {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.01em;
+}
+
+.batch-detail-erp .erp-roadmap-end-card__hint {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  letter-spacing: 0.01em;
+}
+
+.batch-detail-erp .erp-roadmap-end-card--ready {
+  background: linear-gradient(180deg, #ffffff 0%, #ecfdf5 100%);
+  border-style: solid;
+  border-color: rgba(16, 185, 129, 0.4);
+  box-shadow:
+    0 0 0 1px rgba(16, 185, 129, 0.2),
+    0 8px 18px rgba(16, 185, 129, 0.14);
+}
+
+.batch-detail-erp .erp-roadmap-end-card--ready .erp-roadmap-end-card__icon {
+  background: rgba(16, 185, 129, 0.16);
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.batch-detail-erp .erp-roadmap-end-card--ready .erp-roadmap-end-card__label {
+  color: #064e3b;
+}
+
+.batch-detail-erp .erp-roadmap-end-card--delivered {
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgba(16, 185, 129, 0.18), transparent 60%),
+    linear-gradient(180deg, #ecfdf5 0%, #f0fdf4 100%);
+  border-color: rgba(16, 185, 129, 0.55);
+  box-shadow:
+    0 0 0 1px rgba(16, 185, 129, 0.28),
+    0 12px 26px rgba(16, 185, 129, 0.2);
+  animation: erpStageCompletedPulse 0.9s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+.batch-detail-erp .erp-roadmap-end-card--delivered .erp-roadmap-end-card__icon {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  border: none;
+  box-shadow:
+    0 0 0 3px rgba(16, 185, 129, 0.16),
+    0 4px 10px rgba(16, 185, 129, 0.32);
+}
+
+.batch-detail-erp .erp-roadmap-end-card--delivered .erp-roadmap-end-card__label {
+  color: #047857;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .batch-detail-erp .erp-status-pill--delivered,
+  .batch-detail-erp .erp-roadmap-end-card--delivered {
+    animation: none !important;
+  }
+}
+
+/* Job-section workflow status select — green tint when row is auto-Delivered */
+.job-section-status-select--delivered,
+.job-section-status-select--delivered:hover,
+.job-section-status-select--delivered:focus {
+  background-color: #ecfdf5 !important;
+  border-color: rgba(16, 185, 129, 0.45) !important;
+  color: #047857 !important;
+  font-weight: 700;
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.2);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Final delivery summary card
+   ───────────────────────────────────────────────────────────── */
+.batch-detail-erp .erp-delivery-summary {
+  position: relative;
+  margin: 0 24px 26px;
+  padding: 24px 26px 22px;
+  border-radius: 18px;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  background:
+    radial-gradient(900px 240px at 100% 0%, rgba(16, 185, 129, 0.16), transparent 60%),
+    linear-gradient(180deg, #ecfdf5 0%, #ffffff 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 14px 32px rgba(16, 185, 129, 0.12),
+    0 0 0 1px rgba(16, 185, 129, 0.18);
+  overflow: hidden;
+  animation: erpDeliveryCardIn 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 768px) {
+  .batch-detail-erp .erp-delivery-summary {
+    margin: 0 30px 30px;
+    padding: 26px 30px 24px;
+  }
+}
+
+@keyframes erpDeliveryCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.batch-detail-erp .erp-delivery-summary__halo {
+  position: absolute;
+  top: -120px;
+  right: -120px;
+  width: 320px;
+  height: 320px;
+  border-radius: 999px;
+  background:
+    radial-gradient(closest-side, rgba(16, 185, 129, 0.22), transparent 70%);
+  pointer-events: none;
+  filter: blur(2px);
+}
+
+.batch-detail-erp .erp-delivery-summary__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  position: relative;
+  z-index: 1;
+}
+
+.batch-detail-erp .erp-delivery-summary__icon {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  background: linear-gradient(135deg, #10b981, #059669);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 6px 16px rgba(16, 185, 129, 0.32);
+}
+
+.batch-detail-erp .erp-delivery-summary__eyebrow {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: #047857;
+  margin-bottom: 4px;
+}
+
+.batch-detail-erp .erp-delivery-summary__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: #064e3b;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.batch-detail-erp .erp-delivery-summary__sub {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #475569;
+  line-height: 1.55;
+  max-width: 64ch;
+}
+
+.batch-detail-erp .erp-delivery-summary__grid {
+  margin: 22px 0 0;
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 10px 18px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(16, 185, 129, 0.18);
+  border-radius: 14px;
+  position: relative;
+  z-index: 1;
+  backdrop-filter: blur(6px);
+}
+
+@media (min-width: 640px) {
+  .batch-detail-erp .erp-delivery-summary__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.batch-detail-erp .erp-delivery-summary__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.batch-detail-erp .erp-delivery-summary__cell dt {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #94a3b8;
+  margin: 0;
+}
+
+.batch-detail-erp .erp-delivery-summary__cell dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  word-break: break-word;
+}
+
+.batch-detail-erp .erp-delivery-summary__faded {
+  font-size: 13px;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: 0.01em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .batch-detail-erp .erp-delivery-summary {
+    animation: none !important;
+  }
+}
+
+@keyframes erpStageSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .batch-detail-erp .erp-stage-inline-panel,
+  .batch-detail-erp .erp-roadmap-step,
+  .batch-detail-erp .erp-stage-row__spin,
+  .batch-detail-erp .erp-stage-row--just-saved td {
+    animation: none !important;
+  }
+  .batch-detail-erp .erp-stage-inline-wrap {
+    transition: none !important;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Quotation & MLR section refinements
+   ───────────────────────────────────────────────────────────── */
+.batch-detail-erp .erp-section-card__head-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(31, 111, 120, 0.12), rgba(17, 138, 126, 0.18));
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
+
+.batch-detail-erp .erp-section-card__head-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.batch-detail-erp .erp-section-card__head-sub {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #64748b;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+
+.batch-detail-erp .erp-quotation-section .erp-quotation-section__head {
+  padding: 18px 22px;
+  background: linear-gradient(180deg, #ffffff 0%, #f6fbfa 100%);
+}
+
+@media (min-width: 768px) {
+  .batch-detail-erp .erp-quotation-section .erp-quotation-section__head {
+    padding: 20px 28px;
+  }
+}
+
+.batch-detail-erp .erp-quotation-section__order-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #047857;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.32);
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.batch-detail-erp .batch-quotation-panel__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: #475569;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed rgba(15, 23, 42, 0.1);
+  margin-bottom: 18px;
+}
+
+.batch-detail-erp .erp-confirmed-rate-card {
+  margin-top: 6px;
+  padding: 22px 22px 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(31, 111, 120, 0.18);
+  background:
+    radial-gradient(640px 200px at 100% 0%, rgba(17, 138, 126, 0.1), transparent 60%),
+    linear-gradient(180deg, #f6fbfa 0%, #ecfdf6 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 1px 3px rgba(15, 23, 42, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.batch-detail-erp .erp-confirmed-rate-card__label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.batch-detail-erp .erp-confirmed-rate-card__value {
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--color-primary);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+@media (min-width: 640px) {
+  .batch-detail-erp .erp-confirmed-rate-card__value {
+    font-size: 34px;
+  }
+}
+
+.batch-detail-erp .erp-confirmed-rate-card__hint {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: 0.02em;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Recipe / Chemical stages table
+   ───────────────────────────────────────────────────────────── */
+.batch-detail-erp .erp-recipe-table-wrap {
+  margin-top: 4px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  overflow-x: auto;
+}
+
+.batch-detail-erp .erp-recipe-table {
+  width: 100%;
+  min-width: 320px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+.batch-detail-erp .erp-recipe-table__th {
+  position: sticky;
+  top: 0;
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #475569;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.batch-detail-erp .erp-recipe-table__th--left {
+  text-align: left;
+}
+
+.batch-detail-erp .erp-recipe-table__th--right {
+  text-align: right;
+}
+
+.batch-detail-erp .erp-recipe-table__row {
+  transition: background 0.15s ease;
+}
+
+.batch-detail-erp .erp-recipe-table__row:nth-child(even) {
+  background: rgba(248, 250, 252, 0.6);
+}
+
+.batch-detail-erp .erp-recipe-table__row:hover {
+  background: rgba(31, 111, 120, 0.06);
+}
+
+.batch-detail-erp .erp-recipe-table__td {
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.04);
+  vertical-align: top;
+  line-height: 1.45;
+}
+
+.batch-detail-erp .erp-recipe-table__td--stage {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  word-break: break-word;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.batch-detail-erp .erp-recipe-table__bullet {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-light));
+  box-shadow: 0 0 0 3px rgba(31, 111, 120, 0.12);
+}
+
+.batch-detail-erp .erp-recipe-table__td--cost {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+
+.batch-detail-erp .erp-recipe-table__empty {
+  padding: 28px 18px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.batch-detail-erp .erp-recipe-table__total-row {
+  background: linear-gradient(180deg, rgba(31, 111, 120, 0.07) 0%, rgba(17, 138, 126, 0.1) 100%);
+}
+
+.batch-detail-erp .erp-recipe-table__total-label {
+  padding: 16px 18px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: #475569;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.batch-detail-erp .erp-recipe-table__total-value {
+  padding: 16px 18px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  font-weight: 800;
+  color: #0f172a;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  white-space: nowrap;
+}
+
+.batch-detail-erp .erp-recipe-empty {
+  margin-top: 4px;
+  padding: 32px 18px;
+  border: 1px dashed rgba(15, 23, 42, 0.14);
+  border-radius: 16px;
+  background: #f8fafc;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: #94a3b8;
+}
+
+/* Tighter overall padding rhythm for quotation panels */
+.batch-detail-erp .batch-quotation-panel {
+  padding: 22px 22px 26px;
+}
+
+@media (min-width: 768px) {
+  .batch-detail-erp .batch-quotation-panel {
+    padding: 26px 30px 30px;
+  }
+}
+
+/* Print: keep horizontal roadmap & inline panel reasonable */
+@media print {
+  .batch-detail-erp .erp-roadmap-section {
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+  }
+  .batch-detail-erp .erp-roadmap-scroll {
+    overflow-x: visible !important;
+  }
+  .batch-detail-erp .erp-stage-card {
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+  }
+  .batch-detail-erp .erp-stage-inline-wrap {
+    max-height: none !important;
+    opacity: 1 !important;
+    overflow: visible !important;
+  }
+}
+
+/* Enquiry create/edit side panel: fixed chrome, scrollable body */
+.enquiry-form-panel__header.form-panel-header {
+  margin-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  flex-shrink: 0;
+  padding: var(--space-lg) var(--space-xl);
+}
+
+.enquiry-form-panel__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--space-lg) var(--space-xl) var(--space-md);
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 #f8fafc;
+}
+
+.enquiry-form-panel__body::-webkit-scrollbar {
+  width: 8px;
+}
+
+.enquiry-form-panel__body::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+.enquiry-form-panel__footer {
+  flex-shrink: 0;
+  display: flex;
+  gap: 12px;
+  padding: var(--space-md) var(--space-xl) var(--space-lg);
+  border-top: 1px solid #e2e8f0;
+  background: #fafbfc;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.enquiry-form-items-block__list {
+  max-height: min(220px, 32vh);
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 4px 6px 0;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.enquiry-form-item-card {
+  position: relative;
+  padding: 10px 36px 10px 10px;
+  background: #f8fafc;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.enquiry-form-item-card__remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: #94a3b8;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px;
+  line-height: 0;
+}
+
+.enquiry-form-item-card__remove:hover {
+  color: #64748b;
+}
+
+.enquiry-form-item-card__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 10px;
+}
+
+.enquiry-form-route-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.enquiry-form-route-chips > div {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .data-table tbody tr:last-child td {
@@ -1467,8 +4710,9 @@ input[type='date'].form-input:focus,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   width: 100%;
-  height: 44px;
+  height: 30px;
   padding: 0 16px;
   background: #ffffff;
   border: 1px solid var(--color-border-light);
@@ -1478,6 +4722,14 @@ input[type='date'].form-input:focus,
   font-size: 13px;
   font-weight: 600;
   color: var(--color-text-primary);
+}
+
+.premium-select-trigger .selected-value {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
 }
 
 .premium-select-container.transparent .premium-select-trigger {
