@@ -18,6 +18,8 @@ import {
   parseCommaSeparatedColumnNames,
 } from '@/lib/chartAxisUi';
 import { dashboardSavedSmartChartsService, dashboardSavedSmartTablesService } from '@/services/api';
+import { ChartMicroPreview } from '@/components/smartCharts/ChartMicroPreview';
+import { ChartInlinePickerSelect } from '@/components/dashboard/ChartInlinePickerSelect';
 import './dyeing-dashboard-chart-assistant.css';
 
 type ChatMessage = {
@@ -525,46 +527,50 @@ export default function DyeingDashboardChartAssistant() {
                           <label className="db-chat-chart-inline-label" htmlFor={`chart-type-${message.id}`}>
                             Chart family
                           </label>
-                          <select
+                          <ChartInlinePickerSelect<SmartChartType>
                             id={`chart-type-${message.id}`}
-                            className="db-chat-chart-inline-select"
+                            options={SMART_CHART_TYPE_OPTIONS}
                             value={selectedChartType}
                             disabled={chartGenerating}
-                            onChange={(e) => {
-                              setSelectedChartType(e.target.value as SmartChartType);
+                            onChange={(v) => {
+                              setSelectedChartType(v);
                               setSelectedChartPreset('');
                               setChartExtraMeasures('');
                             }}
-                          >
-                            {SMART_CHART_TYPE_OPTIONS.map((o) => (
-                              <option key={o.value} value={o.value}>
-                                {o.label}
-                              </option>
-                            ))}
-                          </select>
+                            renderThumb={(o) => (
+                              <span title={`Shape guide: ${o.label}`}>
+                                <ChartMicroPreview chartKind={o.value} presetId="" />
+                              </span>
+                            )}
+                            listboxLabel="Chart family options"
+                          />
                           <label className="db-chat-chart-inline-label" htmlFor={`chart-preset-${message.id}`}>
                             Variant
                           </label>
-                          <select
+                          <ChartInlinePickerSelect<string>
                             id={`chart-preset-${message.id}`}
-                            className="db-chat-chart-inline-select"
+                            options={presetsForChartKind(selectedChartType).map((o) => ({
+                              value: o.id,
+                              label: o.label,
+                              title: o.hint,
+                            }))}
                             value={selectedChartPreset}
                             disabled={chartGenerating}
-                            onChange={(e) => {
-                              setSelectedChartPreset(e.target.value as SmartChartPresetId);
+                            onChange={(v) => {
+                              setSelectedChartPreset(v as SmartChartPresetId);
                               setChartExtraMeasures('');
                             }}
-                          >
-                            {presetsForChartKind(selectedChartType).map((o) => (
-                              <option
-                                key={`${o.chartKind}-${o.id}-${o.label}`}
-                                value={o.id}
-                                title={o.hint ?? undefined}
+                            renderThumb={(opt) => (
+                              <span
+                                title={
+                                  opt.title ? `${opt.label} — ${opt.title}` : `Shape guide: ${opt.label}`
+                                }
                               >
-                                {o.label}
-                              </option>
-                            ))}
-                          </select>
+                                <ChartMicroPreview chartKind={selectedChartType} presetId={opt.value} />
+                              </span>
+                            )}
+                            listboxLabel="Chart variant options"
+                          />
                           <div className="db-chat-chart-inline-fields">
                             <div className="db-chat-chart-inline-field">
                               <label className="db-chat-chart-inline-label" htmlFor={`chart-col-x-${message.id}`}>
@@ -1080,39 +1086,39 @@ function DrillLevelRow({ level, index, messageId, disabled, onChange, onRemove }
       <label className="db-chat-chart-inline-label" htmlFor={`${idPrefix}-type`}>
         Drill chart family
       </label>
-      <select
+      <ChartInlinePickerSelect<SmartChartType>
         id={`${idPrefix}-type`}
-        className="db-chat-chart-inline-select"
+        options={SMART_CHART_TYPE_OPTIONS}
         value={level.chartType}
         disabled={disabled}
-        onChange={(e) => onChange({ chartType: e.target.value as SmartChartType, chartPreset: '' })}
-      >
-        {SMART_CHART_TYPE_OPTIONS.map((o) => (
-          <option key={`${idPrefix}-type-${o.value}`} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+        onChange={(v) => onChange({ chartType: v, chartPreset: '' })}
+        renderThumb={(o) => (
+          <span title={`Shape guide: ${o.label}`}>
+            <ChartMicroPreview chartKind={o.value} presetId="" />
+          </span>
+        )}
+        listboxLabel="Drill chart family options"
+      />
       <label className="db-chat-chart-inline-label" htmlFor={`${idPrefix}-preset`}>
         Drill variant
       </label>
-      <select
+      <ChartInlinePickerSelect<string>
         id={`${idPrefix}-preset`}
-        className="db-chat-chart-inline-select"
+        options={presetsForChartKind(level.chartType).map((o) => ({
+          value: o.id,
+          label: o.label,
+          title: o.hint,
+        }))}
         value={level.chartPreset}
         disabled={disabled}
-        onChange={(e) => onChange({ chartPreset: e.target.value as SmartChartPresetId })}
-      >
-        {presetsForChartKind(level.chartType).map((o) => (
-          <option
-            key={`${idPrefix}-preset-${o.chartKind}-${o.id}-${o.label}`}
-            value={o.id}
-            title={o.hint ?? undefined}
-          >
-            {o.label}
-          </option>
-        ))}
-      </select>
+        onChange={(v) => onChange({ chartPreset: v as SmartChartPresetId })}
+        renderThumb={(opt) => (
+          <span title={opt.title ? `${opt.label} — ${opt.title}` : `Shape guide: ${opt.label}`}>
+            <ChartMicroPreview chartKind={level.chartType} presetId={opt.value} />
+          </span>
+        )}
+        listboxLabel="Drill chart variant options"
+      />
       <div className="db-chat-chart-inline-fields">
         <div className="db-chat-chart-inline-field">
           <label className="db-chat-chart-inline-label" htmlFor={`${idPrefix}-x`}>
