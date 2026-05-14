@@ -23,6 +23,7 @@ import type {
   ProcessRoute,
   FinishRoute,
   DashboardSavedSmartChart,
+  DashboardChartRowLayoutDto,
   DashboardSavedSmartTable,
   RateCalculatorQueueListPayload,
   CalculatorQueueContext,
@@ -457,6 +458,22 @@ export const dashboardSavedSmartChartsService = {
   /** Persist a manual rearrangement: backend assigns sequential displayOrder by array index. */
   reorder: async (orderedIds: string[]): Promise<void> => {
     await api.post('/api/dashboard-saved-smart-charts/reorder', { orderedIds });
+  },
+};
+
+export const dashboardChartRowLayoutService = {
+  get: async (): Promise<DashboardChartRowLayoutDto> => {
+    const { data } = await api.get<DashboardChartRowLayoutDto>(
+      '/api/dashboard-chart-row-layout',
+    );
+    return data;
+  },
+  /** Omitted keys are left unchanged on the server. */
+  put: async (body: {
+    chartRowLayout?: number[] | null;
+    tableRowLayout?: number[] | null;
+  }): Promise<void> => {
+    await api.put('/api/dashboard-chart-row-layout', body);
   },
 };
 

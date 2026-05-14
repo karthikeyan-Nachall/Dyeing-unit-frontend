@@ -1,9 +1,59 @@
 .db-saved-charts-section {
-  margin-bottom: 28px;
+  margin-bottom: 16px;
   /* Saved-chart text palette — override on a parent to restyle */
   --db-saved-chart-heading-color: var(--color-text-secondary, #475569);
   --db-saved-chart-muted-color: var(--color-text-muted, #64748b);
   --db-saved-chart-strong-color: var(--color-text-primary, #0f172a);
+}
+
+/* Single panel wrapping every saved chart row (toolbar stays outside). */
+.db-saved-charts-board {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 12px clamp(12px, 3vw, 18px) 14px;
+  background: var(--color-bg-card, #fff);
+  border: 1px solid var(--color-border-light, #e2e8f0);
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+
+/*
+ * Keep the board within the visible viewport (header + toolbar + page padding).
+ * Charts scroll inside this panel so the page does not grow past the screen.
+ * `dvh` tracks mobile browser chrome; `vh` is the fallback where unsupported.
+ */
+.db-saved-charts-board:not(.db-saved-charts-board--empty) {
+  max-height: calc(100vh - 10.5rem);
+  max-height: calc(100dvh - 10.5rem);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.db-saved-charts-board--empty {
+  padding: 14px 18px 16px;
+}
+
+/* Avoid double “card” chrome: outer board carries the frame. */
+.db-saved-charts-board--empty .custom-dashboard-empty {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+@media (min-width: 768px) {
+  .db-saved-charts-board:not(.db-saved-charts-board--empty) {
+    padding: 14px 20px 16px;
+    max-height: calc(100vh - 11rem);
+    max-height: calc(100dvh - 11rem);
+  }
+
+  .db-saved-charts-board--empty {
+    padding: 16px 20px 18px;
+  }
 }
 
 .db-saved-charts-head {
@@ -36,25 +86,46 @@
   margin-bottom: 8px;
 }
 
-.db-saved-charts-grid {
-  display: grid;
-  grid-template-columns: 1fr;
+/* Saved charts: stacked rows; each row is a grid sized by “Line layout”. */
+.db-saved-charts-grid.db-saved-charts-grid--custom-rows {
+  display: flex;
+  flex-direction: column;
   gap: 14px;
-  align-content: start;
-  /* Row height = max of items; start alignment avoids stretched cards. */
+  width: 100%;
+}
+
+.db-saved-charts-row {
+  display: grid;
+  grid-template-columns: repeat(var(--db-saved-charts-row-cols, 2), minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
   align-items: start;
-  grid-auto-rows: min-content;
+}
+
+/* Narrow viewports: one column so each chart uses full width and scales with the screen. */
+@media (max-width: 640px) {
+  .db-saved-charts-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.db-saved-charts-row > .db-saved-chart-card {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 @media (min-width: 768px) {
-  .db-saved-charts-grid {
+  .db-saved-charts-grid.db-saved-charts-grid--custom-rows,
+  .db-saved-charts-row {
     gap: 18px;
   }
 }
 
 @media (min-width: 1280px) {
-  .db-saved-charts-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .db-saved-charts-grid.db-saved-charts-grid--custom-rows,
+  .db-saved-charts-row {
     gap: 20px;
   }
 }
@@ -235,7 +306,7 @@
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 /*
@@ -465,7 +536,8 @@
   max-width: 100%;
   min-width: 0;
   min-height: 120px;
-  max-height: min(72vh, 720px);
+  /* Scale chart height with dynamic viewport; cap so very tall screens do not blow up the iframe. */
+  max-height: min(72dvh, 72vh, 85svh, 720px);
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -684,6 +756,285 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* Line layout modal — charts/tables per line: light “sheet” chrome, teal accents */
+.db-saved-chart-line-layout-modal.modal-content {
+  display: flex;
+  flex-direction: column;
+  width: min(440px, calc(100vw - 20px));
+  max-width: min(440px, calc(100vw - 20px));
+  max-height: min(90vh, 680px);
+  max-height: min(90dvh, 680px);
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 24px 48px -12px rgba(15, 23, 42, 0.18),
+    0 0 0 1px rgba(255, 255, 255, 0.6) inset;
+  background: #f8fafc;
+}
+
+.db-saved-chart-line-layout-modal .modal-header {
+  position: relative;
+  flex-shrink: 0;
+  padding: 18px 20px 16px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  color: var(--color-text-primary, #0f172a);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.95);
+  border-radius: 16px 16px 0 0;
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.db-saved-chart-line-layout-modal .modal-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(
+    90deg,
+    var(--app-primary-hex, #118a7e) 0%,
+    #2dd4bf 55%,
+    rgba(45, 212, 191, 0.35) 100%
+  );
+  pointer-events: none;
+}
+
+.db-saved-chart-line-layout-modal .modal-header .modal-title {
+  color: #0f172a !important;
+  font-size: 1.125rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.db-saved-chart-line-layout-modal .modal-header .modal-subtitle {
+  color: #64748b !important;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  margin-top: 4px;
+}
+
+.db-saved-chart-line-layout-modal .modal-close {
+  color: #64748b !important;
+}
+
+.db-saved-chart-line-layout-modal .modal-close:hover {
+  background: rgba(15, 23, 42, 0.06) !important;
+  color: #0f172a !important;
+}
+
+.db-saved-chart-line-layout-modal .modal-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 10px clamp(12px, 4vw, 20px) 12px;
+  background: linear-gradient(180deg, #f1f5f9 0%, #eef2f7 55%, #f8fafc 100%);
+}
+
+.db-saved-chart-line-layout-modal .modal-footer {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 14px clamp(14px, 4vw, 20px) 18px;
+  background: #fff;
+  border-top: 1px solid #e2e8f0;
+  box-shadow: 0 -8px 24px -16px rgba(15, 23, 42, 0.08);
+}
+
+.db-saved-chart-line-layout-modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.db-saved-chart-line-layout-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.db-saved-chart-line-layout-count {
+  margin: 0;
+  flex-shrink: 0;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #334155;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 10px;
+  border-left: 3px solid var(--app-primary-hex, #118a7e);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+/* Scrollable form block */
+.db-saved-chart-line-layout-custom {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px clamp(12px, 3vw, 16px);
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  box-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.05),
+    0 0 0 1px rgba(17, 138, 126, 0.06);
+}
+
+.db-saved-chart-line-layout-error {
+  margin: 0;
+  margin-top: auto;
+  flex-shrink: 0;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #991b1b;
+  background: rgba(254, 226, 226, 0.65);
+  border: 1px solid rgba(252, 165, 165, 0.75);
+  border-radius: 10px;
+}
+
+@media (max-width: 420px) {
+  .db-saved-chart-line-layout-modal.modal-content {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    border-radius: 14px;
+  }
+
+  .db-saved-chart-line-layout-modal .modal-header {
+    padding: 14px 16px 14px;
+    border-radius: 14px 14px 0 0;
+  }
+
+  .db-saved-chart-line-layout-modal .modal-header .modal-title {
+    font-size: 1.05rem;
+  }
+
+  .db-saved-chart-line-layout-modal .modal-header .modal-subtitle {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+}
+
+@media (max-width: 380px) {
+  .db-saved-chart-line-layout-modal .modal-footer {
+    padding-bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 400px) {
+  .db-saved-chart-line-layout-field {
+    gap: 8px;
+  }
+
+  .db-saved-chart-line-layout-field label {
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+
+  .db-saved-chart-line-layout-select {
+    min-width: 0;
+    max-width: none;
+    flex: 1 1 auto;
+  }
+}
+
+.db-saved-chart-line-layout-field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  min-height: 44px;
+  padding: 6px 4px;
+  margin: 0 -4px;
+  border-radius: 10px;
+  transition: background 0.15s ease;
+}
+
+.db-saved-chart-line-layout-field:hover {
+  background: rgba(17, 138, 126, 0.04);
+}
+
+.db-saved-chart-line-layout-field label {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-right: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: #475569;
+  line-height: 1.35;
+}
+
+.db-saved-chart-line-layout-select {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 5.75rem;
+  max-width: min(200px, 46vw);
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background 0.15s ease;
+}
+
+.db-saved-chart-line-layout-select:hover {
+  border-color: rgba(17, 138, 126, 0.45);
+  background: #fff;
+}
+
+.db-saved-chart-line-layout-select:focus {
+  outline: none;
+}
+
+.db-saved-chart-line-layout-select:focus-visible {
+  outline: 2px solid var(--app-primary-hex, #118a7e);
+  outline-offset: 2px;
+  border-color: var(--app-primary-hex, #118a7e);
+  background: #fff;
+}
+
+.db-saved-chart-line-layout-hint,
+.db-saved-chart-line-layout-remainder {
+  margin: 0;
+  padding: 8px 2px 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #64748b;
+}
+
+.db-saved-chart-line-layout-remainder strong {
+  color: var(--app-primary-hex, #118a7e);
+}
+
 /* ───────────── Rearrange / Reorder mode ───────────── */
 
 /* Toolbar — shared button shell so the rearrange button and reorder action buttons sit flush. */
@@ -746,6 +1097,22 @@
 }
 
 .db-saved-charts-toolbar-btn-rearrange:hover:not(:disabled) {
+  background: rgba(99, 102, 241, 0.16);
+  border-color: rgba(99, 102, 241, 0.5);
+  color: #3730a3;
+  box-shadow:
+    0 2px 8px rgba(67, 56, 202, 0.18),
+    0 0 0 1px rgba(99, 102, 241, 0.12);
+}
+
+.db-saved-charts-toolbar-btn-line-layout {
+  /* Same indigo treatment as Rearrange */
+  border-color: rgba(99, 102, 241, 0.32);
+  background: rgba(99, 102, 241, 0.08);
+  color: #4338ca;
+}
+
+.db-saved-charts-toolbar-btn-line-layout:hover:not(:disabled) {
   background: rgba(99, 102, 241, 0.16);
   border-color: rgba(99, 102, 241, 0.5);
   color: #3730a3;
@@ -823,15 +1190,22 @@
 }
 
 /* While rearranging: muted backdrop + pause hover-only header actions on every card. */
-.db-saved-charts-section--reorder .db-saved-charts-grid {
-  padding: 6px;
+.db-saved-charts-section--reorder .db-saved-charts-board {
+  padding: 10px 12px 12px;
   background: linear-gradient(
     180deg,
     rgba(99, 102, 241, 0.05) 0%,
     rgba(99, 102, 241, 0.02) 100%
   );
   border: 1px dashed rgba(99, 102, 241, 0.3);
-  border-radius: 14px;
+  box-shadow: 0 4px 18px rgba(67, 56, 202, 0.08);
+}
+
+/* Reorder drag-and-drop: show the full list without an inner scroll trap. */
+.db-saved-charts-section--reorder .db-saved-charts-board:not(.db-saved-charts-board--empty) {
+  max-height: none;
+  overflow-y: visible;
+  overflow-x: hidden;
 }
 
 .db-saved-charts-section--reorder .db-saved-chart-header-actions {

@@ -62,7 +62,7 @@ export default function CustomDashboard() {
     <div className="w-full pb-6">
       <Header
         title=""
-        breadcrumbs={[{ label: 'Factory' }, { label: 'Custom Dashboard', active: true }]}
+        breadcrumbs={[{ label: 'Dyeing' }, { label: 'Custom Dashboard', active: true }]}
         showSearch={false}
       />
       <div className="page-content custom-dashboard-page">

@@ -8,10 +8,78 @@
 /* ------------------------------------------------------------------ */
 
 .db-saved-tables-section {
-  margin-bottom: 28px;
+  margin-bottom: 16px;
   --db-saved-table-heading-color: var(--color-text-secondary, #475569);
   --db-saved-table-muted-color: var(--color-text-muted, #64748b);
   --db-saved-table-strong-color: var(--color-text-primary, #0f172a);
+}
+
+/* Single panel wrapping every saved table row (toolbar stays outside) — matches saved charts. */
+/* Outer tray: slightly tinted so inner white table cards read as separate surfaces. */
+.db-saved-tables-board {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 10px clamp(8px, 1.75vw, 12px) 12px;
+  background: linear-gradient(
+    165deg,
+    rgba(241, 245, 249, 0.98) 0%,
+    rgba(226, 232, 240, 0.55) 100%
+  );
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 4px 14px rgba(15, 23, 42, 0.06);
+}
+
+.db-saved-tables-board:not(.db-saved-tables-board--empty) {
+  max-height: calc(100vh - 10.5rem);
+  max-height: calc(100dvh - 10.5rem);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.db-saved-tables-board--empty {
+  padding: 12px clamp(8px, 1.75vw, 14px) 14px;
+}
+
+.db-saved-tables-board--empty .custom-dashboard-empty {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+@media (min-width: 768px) {
+  .db-saved-tables-board:not(.db-saved-tables-board--empty) {
+    padding: 12px clamp(10px, 2vw, 14px) 14px;
+    max-height: calc(100vh - 11rem);
+    max-height: calc(100dvh - 11rem);
+  }
+
+  .db-saved-tables-board--empty {
+    padding: 14px clamp(10px, 2vw, 16px) 16px;
+  }
+}
+
+.db-saved-tables-section--reorder .db-saved-tables-board {
+  padding: 8px clamp(8px, 1.75vw, 12px) 10px;
+  background: linear-gradient(
+    180deg,
+    rgba(99, 102, 241, 0.05) 0%,
+    rgba(99, 102, 241, 0.02) 100%
+  );
+  border: 1px dashed rgba(99, 102, 241, 0.3);
+  box-shadow: 0 4px 18px rgba(67, 56, 202, 0.08);
+}
+
+.db-saved-tables-section--reorder .db-saved-tables-board:not(.db-saved-tables-board--empty) {
+  max-height: none;
+  overflow-y: visible;
+  overflow-x: hidden;
 }
 
 /*
@@ -26,7 +94,7 @@
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 /*
@@ -110,6 +178,22 @@
 }
 
 .db-saved-tables-toolbar-btn-rearrange:hover:not(:disabled) {
+  background: rgba(99, 102, 241, 0.16);
+  border-color: rgba(99, 102, 241, 0.5);
+  color: #3730a3;
+  box-shadow:
+    0 2px 8px rgba(67, 56, 202, 0.18),
+    0 0 0 1px rgba(99, 102, 241, 0.12);
+}
+
+.db-saved-tables-toolbar-btn-line-layout {
+  /* Same indigo treatment as Rearrange (matches saved charts toolbar). */
+  border-color: rgba(99, 102, 241, 0.32);
+  background: rgba(99, 102, 241, 0.08);
+  color: #4338ca;
+}
+
+.db-saved-tables-toolbar-btn-line-layout:hover:not(:disabled) {
   background: rgba(99, 102, 241, 0.16);
   border-color: rgba(99, 102, 241, 0.5);
   color: #3730a3;
@@ -263,6 +347,49 @@
   }
 }
 
+/* Multi-column rows (Line layout) — mirrors saved charts. */
+.db-saved-tables-grid.db-saved-tables-grid--custom-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+.db-saved-tables-row {
+  display: grid;
+  grid-template-columns: repeat(var(--db-saved-tables-row-cols, 2), minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+  align-items: start;
+}
+
+.db-saved-tables-row > .db-saved-table-card {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+  .db-saved-tables-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 768px) {
+  .db-saved-tables-grid.db-saved-tables-grid--custom-rows,
+  .db-saved-tables-row {
+    gap: 20px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .db-saved-tables-grid.db-saved-tables-grid--custom-rows,
+  .db-saved-tables-row {
+    gap: 22px;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Card                                                                */
 /* ------------------------------------------------------------------ */
@@ -293,6 +420,26 @@
   box-shadow:
     0 1px 2px rgba(15, 23, 42, 0.05),
     0 14px 30px rgba(15, 23, 42, 0.09);
+}
+
+/* Inside the outer board: solid white tiles + clearer edge so they lift off the tray. */
+.db-saved-tables-board:not(.db-saved-tables-board--empty)
+  .db-saved-table-card:not(.db-saved-table-card--reorder) {
+  background: #fff;
+  border-color: rgba(15, 23, 42, 0.08);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 6px 16px -4px rgba(15, 23, 42, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.db-saved-tables-board:not(.db-saved-tables-board--empty)
+  .db-saved-table-card:not(.db-saved-table-card--reorder):hover {
+  border-color: rgba(17, 138, 126, 0.22);
+  box-shadow:
+    0 2px 4px rgba(15, 23, 42, 0.06),
+    0 12px 28px -6px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .db-saved-table-card--reorder {

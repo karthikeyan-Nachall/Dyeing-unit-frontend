@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpDown,
   Check,
+  LayoutGrid,
   Pencil,
   RefreshCw,
   Trash2,
@@ -10,9 +11,23 @@ import {
 } from 'lucide-react';
 import { renderTableLive } from '@/api/smartChartsClient';
 import Modal from '@/components/Modal';
-import { dashboardSavedSmartTablesService } from '@/services/api';
+import {
+  dashboardChartRowLayoutService,
+  dashboardSavedSmartTablesService,
+} from '@/services/api';
 import type { DashboardSavedSmartTable } from '@/types/types';
+import {
+  defaultChartRowLayout,
+  evenChartRows,
+  layoutSum,
+  maxChartsForLineFromFullCounts,
+  normalizeChartRowLayout,
+  parseChartRowLayoutFromApi,
+  rebalanceLineCountsAfterPick,
+  sameNumberArray,
+} from '@/components/dashboard/dashboard-row-layout-utils';
 import './dashboard-saved-tables.css';
+import './dashboard-saved-charts.css';
 
 /* ------------------------------------------------------------------ */
 /* Helpers (pure data transforms — extracted so React can memoize them) */
@@ -215,16 +230,39 @@ export default function DashboardSavedTables({
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
+  /** Row sizes (tables per line), persisted with chart layout on the same API row (`tableRowLayout`). */
+  const [tableRowLayout, setTableRowLayout] = useState<number[] | null>(null);
+
+  const persistTableRowLayout = useCallback(async (layout: number[] | null) => {
+    try {
+      await dashboardChartRowLayoutService.put({ tableRowLayout: layout });
+    } catch {
+      /* non-blocking */
+    }
+  }, []);
+
+  const [lineLayoutOpen, setLineLayoutOpen] = useState(false);
+  const [lineLayoutNumLines, setLineLayoutNumLines] = useState(1);
+  const [lineLayoutCounts, setLineLayoutCounts] = useState<number[]>([]);
+
   const loadList = useCallback(async () => {
     setListLoading(true);
     setListError(null);
     try {
-      const rows = await dashboardSavedSmartTablesService.getAll();
+      const [rows, layoutDto] = await Promise.all([
+        dashboardSavedSmartTablesService.getAll(),
+        dashboardChartRowLayoutService.get().catch(() => ({
+          chartRowLayout: null as number[] | null,
+          tableRowLayout: null as number[] | null,
+        })),
+      ]);
       setTables(rows);
+      setTableRowLayout(parseChartRowLayoutFromApi(layoutDto.tableRowLayout));
     } catch (e: unknown) {
       const ax = e as { response?: { data?: { message?: string } }; message?: string };
       setListError(ax.response?.data?.message ?? ax.message ?? 'Could not load saved tables.');
       setTables([]);
+      setTableRowLayout(null);
     } finally {
       setListLoading(false);
     }
@@ -331,6 +369,119 @@ export default function DashboardSavedTables({
     [tables, loadingById],
   );
 
+  const visibleTables = reorderMode ? reorderDraft : tables;
+
+  useEffect(() => {
+    const n = tables.length;
+    if (n === 0) {
+      setTableRowLayout((prev) => {
+        if (prev == null || prev.length === 0) return prev;
+        void persistTableRowLayout(null);
+        return null;
+      });
+      return;
+    }
+    setTableRowLayout((prev) => {
+      const normalized = normalizeChartRowLayout(n, prev);
+      const next = normalized ?? defaultChartRowLayout(n);
+      if (sameNumberArray(prev, next)) return prev;
+      void persistTableRowLayout(next);
+      return next;
+    });
+  }, [tables.length, persistTableRowLayout]);
+
+  const layoutForDisplay = useMemo(() => {
+    const n = visibleTables.length;
+    if (n === 0) return null;
+    if (tableRowLayout?.length) {
+      const sum = layoutSum(tableRowLayout);
+      if (sum === n) return tableRowLayout.map((x) => Math.max(1, Math.round(Number(x))));
+      const coerced = normalizeChartRowLayout(n, tableRowLayout);
+      if (coerced && layoutSum(coerced) === n) {
+        return coerced.map((x) => Math.max(1, Math.round(Number(x))));
+      }
+    }
+    return defaultChartRowLayout(n);
+  }, [tableRowLayout, visibleTables.length]);
+
+  const tableRowChunks = useMemo(() => {
+    if (!layoutForDisplay?.length) return [];
+    let offset = 0;
+    const chunks: DashboardSavedSmartTable[][] = [];
+    for (const rawSize of layoutForDisplay) {
+      if (offset >= visibleTables.length) break;
+      const size = Math.max(0, Math.round(Number(rawSize)));
+      const take = Math.min(size, visibleTables.length - offset);
+      if (take > 0) {
+        chunks.push(visibleTables.slice(offset, offset + take));
+        offset += take;
+      }
+    }
+    if (offset < visibleTables.length) {
+      chunks.push(visibleTables.slice(offset));
+    }
+    return chunks;
+  }, [layoutForDisplay, visibleTables]);
+
+  const openLineLayoutModal = useCallback(() => {
+    const n = tables.length;
+    if (n === 0) return;
+    const L = tableRowLayout;
+    if (L && L.length > 0 && layoutSum(L) === n) {
+      setLineLayoutNumLines(L.length);
+      setLineLayoutCounts(L.map((x) => Math.max(1, Math.round(Number(x)))));
+    } else {
+      const d = defaultChartRowLayout(n);
+      setLineLayoutNumLines(d.length);
+      setLineLayoutCounts(d.slice());
+    }
+    setLineLayoutOpen(true);
+  }, [tables.length, tableRowLayout]);
+
+  const closeLineLayoutModal = useCallback(() => {
+    setLineLayoutOpen(false);
+  }, []);
+
+  const applyLineLayoutNumLines = useCallback((nextLines: number, tableCount: number) => {
+    const capped = Math.max(1, Math.min(nextLines, tableCount));
+    setLineLayoutNumLines(capped);
+    setLineLayoutCounts(evenChartRows(tableCount, capped));
+  }, []);
+
+  const handleLineLayoutCountChange = useCallback(
+    (lineIndex: number, newVal: number) => {
+      const n = tables.length;
+      if (n <= 0 || lineLayoutNumLines <= 1) return;
+      setLineLayoutCounts((prev) =>
+        rebalanceLineCountsAfterPick(n, lineLayoutNumLines, prev, lineIndex, newVal),
+      );
+    },
+    [tables.length, lineLayoutNumLines],
+  );
+
+  const saveLineLayoutModal = useCallback(() => {
+    const n = tables.length;
+    if (n === 0) {
+      setLineLayoutOpen(false);
+      return;
+    }
+    if (lineLayoutNumLines <= 1) {
+      setTableRowLayout([n]);
+      void persistTableRowLayout([n]);
+      setLineLayoutOpen(false);
+      return;
+    }
+    const full = lineLayoutCounts
+      .slice(0, lineLayoutNumLines)
+      .map((x) => Math.max(1, Math.round(Number(x))));
+    while (full.length < lineLayoutNumLines) full.push(1);
+    const resolved =
+      layoutSum(full) === n ? full : evenChartRows(n, lineLayoutNumLines);
+    setTableRowLayout(resolved);
+    void persistTableRowLayout(resolved);
+    setLineLayoutOpen(false);
+  }, [tables.length, lineLayoutNumLines, lineLayoutCounts, persistTableRowLayout]);
+
   const openDeleteModal = (id: string, title: string) => {
     setDeleteTarget({ id, title });
   };
@@ -385,6 +536,7 @@ export default function DashboardSavedTables({
 
   const enterReorderMode = useCallback(() => {
     if (tables.length < 2) return;
+    setLineLayoutOpen(false);
     setRenamingId(null);
     setRenameDraft('');
     setDeleteTarget(null);
@@ -502,7 +654,9 @@ export default function DashboardSavedTables({
             <div className="db-saved-tables-toolbar-leading">{headerLeading}</div>
           </div>
         ) : null}
-        <div className="db-saved-table-error">{listError}</div>
+        <div className="db-saved-tables-board">
+          <div className="db-saved-table-error">{listError}</div>
+        </div>
       </section>
     );
   }
@@ -516,18 +670,145 @@ export default function DashboardSavedTables({
               <div className="db-saved-tables-toolbar-leading">{headerLeading}</div>
             </div>
           ) : null}
-          {emptyState}
+          <div className="db-saved-tables-board db-saved-tables-board--empty">{emptyState}</div>
         </section>
       );
     }
     return null;
   }
 
-  const visibleTables = reorderMode ? reorderDraft : tables;
   const canEnterReorder = tables.length >= 2 && !anyTableLoading;
   const sectionClassName = `db-saved-tables-section${
     reorderMode ? ' db-saved-tables-section--reorder' : ''
   }`;
+
+  const lineLayoutTableCount = tables.length;
+  const countsUi = (() => {
+    const s = lineLayoutCounts.slice(0, lineLayoutNumLines);
+    while (s.length < lineLayoutNumLines) s.push(1);
+    return s;
+  })();
+
+  const lineLayoutInvalid =
+    lineLayoutTableCount > 0 &&
+    lineLayoutNumLines > 1 &&
+    (countsUi.length !== lineLayoutNumLines ||
+      layoutSum(countsUi) !== lineLayoutTableCount ||
+      countsUi.some((c) => c < 1));
+
+  function renderSavedTableCard(t: DashboardSavedSmartTable, idx: number): ReactNode {
+    const id = t.id;
+    if (id == null) return null;
+    const rows = rowsById[id] ?? [];
+    const err = errorById[id];
+    const isLoading = !!loadingById[id];
+    const isDragging = reorderMode && dragIndex === idx;
+    const isDropTarget =
+      reorderMode && dragIndex != null && dragOverIndex === idx && dragIndex !== idx;
+    const dropAbove = isDropTarget && (dragIndex as number) > idx;
+    const dropBelow = isDropTarget && (dragIndex as number) < idx;
+    const cardClassName = [
+      'db-saved-table-card',
+      rows.length > 0 ? 'db-saved-table-card--ready' : 'db-saved-table-card--pending',
+      reorderMode ? 'db-saved-table-card--reorder' : '',
+      isDragging ? 'db-saved-table-card--dragging' : '',
+      dropAbove ? 'db-saved-table-card--drop-above' : '',
+      dropBelow ? 'db-saved-table-card--drop-below' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return (
+      <article
+        key={id}
+        className={cardClassName}
+        draggable={reorderMode}
+        onDragStart={reorderMode ? handleDragStart(idx) : undefined}
+        onDragOver={reorderMode ? handleDragOver(idx) : undefined}
+        onDragEnter={reorderMode ? handleDragOver(idx) : undefined}
+        onDrop={reorderMode ? handleDrop(idx) : undefined}
+        onDragEnd={reorderMode ? handleDragEnd : undefined}
+      >
+        <header className="db-saved-table-card-head">
+          {!reorderMode && renamingId === id ? (
+            <div className="db-saved-table-rename-editor">
+              <input
+                ref={renameInputRef}
+                type="text"
+                className="db-saved-table-rename-input"
+                value={renameDraft}
+                maxLength={512}
+                disabled={renameSaving}
+                aria-label="Table name"
+                onChange={(e) => setRenameDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void commitRename(id);
+                  }
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    cancelRename();
+                  }
+                }}
+              />
+              <div className="db-saved-table-rename-actions">
+                <button
+                  type="button"
+                  className="db-saved-table-rename-save"
+                  disabled={renameSaving || !renameDraft.trim()}
+                  onClick={() => void commitRename(id)}
+                >
+                  {renameSaving ? 'Saving…' : 'Save'}
+                </button>
+                <button
+                  type="button"
+                  className="db-saved-table-rename-cancel"
+                  disabled={renameSaving}
+                  onClick={cancelRename}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="db-saved-table-card-titles">
+                <h3 className="db-saved-table-heading">{t.title}</h3>
+              </div>
+              {!reorderMode ? (
+                <div className="db-saved-table-header-actions">
+                  <button
+                    type="button"
+                    className="db-saved-table-rename-btn"
+                    aria-label={`Rename table: ${t.title}`}
+                    title="Rename table"
+                    onClick={() => beginRename(id, t.title)}
+                  >
+                    <Pencil size={15} strokeWidth={1.85} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    className="db-saved-table-dismiss"
+                    aria-label={`Delete table: ${t.title}`}
+                    title="Delete table"
+                    onClick={() => openDeleteModal(id, t.title)}
+                  >
+                    <Trash2 size={15} strokeWidth={1.85} aria-hidden />
+                  </button>
+                </div>
+              ) : null}
+            </>
+          )}
+        </header>
+        {err ? (
+          <div className="db-saved-table-error">{err}</div>
+        ) : (
+          <SavedTableBody rows={rows} isLoading={isLoading} />
+        )}
+        {reorderMode ? <div className="db-saved-table-reorder-overlay" aria-hidden /> : null}
+      </article>
+    );
+  }
 
   return (
     <section className={sectionClassName} aria-label="Saved smart tables">
@@ -581,6 +862,16 @@ export default function DashboardSavedTables({
             </button>
             <button
               type="button"
+              className="db-saved-tables-toolbar-btn db-saved-tables-toolbar-btn-line-layout"
+              onClick={openLineLayoutModal}
+              aria-label="Choose how many tables appear on each line"
+              title="Choose how many tables appear on each line"
+            >
+              <LayoutGrid size={14} strokeWidth={2} aria-hidden />
+              <span>Line layout</span>
+            </button>
+            <button
+              type="button"
               className="db-saved-tables-refresh-all"
               onClick={handleRefreshAll}
               disabled={anyTableLoading}
@@ -598,129 +889,30 @@ export default function DashboardSavedTables({
           </>
         )}
       </div>
-      {reorderError ? (
-        <div className="db-saved-table-error db-saved-tables-reorder-error">{reorderError}</div>
-      ) : null}
-      <div className="db-saved-tables-grid">
-        {visibleTables.map((t, idx) => {
-          const id = t.id;
-          if (id == null) return null;
-          const rows = rowsById[id] ?? [];
-          const err = errorById[id];
-          const isLoading = !!loadingById[id];
-          const isDragging = reorderMode && dragIndex === idx;
-          const isDropTarget =
-            reorderMode &&
-            dragIndex != null &&
-            dragOverIndex === idx &&
-            dragIndex !== idx;
-          const dropAbove = isDropTarget && (dragIndex as number) > idx;
-          const dropBelow = isDropTarget && (dragIndex as number) < idx;
-          const cardClassName = [
-            'db-saved-table-card',
-            rows.length > 0 ? 'db-saved-table-card--ready' : 'db-saved-table-card--pending',
-            reorderMode ? 'db-saved-table-card--reorder' : '',
-            isDragging ? 'db-saved-table-card--dragging' : '',
-            dropAbove ? 'db-saved-table-card--drop-above' : '',
-            dropBelow ? 'db-saved-table-card--drop-below' : '',
-          ]
-            .filter(Boolean)
-            .join(' ');
-          return (
-            <article
-              key={id}
-              className={cardClassName}
-              draggable={reorderMode}
-              onDragStart={reorderMode ? handleDragStart(idx) : undefined}
-              onDragOver={reorderMode ? handleDragOver(idx) : undefined}
-              onDragEnter={reorderMode ? handleDragOver(idx) : undefined}
-              onDrop={reorderMode ? handleDrop(idx) : undefined}
-              onDragEnd={reorderMode ? handleDragEnd : undefined}
-            >
-              <header className="db-saved-table-card-head">
-                {!reorderMode && renamingId === id ? (
-                  <div className="db-saved-table-rename-editor">
-                    <input
-                      ref={renameInputRef}
-                      type="text"
-                      className="db-saved-table-rename-input"
-                      value={renameDraft}
-                      maxLength={512}
-                      disabled={renameSaving}
-                      aria-label="Table name"
-                      onChange={(e) => setRenameDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          void commitRename(id);
-                        }
-                        if (e.key === 'Escape') {
-                          e.preventDefault();
-                          cancelRename();
-                        }
-                      }}
-                    />
-                    <div className="db-saved-table-rename-actions">
-                      <button
-                        type="button"
-                        className="db-saved-table-rename-save"
-                        disabled={renameSaving || !renameDraft.trim()}
-                        onClick={() => void commitRename(id)}
-                      >
-                        {renameSaving ? 'Saving…' : 'Save'}
-                      </button>
-                      <button
-                        type="button"
-                        className="db-saved-table-rename-cancel"
-                        disabled={renameSaving}
-                        onClick={cancelRename}
-                      >
-                        Cancel
-                      </button>
-                    </div>
+      <div className="db-saved-tables-board">
+        {reorderError ? (
+          <div className="db-saved-table-error db-saved-tables-reorder-error">{reorderError}</div>
+        ) : null}
+        <div className="db-saved-tables-grid db-saved-tables-grid--custom-rows">
+          {layoutForDisplay && tableRowChunks.length > 0
+            ? tableRowChunks.map((row, ri) => {
+                const offset = layoutForDisplay.slice(0, ri).reduce((a, sz) => a + sz, 0);
+                return (
+                  <div
+                    key={`table-row-${ri}`}
+                    className="db-saved-tables-row"
+                    style={
+                      {
+                        ['--db-saved-tables-row-cols' as string]: String(Math.max(1, row.length)),
+                      } as CSSProperties
+                    }
+                  >
+                    {row.map((t, j) => renderSavedTableCard(t, offset + j))}
                   </div>
-                ) : (
-                  <>
-                    <div className="db-saved-table-card-titles">
-                      <h3 className="db-saved-table-heading">{t.title}</h3>
-                    </div>
-                    {!reorderMode ? (
-                      <div className="db-saved-table-header-actions">
-                        <button
-                          type="button"
-                          className="db-saved-table-rename-btn"
-                          aria-label={`Rename table: ${t.title}`}
-                          title="Rename table"
-                          onClick={() => beginRename(id, t.title)}
-                        >
-                          <Pencil size={15} strokeWidth={1.85} aria-hidden />
-                        </button>
-                        <button
-                          type="button"
-                          className="db-saved-table-dismiss"
-                          aria-label={`Delete table: ${t.title}`}
-                          title="Delete table"
-                          onClick={() => openDeleteModal(id, t.title)}
-                        >
-                          <Trash2 size={15} strokeWidth={1.85} aria-hidden />
-                        </button>
-                      </div>
-                    ) : null}
-                  </>
-                )}
-              </header>
-              {err ? (
-                <div className="db-saved-table-error">{err}</div>
-              ) : (
-                <SavedTableBody
-                  rows={rows}
-                  isLoading={isLoading}
-                />
-              )}
-              {reorderMode ? <div className="db-saved-table-reorder-overlay" aria-hidden /> : null}
-            </article>
-          );
-        })}
+                );
+              })
+            : null}
+        </div>
       </div>
 
       <Modal
@@ -757,6 +949,105 @@ export default function DashboardSavedTables({
         }
       >
         <p className="db-saved-table-delete-modal-body">This action cannot be undone.</p>
+      </Modal>
+
+      <Modal
+        isOpen={lineLayoutOpen}
+        onClose={closeLineLayoutModal}
+        title="Table line layout"
+        subtitle="Choose how many lines you use and how many tables sit on each line. Order follows your saved list (use Rearrange to change it)."
+        contentClassName="db-saved-chart-line-layout-modal"
+        footer={
+          <div className="db-saved-chart-line-layout-modal-footer">
+            <button type="button" className="btn btn-secondary" onClick={closeLineLayoutModal}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={lineLayoutInvalid}
+              onClick={saveLineLayoutModal}
+            >
+              Save layout
+            </button>
+          </div>
+        }
+      >
+        <div className="db-saved-chart-line-layout-body">
+          <p className="db-saved-chart-line-layout-count">
+            You have <strong>{lineLayoutTableCount}</strong> saved table
+            {lineLayoutTableCount === 1 ? '' : 's'}.
+          </p>
+
+          <div className="db-saved-chart-line-layout-custom">
+            <div className="db-saved-chart-line-layout-field">
+              <label htmlFor="db-table-line-layout-num-lines">Number of lines</label>
+              <select
+                id="db-table-line-layout-num-lines"
+                className="db-saved-chart-line-layout-select"
+                value={lineLayoutNumLines}
+                onChange={(e) =>
+                  applyLineLayoutNumLines(
+                    Number.parseInt(e.target.value, 10),
+                    lineLayoutTableCount,
+                  )
+                }
+              >
+                {Array.from({ length: lineLayoutTableCount }, (_, i) => i + 1).map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {lineLayoutNumLines <= 1 ? (
+              <p className="db-saved-chart-line-layout-hint">
+                All tables appear on a single full-width line.
+              </p>
+            ) : (
+              <>
+                {Array.from({ length: lineLayoutNumLines }, (_, i) => {
+                  const maxV = maxChartsForLineFromFullCounts(
+                    lineLayoutTableCount,
+                    lineLayoutNumLines,
+                    countsUi,
+                    i,
+                  );
+                  const v = Math.min(countsUi[i] ?? 1, maxV);
+                  return (
+                    <div key={`table-line-count-${i}`} className="db-saved-chart-line-layout-field">
+                      <label htmlFor={`db-table-line-count-${i}`}>Tables on line {i + 1}</label>
+                      <select
+                        id={`db-table-line-count-${i}`}
+                        className="db-saved-chart-line-layout-select"
+                        value={v}
+                        onChange={(e) =>
+                          handleLineLayoutCountChange(
+                            i,
+                            Number.parseInt(e.target.value, 10),
+                          )
+                        }
+                      >
+                        {Array.from({ length: maxV }, (_, j) => j + 1).map((nch) => (
+                          <option key={nch} value={nch}>
+                            {nch}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })}
+              </>
+            )}
+          </div>
+
+          {lineLayoutInvalid ? (
+            <p className="db-saved-chart-line-layout-error" role="alert">
+              Each line needs at least one table and the counts must add up to your total saved tables.
+            </p>
+          ) : null}
+        </div>
       </Modal>
     </section>
   );

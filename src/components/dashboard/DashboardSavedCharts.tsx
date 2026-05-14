@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpDown,
   Check,
+  LayoutGrid,
   Pencil,
   RefreshCw,
   Trash2,
@@ -15,9 +16,22 @@ import {
   type SmartChartDrillDown,
 } from '@/api/smartChartsClient';
 import Modal from '@/components/Modal';
-import { dashboardSavedSmartChartsService } from '@/services/api';
+import {
+  dashboardChartRowLayoutService,
+  dashboardSavedSmartChartsService,
+} from '@/services/api';
 import type { DashboardSavedSmartChart } from '@/types/types';
 import './dashboard-saved-charts.css';
+import {
+  defaultChartRowLayout,
+  evenChartRows,
+  layoutSum,
+  maxChartsForLineFromFullCounts,
+  normalizeChartRowLayout,
+  parseChartRowLayoutFromApi,
+  rebalanceLineCountsAfterPick,
+  sameNumberArray,
+} from '@/components/dashboard/dashboard-row-layout-utils';
 
 /** Parse stored drill JSON; returns undefined unless it has the expected `levels[]` shape. */
 function safeParseDrillDown(json: string | undefined): SmartChartDrillDown | undefined {
@@ -353,16 +367,40 @@ export default function DashboardSavedCharts({
   /** Index the dragged card would land on if dropped now — drives the drop indicator line. */
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
+  /** Row sizes (charts per line), persisted on the server; always applied (no separate “auto” mode). */
+  const [chartRowLayout, setChartRowLayout] = useState<number[] | null>(null);
+
+  const persistChartRowLayout = useCallback(async (layout: number[] | null) => {
+    try {
+      await dashboardChartRowLayoutService.put({ chartRowLayout: layout });
+    } catch {
+      /* non-blocking; user still sees local state */
+    }
+  }, []);
+
+  const [lineLayoutOpen, setLineLayoutOpen] = useState(false);
+  const [lineLayoutNumLines, setLineLayoutNumLines] = useState(1);
+  /** One entry per line; sums to chart count while the modal is open. */
+  const [lineLayoutCounts, setLineLayoutCounts] = useState<number[]>([]);
+
   const loadList = useCallback(async () => {
     setListLoading(true);
     setListError(null);
     try {
-      const rows = await dashboardSavedSmartChartsService.getAll();
+      const [rows, layoutDto] = await Promise.all([
+        dashboardSavedSmartChartsService.getAll(),
+        dashboardChartRowLayoutService.get().catch(() => ({
+          chartRowLayout: null as number[] | null,
+          tableRowLayout: null as number[] | null,
+        })),
+      ]);
       setCharts(rows);
+      setChartRowLayout(parseChartRowLayoutFromApi(layoutDto.chartRowLayout));
     } catch (e: unknown) {
       const ax = e as { response?: { data?: { message?: string } }; message?: string };
       setListError(ax.response?.data?.message ?? ax.message ?? 'Could not load saved charts.');
       setCharts([]);
+      setChartRowLayout(null);
     } finally {
       setListLoading(false);
     }
@@ -510,6 +548,119 @@ export default function DashboardSavedCharts({
     [charts, loadingById],
   );
 
+  const visibleCharts = reorderMode ? reorderDraft : charts;
+
+  useEffect(() => {
+    const n = charts.length;
+    if (n === 0) {
+      setChartRowLayout((prev) => {
+        if (prev == null || prev.length === 0) return prev;
+        void persistChartRowLayout(null);
+        return null;
+      });
+      return;
+    }
+    setChartRowLayout((prev) => {
+      const normalized = normalizeChartRowLayout(n, prev);
+      const next = normalized ?? defaultChartRowLayout(n);
+      if (sameNumberArray(prev, next)) return prev;
+      void persistChartRowLayout(next);
+      return next;
+    });
+  }, [charts.length, persistChartRowLayout]);
+
+  const layoutForDisplay = useMemo(() => {
+    const n = visibleCharts.length;
+    if (n === 0) return null;
+    if (chartRowLayout?.length) {
+      const sum = layoutSum(chartRowLayout);
+      if (sum === n) return chartRowLayout.map((x) => Math.max(1, Math.round(Number(x))));
+      const coerced = normalizeChartRowLayout(n, chartRowLayout);
+      if (coerced && layoutSum(coerced) === n) {
+        return coerced.map((x) => Math.max(1, Math.round(Number(x))));
+      }
+    }
+    return defaultChartRowLayout(n);
+  }, [chartRowLayout, visibleCharts.length]);
+
+  const chartRowChunks = useMemo(() => {
+    if (!layoutForDisplay?.length) return [];
+    let offset = 0;
+    const chunks: DashboardSavedSmartChart[][] = [];
+    for (const rawSize of layoutForDisplay) {
+      if (offset >= visibleCharts.length) break;
+      const size = Math.max(0, Math.round(Number(rawSize)));
+      const take = Math.min(size, visibleCharts.length - offset);
+      if (take > 0) {
+        chunks.push(visibleCharts.slice(offset, offset + take));
+        offset += take;
+      }
+    }
+    if (offset < visibleCharts.length) {
+      chunks.push(visibleCharts.slice(offset));
+    }
+    return chunks;
+  }, [layoutForDisplay, visibleCharts]);
+
+  const openLineLayoutModal = useCallback(() => {
+    const n = charts.length;
+    if (n === 0) return;
+    const L = chartRowLayout;
+    if (L && L.length > 0 && layoutSum(L) === n) {
+      setLineLayoutNumLines(L.length);
+      setLineLayoutCounts(L.map((x) => Math.max(1, Math.round(Number(x)))));
+    } else {
+      const d = defaultChartRowLayout(n);
+      setLineLayoutNumLines(d.length);
+      setLineLayoutCounts(d.slice());
+    }
+    setLineLayoutOpen(true);
+  }, [charts.length, chartRowLayout]);
+
+  const closeLineLayoutModal = useCallback(() => {
+    setLineLayoutOpen(false);
+  }, []);
+
+  const applyLineLayoutNumLines = useCallback((nextLines: number, chartCount: number) => {
+    const capped = Math.max(1, Math.min(nextLines, chartCount));
+    setLineLayoutNumLines(capped);
+    setLineLayoutCounts(evenChartRows(chartCount, capped));
+  }, []);
+
+  const handleLineLayoutCountChange = useCallback(
+    (lineIndex: number, newVal: number) => {
+      const n = charts.length;
+      if (n <= 0 || lineLayoutNumLines <= 1) return;
+      setLineLayoutCounts((prev) =>
+        rebalanceLineCountsAfterPick(n, lineLayoutNumLines, prev, lineIndex, newVal),
+      );
+    },
+    [charts.length, lineLayoutNumLines],
+  );
+
+  const saveLineLayoutModal = useCallback(() => {
+    const n = charts.length;
+    if (n === 0) {
+      setLineLayoutOpen(false);
+      return;
+    }
+    if (lineLayoutNumLines <= 1) {
+      setChartRowLayout([n]);
+      void persistChartRowLayout([n]);
+      setLineLayoutOpen(false);
+      return;
+    }
+    const full = lineLayoutCounts
+      .slice(0, lineLayoutNumLines)
+      .map((x) => Math.max(1, Math.round(Number(x))));
+    while (full.length < lineLayoutNumLines) full.push(1);
+    const resolved =
+      layoutSum(full) === n ? full : evenChartRows(n, lineLayoutNumLines);
+    setChartRowLayout(resolved);
+    void persistChartRowLayout(resolved);
+    setLineLayoutOpen(false);
+  }, [charts.length, lineLayoutNumLines, lineLayoutCounts, persistChartRowLayout]);
+
   const openDeleteModal = (id: string, title: string) => {
     setDeleteTarget({ id, title });
   };
@@ -564,6 +715,7 @@ export default function DashboardSavedCharts({
 
   const enterReorderMode = useCallback(() => {
     if (charts.length < 2) return;
+    setLineLayoutOpen(false);
     setRenamingId(null);
     setRenameDraft('');
     setDeleteTarget(null);
@@ -691,7 +843,9 @@ export default function DashboardSavedCharts({
             <div className="db-saved-charts-toolbar-leading">{headerLeading}</div>
           </div>
         ) : null}
-        <div className="db-saved-chart-error">{listError}</div>
+        <div className="db-saved-charts-board">
+          <div className="db-saved-chart-error">{listError}</div>
+        </div>
       </section>
     );
   }
@@ -705,19 +859,156 @@ export default function DashboardSavedCharts({
               <div className="db-saved-charts-toolbar-leading">{headerLeading}</div>
             </div>
           ) : null}
-          {emptyState}
+          <div className="db-saved-charts-board db-saved-charts-board--empty">{emptyState}</div>
         </section>
       );
     }
     return null;
   }
 
-  // Reorder mode renders the local draft; otherwise the persisted, live-refreshed list.
-  const visibleCharts = reorderMode ? reorderDraft : charts;
   const canEnterReorder = charts.length >= 2 && !anyChartLoading;
   const sectionClassName = `db-saved-charts-section${
     reorderMode ? ' db-saved-charts-section--reorder' : ''
   }`;
+
+  const lineLayoutChartCount = charts.length;
+  const countsUi = (() => {
+    const s = lineLayoutCounts.slice(0, lineLayoutNumLines);
+    while (s.length < lineLayoutNumLines) s.push(1);
+    return s;
+  })();
+
+  const lineLayoutInvalid =
+    lineLayoutChartCount > 0 &&
+    lineLayoutNumLines > 1 &&
+    (countsUi.length !== lineLayoutNumLines ||
+      layoutSum(countsUi) !== lineLayoutChartCount ||
+      countsUi.some((c) => c < 1));
+
+  function renderSavedChartCard(c: DashboardSavedSmartChart, idx: number): ReactNode {
+    const id = c.id;
+    if (id == null) return null;
+    const html = htmlById[id];
+    const err = errorById[id];
+    const isLoading = !!loadingById[id];
+    const isStale = !!staleById[id];
+    const isDragging = reorderMode && dragIndex === idx;
+    const isDropTarget =
+      reorderMode && dragIndex != null && dragOverIndex === idx && dragIndex !== idx;
+    const dropAbove = isDropTarget && (dragIndex as number) > idx;
+    const dropBelow = isDropTarget && (dragIndex as number) < idx;
+    const cardClassName = [
+      'db-saved-chart-card',
+      html ? 'db-saved-chart-card--chart' : 'db-saved-chart-card--pending',
+      reorderMode ? 'db-saved-chart-card--reorder' : '',
+      isDragging ? 'db-saved-chart-card--dragging' : '',
+      dropAbove ? 'db-saved-chart-card--drop-above' : '',
+      dropBelow ? 'db-saved-chart-card--drop-below' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return (
+      <article
+        key={id != null && String(id).length > 0 ? id : `saved-chart-${idx}`}
+        className={cardClassName}
+        draggable={reorderMode}
+        onDragStart={reorderMode ? handleDragStart(idx) : undefined}
+        onDragOver={reorderMode ? handleDragOver(idx) : undefined}
+        onDragEnter={reorderMode ? handleDragOver(idx) : undefined}
+        onDrop={reorderMode ? handleDrop(idx) : undefined}
+        onDragEnd={reorderMode ? handleDragEnd : undefined}
+      >
+        <header className="db-saved-chart-chart-header">
+          {!reorderMode && renamingId === id ? (
+            <div className="db-saved-chart-rename-editor">
+              <input
+                ref={renameInputRef}
+                type="text"
+                className="db-saved-chart-rename-input"
+                value={renameDraft}
+                maxLength={512}
+                disabled={renameSaving}
+                aria-label="Chart name"
+                onChange={(e) => setRenameDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void commitRename(id);
+                  }
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    cancelRename();
+                  }
+                }}
+              />
+              <div className="db-saved-chart-rename-actions">
+                <button
+                  type="button"
+                  className="db-saved-chart-rename-save"
+                  disabled={renameSaving || !renameDraft.trim()}
+                  onClick={() => void commitRename(id)}
+                >
+                  {renameSaving ? 'Saving…' : 'Save'}
+                </button>
+                <button
+                  type="button"
+                  className="db-saved-chart-rename-cancel"
+                  disabled={renameSaving}
+                  onClick={cancelRename}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <h3 className="db-saved-chart-heading">{c.title}</h3>
+              {!reorderMode ? (
+                <div className="db-saved-chart-header-actions">
+                  <button
+                    type="button"
+                    className="db-saved-chart-rename-btn"
+                    aria-label={`Rename chart: ${c.title}`}
+                    title="Rename chart"
+                    onClick={() => beginRename(id, c.title)}
+                  >
+                    <Pencil size={15} strokeWidth={1.85} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    className="db-saved-chart-dismiss"
+                    aria-label={`Delete chart: ${c.title}`}
+                    title="Delete chart"
+                    onClick={() => openDeleteModal(id, c.title)}
+                  >
+                    <Trash2 size={15} strokeWidth={1.85} aria-hidden />
+                  </button>
+                </div>
+              ) : null}
+            </>
+          )}
+        </header>
+        {html ? (
+          <>
+            {isStale ? (
+              <div className="db-saved-chart-stale">
+                Showing last cached chart — couldn't refresh live data.
+              </div>
+            ) : null}
+            <SavedChartBody chart={c} parentHtml={html} />
+            {isLoading ? <div className="db-saved-chart-hint">Refreshing live data…</div> : null}
+          </>
+        ) : err ? (
+          <div className="db-saved-chart-error">{err}</div>
+        ) : isLoading ? (
+          <div className="db-saved-chart-hint">Loading live chart…</div>
+        ) : (
+          <div className="db-saved-chart-hint">No chart data available.</div>
+        )}
+        {reorderMode ? <div className="db-saved-chart-reorder-overlay" aria-hidden /> : null}
+      </article>
+    );
+  }
 
   return (
     <section className={sectionClassName} aria-label="Saved smart charts">
@@ -770,6 +1061,16 @@ export default function DashboardSavedCharts({
             </button>
             <button
               type="button"
+              className="db-saved-charts-toolbar-btn db-saved-charts-toolbar-btn-line-layout"
+              onClick={openLineLayoutModal}
+              aria-label="Choose how many charts appear on each line"
+              title="Choose how many charts appear on each line"
+            >
+              <LayoutGrid size={14} strokeWidth={2} aria-hidden />
+              <span>Line layout</span>
+            </button>
+            <button
+              type="button"
               className="db-saved-charts-refresh-all"
               onClick={handleRefreshAll}
               disabled={anyChartLoading}
@@ -787,140 +1088,30 @@ export default function DashboardSavedCharts({
           </>
         )}
       </div>
-      {reorderError ? (
-        <div className="db-saved-chart-error db-saved-charts-reorder-error">{reorderError}</div>
-      ) : null}
-      <div className="db-saved-charts-grid">
-        {visibleCharts.map((c, idx) => {
-          const id = c.id;
-          if (id == null) return null;
-          const html = htmlById[id];
-          const err = errorById[id];
-          const isLoading = !!loadingById[id];
-          const isStale = !!staleById[id];
-          const isDragging = reorderMode && dragIndex === idx;
-          const isDropTarget =
-            reorderMode &&
-            dragIndex != null &&
-            dragOverIndex === idx &&
-            dragIndex !== idx;
-          const dropAbove = isDropTarget && (dragIndex as number) > idx;
-          const dropBelow = isDropTarget && (dragIndex as number) < idx;
-          const cardClassName = [
-            'db-saved-chart-card',
-            html ? 'db-saved-chart-card--chart' : 'db-saved-chart-card--pending',
-            reorderMode ? 'db-saved-chart-card--reorder' : '',
-            isDragging ? 'db-saved-chart-card--dragging' : '',
-            dropAbove ? 'db-saved-chart-card--drop-above' : '',
-            dropBelow ? 'db-saved-chart-card--drop-below' : '',
-          ]
-            .filter(Boolean)
-            .join(' ');
-          return (
-            <article
-              key={id}
-              className={cardClassName}
-              draggable={reorderMode}
-              onDragStart={reorderMode ? handleDragStart(idx) : undefined}
-              onDragOver={reorderMode ? handleDragOver(idx) : undefined}
-              onDragEnter={reorderMode ? handleDragOver(idx) : undefined}
-              onDrop={reorderMode ? handleDrop(idx) : undefined}
-              onDragEnd={reorderMode ? handleDragEnd : undefined}
-            >
-              <header className="db-saved-chart-chart-header">
-                {!reorderMode && renamingId === id ? (
-                  <div className="db-saved-chart-rename-editor">
-                    <input
-                      ref={renameInputRef}
-                      type="text"
-                      className="db-saved-chart-rename-input"
-                      value={renameDraft}
-                      maxLength={512}
-                      disabled={renameSaving}
-                      aria-label="Chart name"
-                      onChange={(e) => setRenameDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          void commitRename(id);
-                        }
-                        if (e.key === 'Escape') {
-                          e.preventDefault();
-                          cancelRename();
-                        }
-                      }}
-                    />
-                    <div className="db-saved-chart-rename-actions">
-                      <button
-                        type="button"
-                        className="db-saved-chart-rename-save"
-                        disabled={renameSaving || !renameDraft.trim()}
-                        onClick={() => void commitRename(id)}
-                      >
-                        {renameSaving ? 'Saving…' : 'Save'}
-                      </button>
-                      <button
-                        type="button"
-                        className="db-saved-chart-rename-cancel"
-                        disabled={renameSaving}
-                        onClick={cancelRename}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <h3 className="db-saved-chart-heading">{c.title}</h3>
-                    {!reorderMode ? (
-                      <div className="db-saved-chart-header-actions">
-                        <button
-                          type="button"
-                          className="db-saved-chart-rename-btn"
-                          aria-label={`Rename chart: ${c.title}`}
-                          title="Rename chart"
-                          onClick={() => beginRename(id, c.title)}
-                        >
-                          <Pencil size={15} strokeWidth={1.85} aria-hidden />
-                        </button>
-                        <button
-                          type="button"
-                          className="db-saved-chart-dismiss"
-                          aria-label={`Delete chart: ${c.title}`}
-                          title="Delete chart"
-                          onClick={() => openDeleteModal(id, c.title)}
-                        >
-                          <Trash2 size={15} strokeWidth={1.85} aria-hidden />
-                        </button>
-                      </div>
-                    ) : null}
-                  </>
-                )}
-              </header>
-              {html ? (
-                <>
-                  {isStale ? (
-                    <div className="db-saved-chart-stale">
-                      Showing last cached chart — couldn't refresh live data.
-                    </div>
-                  ) : null}
-                  <SavedChartBody chart={c} parentHtml={html} />
-                  {isLoading ? (
-                    <div className="db-saved-chart-hint">Refreshing live data…</div>
-                  ) : null}
-                </>
-              ) : err ? (
-                <div className="db-saved-chart-error">{err}</div>
-              ) : isLoading ? (
-                <div className="db-saved-chart-hint">Loading live chart…</div>
-              ) : (
-                <div className="db-saved-chart-hint">No chart data available.</div>
-              )}
-              {/* Blocks iframe interactions while reordering so the whole card behaves as one drag surface. */}
-              {reorderMode ? <div className="db-saved-chart-reorder-overlay" aria-hidden /> : null}
-            </article>
-          );
-        })}
+      <div className="db-saved-charts-board">
+        {reorderError ? (
+          <div className="db-saved-chart-error db-saved-charts-reorder-error">{reorderError}</div>
+        ) : null}
+        <div className="db-saved-charts-grid db-saved-charts-grid--custom-rows">
+          {chartRowChunks.map((row, ri) => {
+            const offset = layoutForDisplay!.slice(0, ri).reduce((a, sz) => a + sz, 0);
+            return (
+              <div
+                key={`chart-row-${ri}`}
+                className="db-saved-charts-row"
+                style={
+                  {
+                    ['--db-saved-charts-row-cols' as string]: String(
+                      Math.max(1, row.length),
+                    ),
+                  } as CSSProperties
+                }
+              >
+                {row.map((c, j) => renderSavedChartCard(c, offset + j))}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       <Modal
@@ -957,6 +1148,105 @@ export default function DashboardSavedCharts({
         }
       >
         <p className="db-saved-chart-delete-modal-body">This action cannot be undone.</p>
+      </Modal>
+
+      <Modal
+        isOpen={lineLayoutOpen}
+        onClose={closeLineLayoutModal}
+        title="Chart line layout"
+        subtitle="Choose how many lines you use and how many charts sit on each line. Order follows your saved list (use Rearrange to change it)."
+        contentClassName="db-saved-chart-line-layout-modal"
+        footer={
+          <div className="db-saved-chart-line-layout-modal-footer">
+            <button type="button" className="btn btn-secondary" onClick={closeLineLayoutModal}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={lineLayoutInvalid}
+              onClick={saveLineLayoutModal}
+            >
+              Save layout
+            </button>
+          </div>
+        }
+      >
+        <div className="db-saved-chart-line-layout-body">
+          <p className="db-saved-chart-line-layout-count">
+            You have <strong>{lineLayoutChartCount}</strong> saved chart
+            {lineLayoutChartCount === 1 ? '' : 's'}.
+          </p>
+
+          <div className="db-saved-chart-line-layout-custom">
+            <div className="db-saved-chart-line-layout-field">
+              <label htmlFor="db-line-layout-num-lines">Number of lines</label>
+              <select
+                id="db-line-layout-num-lines"
+                className="db-saved-chart-line-layout-select"
+                value={lineLayoutNumLines}
+                onChange={(e) =>
+                  applyLineLayoutNumLines(
+                    Number.parseInt(e.target.value, 10),
+                    lineLayoutChartCount,
+                  )
+                }
+              >
+                {Array.from({ length: lineLayoutChartCount }, (_, i) => i + 1).map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {lineLayoutNumLines <= 1 ? (
+              <p className="db-saved-chart-line-layout-hint">
+                All charts appear on a single full-width line.
+              </p>
+            ) : (
+              <>
+                {Array.from({ length: lineLayoutNumLines }, (_, i) => {
+                  const maxV = maxChartsForLineFromFullCounts(
+                    lineLayoutChartCount,
+                    lineLayoutNumLines,
+                    countsUi,
+                    i,
+                  );
+                  const v = Math.min(countsUi[i] ?? 1, maxV);
+                  return (
+                    <div key={`line-count-${i}`} className="db-saved-chart-line-layout-field">
+                      <label htmlFor={`db-line-count-${i}`}>Charts on line {i + 1}</label>
+                      <select
+                        id={`db-line-count-${i}`}
+                        className="db-saved-chart-line-layout-select"
+                        value={v}
+                        onChange={(e) =>
+                          handleLineLayoutCountChange(
+                            i,
+                            Number.parseInt(e.target.value, 10),
+                          )
+                        }
+                      >
+                        {Array.from({ length: maxV }, (_, j) => j + 1).map((nch) => (
+                          <option key={nch} value={nch}>
+                            {nch}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })}
+              </>
+            )}
+          </div>
+
+          {lineLayoutInvalid ? (
+            <p className="db-saved-chart-line-layout-error" role="alert">
+              Each line needs at least one chart and the counts must add up to your total saved charts.
+            </p>
+          ) : null}
+        </div>
       </Modal>
     </section>
   );

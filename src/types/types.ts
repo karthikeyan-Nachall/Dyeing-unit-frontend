@@ -304,6 +304,13 @@ export interface DashboardSavedSmartChart {
   updatedAt?: string;
 }
 
+/** Server-persisted “items per line” for Custom Dashboard saved charts and saved tables (same API row). */
+export interface DashboardChartRowLayoutDto {
+  chartRowLayout: number[] | null;
+  /** Present after backend migration; omitted on older servers. */
+  tableRowLayout?: number[] | null;
+}
+
 /** Data table the user pinned from the dashboard chat assistant. */
 export interface DashboardSavedSmartTable {
   /** UUID v4 minted by the backend on `create`. See {@link DashboardSavedSmartChart.id}. */
