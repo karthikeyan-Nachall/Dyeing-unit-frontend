@@ -16,13 +16,14 @@ import {
   quotationQueueService,
   batchService,
 } from '../services/api';
-import type { ColorMaster, CustomerMaster, FinishRoute, Order, ProcessRoute, QuotationQueueRow } from '../types/types';
-import { ENQUIRY_STATUS } from '../types/types';
+import type { ColorMaster, CustomerMaster, Enquiry, FinishRoute, Order, ProcessRoute, QuotationQueueRow } from '../types/types';
+import { labCardStatusBadgeClass } from '../types/types';
 import {
   colorNamesForOrder,
   exportOrderQuotationToExcel,
   exportOrderQuotationToPdf,
 } from '../utils/orderQuotationExport';
+import { getApiErrorMessage } from '../utils/utils';
 import {
   ChevronLeft,
   ChevronRight,
@@ -41,6 +42,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import BatchManagementPanel from '../components/BatchManagementPanel';
+import LotInwardModal from '../components/LotInwardModal';
+import EnquiryLineFilterBar from '../components/EnquiryLineFilterBar';
 
 const PAGE_SIZE = 12;
 
@@ -106,15 +109,20 @@ function routeLine(ids: number[] | undefined, routes: Array<ProcessRoute | Finis
   return names.length ? names.join(' → ') : '—';
 }
 
-export default function JobSection() {
+export default function JobSection({
+  embedded = false,
+  defaultStatusTab = 10,
+}: {
+  embedded?: boolean;
+  defaultStatusTab?: number;
+} = {}) {
   const { addToast } = useToast();
   const navigate = useNavigate();
   const { hasPermission } = useAuth();
   const canRead = hasPermission('Orders', 'read');
-  const canChangeItemStatus = hasPermission('Enquiry', 'change_status');
   const canUpdateEnquiry = hasPermission('Enquiry', 'update');
 
-  const [tabStatus, setTabStatus] = useState<number>(10);
+  const [tabStatus, setTabStatus] = useState<number>(defaultStatusTab);
   const [rows, setRows] = useState<QuotationQueueRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
@@ -134,13 +142,31 @@ export default function JobSection() {
   const [historyLoading, setHistoryLoading] = useState(false);
 
   const [selectedBatchItem, setSelectedBatchItem] = useState<QuotationQueueRow | null>(null);
+  const [lotInPending, setLotInPending] = useState<QuotationQueueRow | null>(null);
+  const [lotInSaving, setLotInSaving] = useState(false);
+
+  const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
+  const [loadingEnquiries, setLoadingEnquiries] = useState(true);
+  const [filterEnquiryId, setFilterEnquiryId] = useState(0);
+  const [filterItemId, setFilterItemId] = useState(0);
+  const [filterOrderNo, setFilterOrderNo] = useState('');
 
   useEffect(() => {
+    void enquiryService
+      .getAll({
+        order: ['id DESC'],
+        limit: 200,
+        include: [{ relation: 'items', scope: { include: [{ relation: 'fabric' }] } }],
+      })
+      .then((data) => setEnquiries(Array.isArray(data) ? data : []))
+      .catch(() => addToast('error', 'Failed to load enquiries'))
+      .finally(() => setLoadingEnquiries(false));
+
     customerService.getAll().then(setCustomers).catch(() => {});
     colorService.getAll().then(setColors).catch(() => {});
     processRouteService.getAll().then(setProcessRoutes).catch(() => {});
     finishRouteService.getAll().then(setFinishRoutes).catch(() => {});
-  }, []);
+  }, [addToast]);
 
   const fetchList = useCallback(async () => {
     if (!canRead) return;
@@ -152,6 +178,8 @@ export default function JobSection() {
         search: searchApplied || undefined,
         itemStatus: tabStatus,
         sortOrder: 'DESC',
+        enquiryId: filterEnquiryId || undefined,
+        enquiryItemId: filterItemId || undefined,
       });
       setRows(data.rows);
       setTotal(data.total);
@@ -160,15 +188,15 @@ export default function JobSection() {
     } finally {
       setLoading(false);
     }
-  }, [canRead, page, searchApplied, tabStatus, addToast]);
+  }, [canRead, page, searchApplied, tabStatus, filterEnquiryId, filterItemId, addToast]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [tabStatus, filterEnquiryId, filterItemId]);
 
   useEffect(() => {
     void fetchList();
   }, [fetchList]);
-
-  useEffect(() => {
-    setPage(0);
-  }, [tabStatus]);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -178,14 +206,23 @@ export default function JobSection() {
     return () => window.clearTimeout(t);
   }, [searchInput]);
 
-  const statusOptions = useMemo(
-    () =>
-      Object.keys(ENQUIRY_STATUS).map((k) => ({
-        value: k,
-        label: ENQUIRY_STATUS[Number(k) as keyof typeof ENQUIRY_STATUS],
-      })),
-    [],
-  );
+  const displayRows = useMemo(() => {
+    if (!filterOrderNo) return rows;
+    return rows.filter((r) => r.productionOrderNo === filterOrderNo);
+  }, [rows, filterOrderNo]);
+
+  const orderFilterOptions = useMemo(() => {
+    const source = filterItemId
+      ? rows.filter((r) => r.enquiryItemId === filterItemId)
+      : filterEnquiryId
+        ? rows.filter((r) => r.enquiryId === filterEnquiryId)
+        : rows;
+    const seen = new Set<string>();
+    return source
+      .map((r) => r.productionOrderNo)
+      .filter((no): no is string => Boolean(no) && !seen.has(no) && (seen.add(no), true))
+      .map((no) => ({ value: no, label: no }));
+  }, [rows, filterEnquiryId, filterItemId]);
 
   const loadOrderForQuotation = async (quotationOrderId: number): Promise<Order | null> => {
     try {
@@ -225,7 +262,7 @@ export default function JobSection() {
       return;
     }
     const ord = await loadOrderForQuotation(r.quotationOrderId);
-    if (ord) exportOrderQuotationToPdf(ord, customers, colors, addToast);
+    if (ord) void exportOrderQuotationToPdf(ord, customers, colors, addToast);
   };
 
   const exportExcelRow = async (r: QuotationQueueRow) => {
@@ -235,18 +272,6 @@ export default function JobSection() {
     }
     const ord = await loadOrderForQuotation(r.quotationOrderId);
     if (ord) exportOrderQuotationToExcel(ord, customers, colors, addToast);
-  };
-
-  const printRow = async (r: QuotationQueueRow) => {
-    if (!r.quotationOrderId) {
-      addToast('error', 'No quotation to print');
-      return;
-    }
-    const ord = await loadOrderForQuotation(r.quotationOrderId);
-    if (ord) {
-      setPreviewOrder(ord);
-      setTimeout(() => window.print(), 500);
-    }
   };
 
   const openBatchHistory = async (r: QuotationQueueRow) => {
@@ -260,6 +285,41 @@ export default function JobSection() {
       addToast('error', 'Failed to load batch history');
     } finally {
       setHistoryLoading(false);
+    }
+  };
+
+  const submitLotInward = async (inwardDcNumber: string, inwardWeight: number) => {
+    if (!lotInPending) return;
+    setLotInSaving(true);
+    try {
+      await enquiryService.patchItemLotStatus(
+        lotInPending.enquiryId,
+        lotInPending.enquiryItemId,
+        { lotStatus: 'Lot In', inwardDcNumber, inwardWeight },
+      );
+      addToast('success', 'Lot In recorded');
+      setLotInPending(null);
+      void fetchList();
+    } catch (err: unknown) {
+      addToast('error', getApiErrorMessage(err, 'Failed to save inward details'));
+    } finally {
+      setLotInSaving(false);
+    }
+  };
+
+  const handleLotStatusChange = async (r: QuotationQueueRow, newStatus: string) => {
+    if (newStatus === 'Lot In') {
+      setLotInPending(r);
+      return;
+    }
+    try {
+      await enquiryService.patchItemLotStatus(r.enquiryId, r.enquiryItemId, {
+        lotStatus: newStatus,
+      });
+      addToast('success', 'Lot status updated');
+      void fetchList();
+    } catch (err: unknown) {
+      addToast('error', getApiErrorMessage(err, 'Failed to update lot status'));
     }
   };
 
@@ -283,6 +343,7 @@ export default function JobSection() {
 
   return (
     <>
+      {!embedded ? (
       <Header
         breadcrumbs={[{ label: 'Production' }, { label: 'Queue', active: true }]}
         onSearch={setSearchInput}
@@ -308,8 +369,47 @@ export default function JobSection() {
           </span>
         }
       />
+      ) : (
+        <div className="workflow-embedded-tabs">
+          {TAB_STATUSES.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              className={`erp-stage-tab ${tabStatus === t.value ? 'is-active' : ''}`}
+              onClick={() => setTabStatus(t.value)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
 
-      <div className="page-content job-section-erp" style={selectedBatchItem ? { height: 'calc(100vh - 92px)', overflow: 'hidden', display: 'flex', flexDirection: 'column' } : {}}>
+      <div className={`${embedded ? '' : 'page-content'} job-section-erp`} style={selectedBatchItem ? { height: embedded ? 'auto' : 'calc(100vh - 92px)', overflow: 'hidden', display: 'flex', flexDirection: 'column' } : {}}>
+        <EnquiryLineFilterBar
+          mode="line-order"
+          enquiries={enquiries}
+          loading={loadingEnquiries}
+          selectedEnquiryId={filterEnquiryId}
+          selectedItemId={filterItemId}
+          selectedOrderNo={filterOrderNo}
+          orderOptions={orderFilterOptions}
+          onEnquiryChange={(id) => {
+            setFilterEnquiryId(id);
+            setFilterItemId(0);
+            setFilterOrderNo('');
+          }}
+          onItemChange={(id) => {
+            setFilterItemId(id);
+            setFilterOrderNo('');
+          }}
+          onOrderChange={setFilterOrderNo}
+          onClear={() => {
+            setFilterEnquiryId(0);
+            setFilterItemId(0);
+            setFilterOrderNo('');
+          }}
+        />
+
         <div className={selectedBatchItem ? 'page-grid h-full' : ''} style={selectedBatchItem ? { gridTemplateColumns: '1fr 400px', gap: '24px', flex: 1, minHeight: 0 } : {}}>
           {/* Main List */}
           <div className={selectedBatchItem ? "flex flex-col h-full overflow-hidden" : ""}>
@@ -323,77 +423,61 @@ export default function JobSection() {
                     className="data-table erp-data-table"
                     style={{
                       width: '100%',
-                      minWidth: selectedBatchItem ? 1400 : 1980,
+                      minWidth: selectedBatchItem ? 1600 : 2480,
                     }}
                   >
                   <thead>
                     <tr>
-                      <th style={{ width: 110 }}>Job ID</th>
-                      <th style={{ width: 180 }}>Company</th>
-                      <th style={{ width: 180 }}>Status</th>
-                      <th style={{ width: 130 }}>Lot Status</th>
+                      <th style={{ width: 90 }}>Order No</th>
+                      <th style={{ width: 110 }}>Enquiry ID</th>
+                      <th style={{ width: 80 }}>DC No</th>
+                      <th style={{ width: 80 }}>PO No</th>
+                      <th style={{ width: 160 }}>Company</th>
+                      <th style={{ width: 100 }}>Lab Card</th>
+                      <th style={{ width: 120 }}>Lot Status</th>
                       <th style={{ width: 70 }}>Qty</th>
-                      <th style={{ width: 140 }}>Fabric</th>
-                      <th style={{ width: 140 }}>Color</th>
-                      {!selectedBatchItem && <th style={{ width: 220 }}>Process Route</th>}
-                      {!selectedBatchItem && <th style={{ width: 200 }}>Finish Route</th>}
-                      <th style={{ width: 100 }}>Rate</th>
-                      <th style={{ width: 180 }}>Actions</th>
+                      {!selectedBatchItem && <th style={{ width: 120 }}>Fabric</th>}
+                      {!selectedBatchItem && <th style={{ width: 110 }}>Color</th>}
+                      {!selectedBatchItem && <th style={{ width: 180 }}>Process Route</th>}
+                      {!selectedBatchItem && <th style={{ width: 160 }}>Finish Route</th>}
+                      <th style={{ width: 90 }}>Rate</th>
+                      <th style={{ width: 140 }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.length === 0 ? (
+                    {displayRows.length === 0 ? (
                       <tr>
-                        <td colSpan={selectedBatchItem ? 10 : 12} className="empty-state">
-                          <p>No jobs in this status.</p>
+                        <td colSpan={selectedBatchItem ? 10 : 14} className="empty-state">
+                          <p>No jobs match the selected filters.</p>
                         </td>
                       </tr>
                     ) : (
-                      rows.map((r) => (
+                      displayRows.map((r) => (
                         <tr key={`${r.enquiryId}-${r.enquiryItemId}`} className={selectedBatchItem?.enquiryItemId === r.enquiryItemId ? "active-row" : ""}>
+                          <td style={{ ...cellNowrap, fontWeight: 700, color: 'var(--color-primary)' }}>
+                            {r.productionOrderNo || '—'}
+                          </td>
                           <td style={{ ...cellNowrap, fontWeight: 700 }}>
                             ENQ{10000 + r.enquiryId}-{r.lineNo ?? '—'}
                           </td>
+                          <td style={cellNowrap}>{r.custDcNo || '—'}</td>
+                          <td style={cellNowrap}>{r.purchaseOrderNumber || '—'}</td>
                           <td style={cellNowrap} title={r.companyName || undefined}>
                             {r.companyName || '—'}
                           </td>
-                          <td style={{ ...cellNowrap, overflow: 'visible' }}>
-                            <Select
-                              value={r.itemStatus != null ? String(r.itemStatus) : ''}
-                              onValueChange={async (v) => {
-                                try {
-                                  await enquiryService.patchItemStatus(r.enquiryId, r.enquiryItemId, {
-                                    status: Number(v),
-                                  });
-                                  addToast('success', 'Status updated');
-                                  void fetchList();
-                                } catch {
-                                  addToast('error', 'Failed');
-                                }
-                              }}
-                              disabled={!canChangeItemStatus}
-                              className={`h-[28px] text-[11px] ${
-                                Number(r.itemStatus) === 12
-                                  ? 'job-section-status-select--delivered'
-                                  : ''
-                              }`}
-                              options={statusOptions}
-                            />
+                          <td style={cellNowrap}>
+                            {r.labCardStatus ? (
+                              <span className={`badge ${labCardStatusBadgeClass(r.labCardStatus)}`}>
+                                {r.labCardStatus}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
                           </td>
                           <td style={{ ...cellNowrap, overflow: 'visible' }}>
                             <Select
                               value={r.lotStatus || 'Lot Not Received'}
-                              onValueChange={async (v) => {
-                                try {
-                                  await enquiryService.patchItemLotStatus(r.enquiryId, r.enquiryItemId, {
-                                    lotStatus: v,
-                                  });
-                                  addToast('success', 'Lot status updated');
-                                  void fetchList();
-                                } catch {
-                                  addToast('error', 'Failed');
-                                }
-                              }}
+                              onValueChange={(v) => void handleLotStatusChange(r, v)}
                               disabled={!canUpdateEnquiry}
                               className={`lot-status-select ${getLotStatusBadgeClass(r.lotStatus || 'Lot Not Received')}`}
                               options={LOT_ROW_OPTIONS}
@@ -402,8 +486,12 @@ export default function JobSection() {
                           <td style={{ ...cellNowrap, textAlign: 'right', fontWeight: 600 }}>
                             {r.quantity != null ? `${r.quantity}` : '—'}
                           </td>
-                          <td style={cellNowrap}>{r.fabricName || '—'}</td>
-                          <td style={cellNowrap}>{r.colorName || '—'}</td>
+                          {!selectedBatchItem && (
+                            <td style={cellNowrap}>{r.fabricName || '—'}</td>
+                          )}
+                          {!selectedBatchItem && (
+                            <td style={cellNowrap}>{r.colorName || '—'}</td>
+                          )}
                           {!selectedBatchItem && (
                             <td style={cellNowrap}>{routeLine(r.processRouteIds ?? [], processRoutes)}</td>
                           )}
@@ -418,7 +506,7 @@ export default function JobSection() {
                               <button
                                 type="button"
                                 className="action-btn"
-                                title="Batch Splits"
+                                title="Batch splits"
                                 onClick={() => setSelectedBatchItem(r)}
                               >
                                 <Layers size={16} />
@@ -426,15 +514,15 @@ export default function JobSection() {
                               <button
                                 type="button"
                                 className="action-btn"
-                                title="Preview"
-                                onClick={() => handleViewQuotation(r)}
+                                title="View quotation"
+                                onClick={() => void handleViewQuotation(r)}
                               >
                                 <Eye size={16} />
                               </button>
                               <button
                                 type="button"
                                 className="action-btn"
-                                title="Batch History"
+                                title="Batch history"
                                 onClick={() => void openBatchHistory(r)}
                               >
                                 <History size={16} />
@@ -470,8 +558,14 @@ export default function JobSection() {
             <BatchManagementPanel
               onClose={() => setSelectedBatchItem(null)}
               enquiryItemId={selectedBatchItem.enquiryItemId}
-              totalQuantity={selectedBatchItem.quantity || 0}
               jobId={`ENQ${10000 + selectedBatchItem.enquiryId}-${selectedBatchItem.lineNo || '1'}`}
+              orderNo={selectedBatchItem.productionOrderNo}
+              enquiryRef={`ENQ${10000 + selectedBatchItem.enquiryId}-${selectedBatchItem.lineNo ?? '—'}`}
+              inwardDcNumber={selectedBatchItem.inwardDcNumber}
+              lotTotalKg={Number(selectedBatchItem.inwardWeight ?? 0)}
+              lotRemainingKg={Number(selectedBatchItem.remainingLot ?? 0)}
+              fabricName={selectedBatchItem.fabricName}
+              onBatchesChanged={() => void fetchList()}
             />
           )}
         </div>
@@ -499,6 +593,7 @@ export default function JobSection() {
                 <thead>
                   <tr>
                     <th>Batch ID</th>
+                    <th>Delivery DC</th>
                     <th>Qty (KG)</th>
                     <th>Status</th>
                     <th>Remarks</th>
@@ -508,7 +603,7 @@ export default function JobSection() {
                 <tbody>
                   {batches.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="empty-state">
+                      <td colSpan={6} className="empty-state">
                         No batches created for this item.
                       </td>
                     </tr>
@@ -526,6 +621,7 @@ export default function JobSection() {
                             <Navigation size={14} aria-hidden />
                           </button>
                         </td>
+                        <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{b.deliveryChallanNo || '—'}</td>
                         <td style={{ fontWeight: 700 }}>{b.quantity} KG</td>
                         <td>
                           <span
@@ -567,6 +663,13 @@ export default function JobSection() {
           </div>
         )}
       </Modal>
+
+      <LotInwardModal
+        open={!!lotInPending}
+        onClose={() => setLotInPending(null)}
+        onSubmit={(dc, wt) => void submitLotInward(dc, wt)}
+        saving={lotInSaving}
+      />
 
       <QuotationRecipePreviewModal
         order={previewOrder}

@@ -1,4 +1,6 @@
 import { Eye, FileSpreadsheet, FileText, Printer, X, Layers } from 'lucide-react';
+import { Select } from './ui/select';
+import LoadingSpinner from './LoadingSpinner';
 import type { ColorMaster, CustomerMaster, Order, ProcessRoute, FinishRoute } from '../types/types';
 import { ENQUIRY_STATUS } from '../types/types';
 import RateCalculatorPreview, { type PreviewStage, type PreviewStageItem } from './RateCalculatorPreview';
@@ -22,7 +24,17 @@ type Props = {
   processRoutes: ProcessRoute[];
   finishRoutes: FinishRoute[];
   addToast: QuotationExportToast;
+  itemStatus?: number;
+  onStatusChange?: (status: number) => void | Promise<void>;
+  statusUpdating?: boolean;
+  showStatusControl?: boolean;
 };
+
+const QUOTATION_STATUS_OPTIONS = [
+  { value: 5, label: 'Draft' },
+  { value: 6, label: 'Sent' },
+  { value: 7, label: 'Approved' },
+] as const;
 
 /**
  * Same quotation recipe preview + PDF/Excel/Print actions as Order Management
@@ -36,6 +48,10 @@ export default function QuotationRecipePreviewModal({
   processRoutes,
   finishRoutes,
   addToast,
+  itemStatus = 5,
+  onStatusChange,
+  statusUpdating = false,
+  showStatusControl = false,
 }: Props) {
   if (!order) return null;
 
@@ -72,15 +88,8 @@ export default function QuotationRecipePreviewModal({
     'N/A';
   
   const dyeingRate = Number(order.calculatedRate ?? order.totalCost ?? 0);
-  const sumOfRates = (order.processRouteIds || []).reduce((acc, id) => {
-    const r = (processRoutes || []).find((x) => Number(x.routeId) === Number(id));
-    const conf = order.quotationRouteConfirmedRates?.find(cr => cr.kind === 'process' && Number(cr.routeId) === Number(id))?.confirmedRate;
-    return acc + Number(conf ?? r?.rate ?? 0);
-  }, 0) + (order.finishRouteIds || []).reduce((acc, id) => {
-    const r = (finishRoutes || []).find((x) => Number(x.routeId) === Number(id));
-    const conf = order.quotationRouteConfirmedRates?.find(cr => cr.kind === 'finish' && Number(cr.routeId) === Number(id))?.confirmedRate;
-    return acc + Number(conf ?? r?.rate ?? 0);
-  }, 0) + dyeingRate;
+  const totalRate = dyeingRate;
+  const displayStatus = itemStatus >= 7 ? 7 : itemStatus >= 6 ? 6 : 5;
 
   return (
     <div
@@ -181,9 +190,27 @@ export default function QuotationRecipePreviewModal({
           </div>
           <div>
             <span style={{ color: '#64748b' }}>Current Status:</span>{' '}
-            <strong>
-              {ENQUIRY_STATUS[order.enquiryItem?.status as keyof typeof ENQUIRY_STATUS] || '—'}
-            </strong>
+            {showStatusControl && onStatusChange ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginLeft: 4 }}>
+                <Select
+                  value={String(displayStatus)}
+                  onValueChange={(val) => void onStatusChange(Number(val))}
+                  disabled={statusUpdating}
+                  options={QUOTATION_STATUS_OPTIONS.map((o) => ({
+                    value: String(o.value),
+                    label: o.label,
+                  }))}
+                  className="workflow-status-select"
+                />
+                {statusUpdating ? <LoadingSpinner size={14} /> : null}
+              </span>
+            ) : (
+              <strong>
+                {ENQUIRY_STATUS[order.enquiryItem?.status as keyof typeof ENQUIRY_STATUS] ||
+                  QUOTATION_STATUS_OPTIONS.find((o) => o.value === displayStatus)?.label ||
+                  '—'}
+              </strong>
+            )}
           </div>
           <div>
             <span style={{ color: '#64748b' }}>Version:</span>{' '}
@@ -191,7 +218,7 @@ export default function QuotationRecipePreviewModal({
           </div>
           <div>
             <span style={{ color: '#64748b' }}>Total rate:</span>{' '}
-            <strong>{formatCurrency(sumOfRates)}</strong>
+            <strong>{formatCurrency(totalRate)}</strong>
           </div>
         </div>
 
@@ -258,7 +285,7 @@ export default function QuotationRecipePreviewModal({
                     <tr style={{ borderTop: '2px solid #e2e8f0', background: '#f8fafc' }}>
                       <th colSpan={3} style={{ textAlign: 'right', padding: '12px' }}>Total Amount</th>
                       <th style={{ textAlign: 'right', padding: '12px', fontSize: '15px', color: 'var(--color-primary)' }}>
-                        {formatCurrency(sumOfRates)}
+                        {formatCurrency(totalRate)}
                       </th>
                     </tr>
                   </tfoot>
@@ -286,7 +313,7 @@ export default function QuotationRecipePreviewModal({
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => exportOrderQuotationToPdf(order, customers, colors, addToast)}
+            onClick={() => void exportOrderQuotationToPdf(order, customers, colors, addToast)}
           >
             <FileText size={16} /> Export PDF
           </button>

@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useToast } from '../components/Toast';
@@ -10,6 +11,7 @@ import { useAuth } from '../contexts/AuthContext';
 const PAGE_SIZE = 8;
 
 export default function CustomerMaster() {
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const [customers, setCustomers] = useState<CustomerType[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -148,7 +150,10 @@ export default function CustomerMaster() {
   return (
     <>
       <Header
-        breadcrumbs={[{ label: 'Master' }, { label: 'Customer Master', active: true }]}
+        breadcrumbs={[
+          { label: 'Settings', onClick: () => navigate('/settings') },
+          { label: 'Customer Master', active: true },
+        ]}
         searchPlaceholder="Filter customers..."
         onSearch={setSearchQuery}
         actions={

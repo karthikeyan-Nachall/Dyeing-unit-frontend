@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import StatCard from '../components/StatCard';
 import LoadingSpinner from '../components/LoadingSpinner';
@@ -12,6 +13,7 @@ import { Select } from "../components/ui/select";
 import { useAuth } from '../contexts/AuthContext';
 
 export default function LabMasterPage() {
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const [labs, setLabs] = useState<LabType[]>([]);
   const [colors, setColors] = useState<ColorMaster[]>([]);
@@ -137,7 +139,10 @@ export default function LabMasterPage() {
   return (
     <>
       <Header
-        breadcrumbs={[{ label: 'Master' }, { label: 'Lab Master', active: true }]}
+        breadcrumbs={[
+          { label: 'Settings', onClick: () => navigate('/settings') },
+          { label: 'Lab Master', active: true },
+        ]}
         searchPlaceholder="Filter labs..."
         onSearch={setSearchQuery}
         actions={

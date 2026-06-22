@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 
 import LoadingSpinner from '../components/LoadingSpinner';
@@ -15,6 +16,7 @@ import { Select } from "../components/ui/select";
 const chemicalColors = ['#1565c0', '#2e7d32', '#e65100', '#7b1fa2', '#c62828', '#00838f', '#4e342e'];
 
 export default function ChemicalMaster() {
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const [chemicals, setChemicals] = useState<ChemicalType[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -143,7 +145,10 @@ export default function ChemicalMaster() {
   return (
     <>
       <Header
-        breadcrumbs={[{ label: 'Master' }, { label: 'Chemical Master', active: true }]}
+        breadcrumbs={[
+          { label: 'Settings', onClick: () => navigate('/settings') },
+          { label: 'Chemical Master', active: true },
+        ]}
         searchPlaceholder="Filter chemicals..."
         onSearch={setSearchQuery}
         actions={
@@ -187,9 +192,11 @@ export default function ChemicalMaster() {
                 <tr><td colSpan={6} className="empty-state"><p>{searchQuery ? 'No chemicals match your search.' : 'No chemicals found. Add your first chemical.'}</p></td></tr>
               ) : chemicals.map((c, i) => (
                 <tr key={c.chemicalId}>
-                  <td style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: chemicalColors[i % chemicalColors.length], flexShrink: 0 }} />
-                    <span style={{ fontWeight: 600 }}>{c.chemicalName}</span>
+                  <td className="master-name-cell">
+                    <span className="master-name-inner">
+                      <span className="master-name-dot" style={{ background: chemicalColors[i % chemicalColors.length] }} />
+                      <span style={{ fontWeight: 600 }}>{c.chemicalName}</span>
+                    </span>
                   </td>
                   <td>
                     <span className="badge badge-info" style={{ opacity: c.brand ? 1 : 0.5 }}>

@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useToast } from '../components/Toast';
@@ -10,6 +11,7 @@ import { useAuth } from '../contexts/AuthContext';
 const stageColors = ['#1565c0', '#2e7d32', '#e65100', '#7b1fa2', '#c62828', '#00838f', '#4e342e'];
 
 export default function ProcessStageMaster() {
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const [stages, setStages] = useState<ProcessStageType[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -130,7 +132,10 @@ export default function ProcessStageMaster() {
   return (
     <>
       <Header
-        breadcrumbs={[{ label: 'Master' }, { label: 'MLR Stage Master', active: true }]}
+        breadcrumbs={[
+          { label: 'Settings', onClick: () => navigate('/settings') },
+          { label: 'MLR Stage Master', active: true },
+        ]}
         searchPlaceholder="Filter stages..."
         onSearch={setSearchQuery}
         actions={
@@ -173,9 +178,11 @@ export default function ProcessStageMaster() {
                   <tr><td colSpan={3} className="empty-state"><p>{searchQuery ? 'No stages match your search.' : 'No stages found. Add your first process stage.'}</p></td></tr>
                 ) : stages.map((s, i) => (
                   <tr key={s.stageId} className={editing?.stageId === s.stageId ? "active-row" : ""}>
-                    <td style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: stageColors[i % stageColors.length], flexShrink: 0 }} />
-                      <span style={{ fontWeight: 600 }}>{s.stageName}</span>
+                    <td className="master-name-cell">
+                      <span className="master-name-inner">
+                        <span className="master-name-dot" style={{ background: stageColors[i % stageColors.length] }} />
+                        <span style={{ fontWeight: 600 }}>{s.stageName}</span>
+                      </span>
                     </td>
                     <td>{s.description || '—'}</td>
                     <td>

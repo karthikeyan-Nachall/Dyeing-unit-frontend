@@ -13,7 +13,8 @@ import {
   customerService,
   colorService,
   processRouteService,
-  finishRouteService
+  finishRouteService,
+  labCardService,
 } from '../services/api';
 import {
   Enquiry,
@@ -23,6 +24,7 @@ import {
   ProcessRoute,
   FinishRoute,
   EnquiryItem,
+  CustomerMaster,
   ENQUIRY_PRIORITY,
   ENQUIRY_STATUS
 } from '../types/types';
@@ -39,6 +41,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { emitEnquiryCreated } from '../lib/enquiryNotificationEvents';
 
 import EnquiryLineItemsNestedTable from '../components/EnquiryLineItemsNestedTable';
+import LotInwardModal from '../components/LotInwardModal';
+import { getApiErrorMessage } from '../utils/utils';
 
 const PAGE_SIZE = 8;
 
@@ -76,12 +80,13 @@ export default function EnquiryManagement() {
 
   /* Data State */
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
+  const [labCardStatusMap, setLabCardStatusMap] = useState<Record<number, string | null>>({});
   const [fabrics, setFabrics] = useState<FabricMaster[]>([]);
   const [lightSources, setLightSources] = useState<LightSourceMaster[]>([]);
   const [colors, setColors] = useState<ColorMaster[]>([]);
   const [routes, setRoutes] = useState<ProcessRoute[]>([]);
   const [finishRoutes, setFinishRoutes] = useState<FinishRoute[]>([]);
-  const [allCustomers, setAllCustomers] = useState<any[]>([]);
+  const [allCustomers, setAllCustomers] = useState<CustomerMaster[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
@@ -112,10 +117,11 @@ export default function EnquiryManagement() {
     items: []
   });
 
-  const [checkingCustomer, setCheckingCustomer] = useState(false);
-  const [existingCustomer, setExistingCustomer] = useState<any>(null);
-  const [nameSuggestions, setNameSuggestions] = useState<any[]>([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [existingCustomer, setExistingCustomer] = useState<CustomerMaster | null>(null);
+  const [companySuggestions, setCompanySuggestions] = useState<CustomerMaster[]>([]);
+  const [showCompanySuggestions, setShowCompanySuggestions] = useState(false);
+  const [lotInPending, setLotInPending] = useState<{ enquiryId: number; itemId: number } | null>(null);
+  const [lotInSaving, setLotInSaving] = useState(false);
   const [activeColumn, setActiveColumn] = useState<string | null>(null);
   const [restrictedMode, setRestrictedMode] = useState(false);
   const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
@@ -189,6 +195,17 @@ export default function EnquiryManagement() {
       ]);
       setEnquiries(data);
       setTotalCount(count);
+      const itemIds = data.flatMap((e) => (e.items ?? []).map((i) => i.id).filter(Boolean)) as number[];
+      if (itemIds.length) {
+        try {
+          const statusMap = await labCardService.getStatusMap(itemIds);
+          setLabCardStatusMap(statusMap);
+        } catch {
+          setLabCardStatusMap({});
+        }
+      } else {
+        setLabCardStatusMap({});
+      }
     } catch (err: any) {
       addToast('error', err.message || 'Failed to fetch enquiries');
     } finally {
@@ -213,29 +230,70 @@ export default function EnquiryManagement() {
     }
   }, [form.items, form.weight]);
 
-  const handleNameChange = (val: string) => {
-    setForm(prev => ({ ...prev, customerName: val }));
-    if (val.trim().length > 1) {
-      const filtered = allCustomers.filter(c =>
-        c.customerName?.toLowerCase().includes(val.toLowerCase())
+  const handleCompanyNameChange = (val: string) => {
+    setForm((prev) => ({
+      ...prev,
+      companyName: val,
+      customerMasterId: undefined,
+    }));
+    setExistingCustomer(null);
+    const q = val.trim();
+    if (q.length > 1) {
+      const filtered = allCustomers.filter((c) =>
+        c.customerName?.toLowerCase().includes(q.toLowerCase()),
       );
-      setNameSuggestions(filtered.slice(0, 5));
-      setShowSuggestions(true);
+      setCompanySuggestions(filtered.slice(0, 8));
+      setShowCompanySuggestions(true);
     } else {
-      setShowSuggestions(false);
+      setShowCompanySuggestions(false);
     }
   };
 
-  const selectCustomer = (c: any) => {
-    setForm(prev => ({
+  const selectCustomer = (c: CustomerMaster) => {
+    setForm((prev) => ({
       ...prev,
-      customerName: c.customerName,
+      companyName: c.customerName || '',
+      customerName: c.contactPerson || prev.customerName || '',
       customerMasterId: c.customerId,
       email: c.email || '',
-      phone: c.phone || ''
+      phone: c.phone || '',
+      companyAddress: c.address || prev.companyAddress || '',
     }));
     setExistingCustomer(c);
-    setShowSuggestions(false);
+    setShowCompanySuggestions(false);
+  };
+
+  const submitLotInward = async (inwardDcNumber: string, inwardWeight: number) => {
+    if (!lotInPending) return;
+    setLotInSaving(true);
+    try {
+      await enquiryService.patchItemLotStatus(lotInPending.enquiryId, lotInPending.itemId, {
+        lotStatus: 'Lot In',
+        inwardDcNumber,
+        inwardWeight,
+      });
+      addToast('success', 'Lot In recorded with inward DC');
+      setLotInPending(null);
+      fetchEnquiries();
+    } catch (err: unknown) {
+      addToast('error', getApiErrorMessage(err, 'Failed to save lot inward details'));
+    } finally {
+      setLotInSaving(false);
+    }
+  };
+
+  const handlePatchLotStatus = async (enquiryId: number, itemId: number, lotStatus: string) => {
+    if (lotStatus === 'Lot In') {
+      setLotInPending({ enquiryId, itemId });
+      return;
+    }
+    try {
+      await enquiryService.patchItemLotStatus(enquiryId, itemId, { lotStatus });
+      addToast('success', 'Lot status updated');
+      fetchEnquiries();
+    } catch (err: unknown) {
+      addToast('error', getApiErrorMessage(err, 'Failed to update lot status'));
+    }
   };
 
   const addItem = () => {
@@ -272,8 +330,8 @@ export default function EnquiryManagement() {
   };
 
   const handleSubmit = async () => {
-    if (!form.email || !form.customerName) {
-      addToast('error', 'Customer Name and Email are required');
+    if (!form.companyName?.trim() || !form.email?.trim() || !form.customerName?.trim()) {
+      addToast('error', 'Company name, contact person, and email are required');
       return;
     }
 
@@ -386,17 +444,17 @@ export default function EnquiryManagement() {
 
   const populateForm = (e: Enquiry) => {
     setForm({
-      customerName: e.customerName,
+      customerName: e.customerName || e.customerMaster?.contactPerson || '',
       email: e.email,
       phone: e.phone,
-      companyName: e.companyName || '',
-      companyAddress: e.companyAddress || '',
+      companyName: e.companyName || e.customerMaster?.customerName || '',
+      companyAddress: e.companyAddress || e.customerMaster?.address || '',
       weight: e.weight,
       priority: e.priority,
       status: e.status,
       fabricId: e.fabricId,
       lightSourceId: e.lightSourceId,
-      customerMasterId: e.customerMasterId,
+      customerMasterId: e.customerMasterId ?? e.customerMaster?.customerId,
       assignedTo: e.assignedTo,
       reason: e.reason || '',
       followUpDate: e.followUpDate ? new Date(e.followUpDate).toISOString().split('T')[0] : '',
@@ -459,6 +517,12 @@ export default function EnquiryManagement() {
   }
 
   const totalPages = Math.ceil(totalCount / PAGE_SIZE);
+  const enquiryList = Array.isArray(enquiries) ? enquiries : [];
+  const visibleEnquiries = enquiryList.filter(
+    (e) =>
+      e.customerName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      e.companyName?.toLowerCase().includes(searchQuery.toLowerCase()),
+  );
 
   return (
     <>
@@ -486,7 +550,7 @@ export default function EnquiryManagement() {
 
       <div className="page-content">
         <div className={editingEnquiry ? "page-grid" : ""} style={editingEnquiry ? { gridTemplateColumns: '1fr 450px', gap: '16px' } : {}}>
-          <div className="table-container" style={{ borderRadius: '12px', border: '1px solid #e2e8f0', backgroundColor: 'white', overflowX: 'auto', minWidth: 0 }}>
+          <div className="table-container enquiry-main-table-wrap">
             <div className="table-header">
               <div>
                 <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '4px' }}>Inbound Enquires</h3>
@@ -500,24 +564,25 @@ export default function EnquiryManagement() {
               <LoadingSpinner />
             ) : (
               <>
-                <table className="data-table" style={{ width: '100%' }}>
+                <div className="erp-table-shell">
+                <table className="data-table erp-data-table enquiry-main-table">
                   <thead>
                     <tr>
-                      <th style={{ width: '24px' }}></th>
-                      <th>Enquiry ID</th>
-                      <th>Company / Email</th>
-                      <th>DC NO</th>
-                      <th>DC Date</th>
-                      <th>Exp. Delivery</th>
-                      <th>Priority</th>
-                      <th>Created By</th>
-                      <th>Created At</th>
+                      <th style={{ width: 36 }}></th>
+                      <th style={{ width: 100 }}>Enquiry ID</th>
+                      <th style={{ width: 220 }}>Company / Email</th>
+                      <th style={{ width: 90 }}>DC NO</th>
+                      <th style={{ width: 90 }}>DC Date</th>
+                      <th style={{ width: 100 }}>Exp. Delivery</th>
+                      <th style={{ width: 90 }}>Priority</th>
+                      <th style={{ width: 110 }}>Created By</th>
+                      <th style={{ width: 120 }}>Created At</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {enquiries.length === 0 ? (
-                      <tr><td colSpan={6} style={{ textAlign: 'center', padding: '40px' }}>No enquiries found.</td></tr>
-                    ) : enquiries.filter(e => e.customerName?.toLowerCase().includes(searchQuery.toLowerCase()) || e.companyName?.toLowerCase().includes(searchQuery.toLowerCase())).map((e) => (
+                    {visibleEnquiries.length === 0 ? (
+                      <tr><td colSpan={9} style={{ textAlign: 'center', padding: '40px' }}>No enquiries found.</td></tr>
+                    ) : visibleEnquiries.map((e) => (
                       <Fragment key={e.id}>
                         <tr className={editingEnquiry?.id === e.id ? "active-row" : ""} style={{ cursor: 'default' }}>
                           <td style={{ textAlign: 'center' }}>
@@ -547,19 +612,19 @@ export default function EnquiryManagement() {
                             ENQ{10000 + (e.id || 0)}
                           </td>
                           <td
-                            className={editingEnquiry?.id === e.id && activeColumn === 'customer' ? "active-cell" : ""}
-                            style={{ maxWidth: '250px', cursor: canUpdate ? 'pointer' : 'default' }}
+                            className={`enquiry-main-cell enquiry-main-cell--company${editingEnquiry?.id === e.id && activeColumn === 'customer' ? ' active-cell' : ''}`}
+                            style={{ cursor: canUpdate ? 'pointer' : 'default' }}
                             onClick={() => canUpdate && openEdit(e, 'customer')}
                           >
-                            <div style={{ fontWeight: 600, color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <div className="enquiry-main-company">
                               <Building2 size={12} /> {e.companyName || 'Unknown Company'}
                               {e.selfService ? (
-                                <span className="badge badge-info" style={{ fontSize: '9px', padding: '2px 4px' }}>Customer</span>
+                                <span className="badge badge-info enquiry-main-badge">Customer</span>
                               ) : (
-                                <span className="badge badge-pending" style={{ fontSize: '9px', padding: '2px 4px' }}>Self-Service</span>
+                                <span className="badge badge-pending enquiry-main-badge">Self-Service</span>
                               )}
                             </div>
-                            <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
+                            <div className="enquiry-main-email">
                               <Mail size={12} /> {e.email}
                             </div>
                           </td>
@@ -607,24 +672,8 @@ export default function EnquiryManagement() {
                                   mode="editable"
                                   onItemClick={(_item, idx) => handleInnerItemClick(e, _item, idx)}
                                   lotOptions={LOT_LINE_OPTIONS}
-                                  onPatchLotStatus={async (enquiryId, itemId, lotStatus) => {
-                                    try {
-                                      await enquiryService.patchItemLotStatus(enquiryId, itemId, { lotStatus });
-                                      addToast('success', 'Lot status updated');
-                                      fetchEnquiries();
-                                    } catch {
-                                      addToast('error', 'Failed to update lot status');
-                                    }
-                                  }}
-                                  onPatchLineStatus={async (enquiryId, itemId, status) => {
-                                    try {
-                                      await enquiryService.patchItemStatus(enquiryId, itemId, { status });
-                                      addToast('success', 'Line status updated');
-                                      fetchEnquiries();
-                                    } catch {
-                                      addToast('error', 'Failed to update status');
-                                    }
-                                  }}
+                                  onPatchLotStatus={handlePatchLotStatus}
+                                  labCardStatusByItemId={labCardStatusMap}
                                 />
                               </div>
                             </td>
@@ -634,6 +683,7 @@ export default function EnquiryManagement() {
                     ))}
                   </tbody>
                 </table>
+                </div>
 
                 {!searchQuery && totalPages > 1 && (
                   <div className="table-pagination">
@@ -687,22 +737,18 @@ export default function EnquiryManagement() {
                   <h4 style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <UserIcon size={16} /> Customer Profile
                   </h4>
-                  <div className="form-group">
-                    <label className="form-label">Company Name</label>
-                    <input className="form-input" value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
-                  </div>
                   <div className="form-group" style={{ position: 'relative' }}>
-                    <label className="form-label">Contact Person Name</label>
+                    <label className="form-label">Company Name</label>
                     <input
                       className="form-input"
-                      placeholder="Search or enter name"
-                      value={form.customerName}
-                      onChange={(e) => handleNameChange(e.target.value)}
-                      onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+                      placeholder="Search or enter company name"
+                      value={form.companyName || ''}
+                      onChange={(e) => handleCompanyNameChange(e.target.value)}
+                      onBlur={() => setTimeout(() => setShowCompanySuggestions(false), 200)}
                     />
-                    {showSuggestions && nameSuggestions.length > 0 && (
+                    {showCompanySuggestions && companySuggestions.length > 0 && (
                       <div className="suggestions-dropdown">
-                        {nameSuggestions.map(c => (
+                        {companySuggestions.map((c) => (
                           <div
                             key={c.customerId}
                             className="suggestion-item"
@@ -710,11 +756,27 @@ export default function EnquiryManagement() {
                             onMouseDown={(e) => e.preventDefault()}
                           >
                             <div style={{ fontWeight: 600, fontSize: '13px' }}>{c.customerName}</div>
-                            <div style={{ fontSize: '11px', color: '#6b7280' }}>{c.email}</div>
+                            <div style={{ fontSize: '11px', color: '#6b7280' }}>
+                              {[c.contactPerson, c.email].filter(Boolean).join(' · ') || 'No contact details'}
+                            </div>
                           </div>
                         ))}
                       </div>
                     )}
+                    {existingCustomer && (
+                      <div style={{ fontSize: '11px', color: '#059669', marginTop: '4px' }}>
+                        Linked to customer master
+                      </div>
+                    )}
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Contact Person Name</label>
+                    <input
+                      className="form-input"
+                      placeholder="Contact person"
+                      value={form.customerName || ''}
+                      onChange={(e) => setForm({ ...form, customerName: e.target.value })}
+                    />
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
 
@@ -1074,6 +1136,12 @@ export default function EnquiryManagement() {
           )}
         </div>
       </div>
+      <LotInwardModal
+        open={!!lotInPending}
+        onClose={() => setLotInPending(null)}
+        onSubmit={(dc, wt) => void submitLotInward(dc, wt)}
+        saving={lotInSaving}
+      />
     </>
   );
 }

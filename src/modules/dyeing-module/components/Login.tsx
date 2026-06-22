@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LogIn, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { useCompanySettings } from '@/contexts/CompanySettingsContext';
+import { companyCopyrightText, resolveCompanyAssetUrl } from '@/utils/companyBranding';
 
 export function Login() {
   const [username, setUsername] = useState('');
@@ -13,6 +15,8 @@ export function Login() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const { login } = useAuth();
+  const { settings } = useCompanySettings();
+  const logoSrc = resolveCompanyAssetUrl(settings.logoUrl);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -77,14 +81,18 @@ export function Login() {
         <div className="bg-white rounded-2xl shadow-xl p-10" style={{ padding: '30px' }}>
           {/* Header */}
           <div className="text-center mb-8" >
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-[#118a7e] rounded-full mb-4" style={{ marginBottom: '20px' }}>
-              <LogIn className="w-8 h-8 text-white" />
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-[#118a7e] rounded-full mb-4 overflow-hidden" style={{ marginBottom: '20px' }}>
+              {logoSrc ? (
+                <img src={logoSrc} alt="" className="w-full h-full object-contain p-1 bg-white" />
+              ) : (
+                <LogIn className="w-8 h-8 text-white" />
+              )}
             </div>
             <h1 className="text-3xl font-bold text-gray-900 mb-2" style={{ marginBottom: '20px' }}>
-              Ganapathy Process
+              {settings.companyName}
             </h1>
             <p className="text-gray-600" style={{ marginBottom: '20px' }} >
-              Sign in to access
+              {settings.tagline ? `Sign in to ${settings.tagline}` : 'Sign in to access'}
             </p>
           </div>
 
@@ -167,7 +175,7 @@ export function Login() {
 
         {/* Footer */}
         <p className="text-center text-sm text-gray-500 mt-10" style={{ margin: '15px 0px' }}>
-          © 2024 Ganapathy Process. All rights reserved.
+          {companyCopyrightText(settings)}
         </p>
       </div>
     </div>

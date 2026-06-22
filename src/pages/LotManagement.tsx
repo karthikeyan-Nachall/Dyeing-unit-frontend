@@ -54,6 +54,7 @@ export default function LotManagement() {
 
   /* Data State */
   const [lots, setLots] = useState<Lot[]>([]);
+  const [orderNoByItemId, setOrderNoByItemId] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(0);
@@ -85,6 +86,7 @@ export default function LotManagement() {
           order: ['createdAt DESC'],
           include: [
             { relation: 'enquiry' },
+            { relation: 'enquiryItem' },
             { relation: 'customer' },
             { relation: 'quotation' },
             { relation: 'mlr' },
@@ -95,6 +97,27 @@ export default function LotManagement() {
       ]);
       setLots(data);
       setTotalCount(count);
+
+      const itemIds = [...new Set(data.map((l) => l.enquiryItemId).filter(Boolean))] as number[];
+      if (itemIds.length) {
+        const orders = await orderService.getAll({
+          where: {
+            and: [
+              { enquiryItemId: { inq: itemIds } },
+              { orderType: 'ORDER' },
+            ],
+          },
+          fields: { orderNo: true, enquiryItemId: true },
+        }).catch(() => []);
+        const map: Record<number, string> = {};
+        (Array.isArray(orders) ? orders : []).forEach((o) => {
+          const iid = Number(o.enquiryItemId);
+          if (iid && o.orderNo) map[iid] = o.orderNo;
+        });
+        setOrderNoByItemId(map);
+      } else {
+        setOrderNoByItemId({});
+      }
     } catch (err: any) {
       addToast('error', err.message || 'Failed to fetch lots');
     } finally {
@@ -280,15 +303,19 @@ export default function LotManagement() {
               <LoadingSpinner />
             ) : (
               <>
-                <div className="spreadsheet-scroll-container">
-                  <table className="data-table" style={{ width: '100%', minWidth: '1200px' }}>
+                <div className="erp-table-shell">
+                  <table className="data-table erp-data-table" style={{ width: '100%', minWidth: '1280px' }}>
                     <thead>
                       <tr>
                         <th>Enquiry ID</th>
+                        <th>Sub ID</th>
+                        <th>Order ID</th>
                         <th>Company Name</th>
                         <th>Lot Status</th>
                         <th>Inward DC</th>
-                        <th style={{ textAlign: 'right' }}>Weight (kg)</th>
+                        <th style={{ textAlign: 'right' }}>Total (kg)</th>
+                        <th style={{ textAlign: 'right' }}>Used (kg)</th>
+                        <th style={{ textAlign: 'right' }}>Remaining (kg)</th>
                         <th>From</th>
                         <th>Handled By</th>
                         <th>Created At</th>
@@ -297,13 +324,22 @@ export default function LotManagement() {
                     </thead>
                     <tbody>
                       {lots.length === 0 ? (
-                        <tr><td colSpan={9} style={{ textAlign: 'center', padding: '40px' }}>No lot records found.</td></tr>
+                        <tr><td colSpan={13} style={{ textAlign: 'center', padding: '40px' }}>No lot records found.</td></tr>
                       ) : lots.filter(l => 
                           l.inwardDcNumber?.toLowerCase().includes(searchQuery.toLowerCase()) || 
                           l.customer?.customerName?.toLowerCase().includes(searchQuery.toLowerCase())
-                        ).map((l) => (
+                        ).map((l) => {
+                          const subRef = l.enquiryId && l.enquiryItem?.lineNo != null
+                            ? `ENQ${10000 + l.enquiryId}-${l.enquiryItem.lineNo}`
+                            : l.enquiryItemId
+                              ? `Item #${l.enquiryItemId}`
+                              : '—';
+                          const orderNo = l.enquiryItemId ? orderNoByItemId[l.enquiryItemId] : undefined;
+                          return (
                         <tr key={l.id} className={selectedLot?.id === l.id ? "active-row" : ""} onClick={() => { setSelectedLot(l); setShowForm(false); }}>
                           <td style={{ fontWeight: 600 }}>{l.enquiryId ? `ENQ${10000 + l.enquiryId}` : '—'}</td>
+                          <td style={{ fontWeight: 600, color: 'var(--color-primary)' }}>{subRef}</td>
+                          <td>{orderNo || '—'}</td>
                           <td>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                               <Building2 size={12} className="text-slate-400" />
@@ -316,7 +352,17 @@ export default function LotManagement() {
                             </span>
                           </td>
                           <td style={{ fontFamily: 'monospace', fontWeight: 500 }}>{l.inwardDcNumber || '—'}</td>
-                          <td style={{ textAlign: 'right', fontWeight: 600 }}>{l.inwardWeight ? `${l.inwardWeight} kg` : '—'}</td>
+                          <td style={{ textAlign: 'right', fontWeight: 600 }}>
+                            {l.inwardWeight ? `${l.inwardWeight}` : '—'}
+                          </td>
+                          <td style={{ textAlign: 'right', fontWeight: 600, color: '#d97706' }}>
+                            {l.usedLot != null ? `${l.usedLot}` : '0'}
+                          </td>
+                          <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--color-primary)' }}>
+                            {l.inwardWeight != null
+                              ? `${Math.max(0, Number(l.inwardWeight) - Number(l.usedLot ?? 0)).toFixed(2)}`
+                              : '—'}
+                          </td>
                           <td>{l.lotFrom}</td>
                           <td>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
@@ -333,7 +379,8 @@ export default function LotManagement() {
                             </button>
                           </td>
                         </tr>
-                      ))}
+                          );
+                        })}
                     </tbody>
                   </table>
                 </div>

@@ -1,8 +1,7 @@
-import { Layers, Route, ChevronDown, ChevronRight } from 'lucide-react';
 import type { EnquiryItem, FinishRoute, ProcessRoute } from '../types/types';
-import { ENQUIRY_STATUS } from '../types/types';
+import { labCardStatusBadgeClass } from '../types/types';
 import { getRouteEntriesForItem } from '../utils/enquiryRoutesDisplay';
-import { Select } from "./ui/select";
+import { Select } from './ui/select';
 
 export type EnquiryLineItemsNestedTableMode = 'editable' | 'readonly';
 
@@ -12,12 +11,11 @@ export type EnquiryLineItemsNestedTableProps = {
   processRoutes: ProcessRoute[];
   finishRoutes: FinishRoute[];
   mode: EnquiryLineItemsNestedTableMode;
-  /** Highlight one line (e.g. Rate Calculator queue item). */
   highlightItemId?: number | null;
   onItemClick?: (item: EnquiryItem, index: number) => void;
   lotOptions?: { value: string; label: string }[];
   onPatchLotStatus?: (enquiryId: number, itemId: number, lotStatus: string) => Promise<void>;
-  onPatchLineStatus?: (enquiryId: number, itemId: number, status: number) => Promise<void>;
+  labCardStatusByItemId?: Record<number, string | null>;
 };
 
 function formatItemDt(dateVal?: string | Date | null): string {
@@ -48,37 +46,24 @@ export default function EnquiryLineItemsNestedTable({
   onItemClick,
   lotOptions = [],
   onPatchLotStatus,
-  onPatchLineStatus,
+  labCardStatusByItemId = {},
 }: EnquiryLineItemsNestedTableProps) {
   const enqLabel = `ENQ${10000 + enquiryNumericId}`;
 
   return (
     <div className="enquiry-inner-viewport">
       <div className="enquiry-inner-grid-scroll">
-        <table
-          className="data-table enquiry-nested-items-table enquiry-line-items-nested-table"
-          style={{ marginBottom: 0, borderCollapse: 'separate', borderSpacing: 0, tableLayout: 'fixed', width: 'max-content', minWidth: '100%' }}
-        >
-          <colgroup>
-            <col style={{ width: 72 }} />
-            <col style={{ width: 140 }} />
-            <col style={{ width: 120 }} />
-            <col style={{ width: 100 }} />
-            <col style={{ width: 180 }} />
-            <col style={{ width: 180 }} />
-            <col style={{ width: 260 }} />
-            <col style={{ width: 132 }} />
-          </colgroup>
+        <table className="data-table erp-data-table enquiry-nested-items-table enquiry-line-items-nested-table">
           <thead>
             <tr>
-              <th>ID</th>
+              <th>Sub ID</th>
               <th>Fabric</th>
               <th>Color</th>
               <th>Weight</th>
-              <th>Status</th>
-              <th>Lot Status</th>
-              <th>Process Routes</th>
-              <th>Updated At</th>
+              <th>Lab card</th>
+              <th>Lot status</th>
+              <th>Process routes</th>
+              <th>Updated</th>
             </tr>
           </thead>
           <tbody>
@@ -94,54 +79,34 @@ export default function EnquiryLineItemsNestedTable({
                     onClick={() => onItemClick?.(item, idx)}
                     style={{
                       cursor: onItemClick ? 'pointer' : 'default',
-                      ...(rowHi ? { background: 'rgba(14, 165, 233, 0.08)', boxShadow: 'inset 3px 0 0 0 #0ea5e9' } : {})
+                      ...(rowHi ? { background: 'rgba(14, 165, 233, 0.08)', boxShadow: 'inset 3px 0 0 0 #0ea5e9' } : {}),
                     }}
-                    className="enquiry-nested-row-hoverable"
                   >
-                    <td
-                      className="enquiry-nested-cell"
-                      style={{ fontWeight: 700, color: '#0f172a' }}
-                      title={item.id != null ? `Item #${item.id}` : lineRef}
-                    >
-                      {lineRef}
+                    <td className="enquiry-nested-cell enquiry-nested-cell--id">{lineRef}</td>
+                    <td className="enquiry-nested-cell">{item.fabric?.fabricName || '—'}</td>
+                    <td className="enquiry-nested-cell">{item.color?.colorName || '—'}</td>
+                    <td className="enquiry-nested-cell">
+                      {item.weight != null ? `${item.weight} kg` : '—'}
                     </td>
                     <td className="enquiry-nested-cell">
-                      <span style={{ fontWeight: 500 }}>{item.fabric?.fabricName || '—'}</span>
-                    </td>
-                    <td className="enquiry-nested-cell">
-                      <span>{item.color?.colorName || '—'}</span>
-                    </td>
-                    <td className="enquiry-nested-cell">
-                      <span style={{ fontWeight: 600, color: '#475569' }}>
-                        {item.weight != null ? `${item.weight} kg` : '—'}
-                      </span>
-                    </td>
-                    <td className="enquiry-nested-cell" onClick={(e) => e.stopPropagation()}>
-                      {onPatchLineStatus ? (
-                        <Select
-                          value={item.status ? String(item.status) : "1"}
-                          onValueChange={(val) => onPatchLineStatus(enquiryNumericId, item.id!, Number(val))}
-                          className="h-7 text-[11px]"
-                          options={Object.entries(ENQUIRY_STATUS).map(([k, v]) => ({ value: k, label: v }))}
-                        />
-                      ) : (
-                        <span style={{ fontSize: 11, color: '#64748b' }}>
-                          {item.status != null
-                            ? ENQUIRY_STATUS[item.status as keyof typeof ENQUIRY_STATUS] ?? item.status
-                            : '—'}
+                      {item.id != null && labCardStatusByItemId[item.id] ? (
+                        <span className={`badge ${labCardStatusBadgeClass(labCardStatusByItemId[item.id])}`}>
+                          {labCardStatusByItemId[item.id]}
                         </span>
+                      ) : (
+                        '—'
                       )}
                     </td>
                     <td className="enquiry-nested-cell" onClick={(e) => e.stopPropagation()}>
-                      {onPatchLotStatus ? (
+                      {mode === 'editable' && onPatchLotStatus ? (
                         <Select
-                          value={item.lotStatus || "Lot Not Received"}
+                          value={item.lotStatus || 'Lot Not Received'}
                           onValueChange={(val) => onPatchLotStatus(enquiryNumericId, item.id!, val)}
                           className="h-7 text-[11px]"
                           options={lotOptions}
                         />
                       ) : (
-                        <span style={{ fontSize: 11, color: '#64748b' }}>{item.lotStatus || '—'}</span>
+                        item.lotStatus || '—'
                       )}
                     </td>
                     <td className="enquiry-nested-cell enquiry-nested-routes-cell">
@@ -155,12 +120,10 @@ export default function EnquiryLineItemsNestedTable({
                             {e.name}
                           </span>
                         ))}
-                        {routeEntries.length === 0 ? (
-                          <span className="enquiry-routes-sequence enquiry-routes-sequence--empty">—</span>
-                        ) : null}
+                        {routeEntries.length === 0 ? '—' : null}
                       </span>
                     </td>
-                    <td className="enquiry-nested-cell enquiry-nested-cell--muted" style={{ fontSize: 11 }}>
+                    <td className="enquiry-nested-cell enquiry-nested-cell--muted">
                       {item.updatedAt ? formatItemDt(item.updatedAt) : '—'}
                     </td>
                   </tr>
@@ -168,8 +131,8 @@ export default function EnquiryLineItemsNestedTable({
               })
             ) : (
               <tr>
-                <td colSpan={8} style={{ padding: '16px', textAlign: 'center', color: '#94a3b8', fontSize: '12px' }}>
-                  No items specified for this enquiry.
+                <td colSpan={8} className="enquiry-nested-empty">
+                  No line items for this enquiry.
                 </td>
               </tr>
             )}

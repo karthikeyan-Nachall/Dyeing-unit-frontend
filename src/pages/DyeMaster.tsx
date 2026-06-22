@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useToast } from '../components/Toast';
@@ -14,6 +15,7 @@ import { Select } from "../components/ui/select";
 const dyeColors = ['#1565c0', '#2e7d32', '#e65100', '#7b1fa2', '#c62828', '#00838f', '#4e342e'];
 
 export default function DyeMaster() {
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const [dyes, setDyes] = useState<DyeType[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -142,7 +144,10 @@ export default function DyeMaster() {
   return (
     <>
       <Header
-        breadcrumbs={[{ label: 'Master' }, { label: 'Dye Master', active: true }]}
+        breadcrumbs={[
+          { label: 'Settings', onClick: () => navigate('/settings') },
+          { label: 'Dye Master', active: true },
+        ]}
         searchPlaceholder="Filter dyes..."
         onSearch={setSearchQuery}
         actions={
@@ -180,9 +185,11 @@ export default function DyeMaster() {
                   <tr><td colSpan={6} className="empty-state"><p>{searchQuery ? 'No dyes match your search.' : 'No dyes found. Add your first dye.'}</p></td></tr>
                 ) : dyes.map((d, i) => (
                   <tr key={d.dyeId} className={editing?.dyeId === d.dyeId ? "active-row" : ""}>
-                    <td style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: dyeColors[i % dyeColors.length], flexShrink: 0 }} />
-                      <span style={{ fontWeight: 600 }}>{d.dyeName}</span>
+                    <td className="master-name-cell">
+                      <span className="master-name-inner">
+                        <span className="master-name-dot" style={{ background: dyeColors[i % dyeColors.length] }} />
+                        <span style={{ fontWeight: 600 }}>{d.dyeName}</span>
+                      </span>
                     </td>
                     <td>
                       <span className="badge badge-info" style={{ opacity: d.brand ? 1 : 0.5 }}>

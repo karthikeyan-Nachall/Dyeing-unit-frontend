@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { rbacService } from '@/services/api';
 import { useToast } from '@/components/Toast';
@@ -66,6 +67,7 @@ function normalizeRolesResponse(raw: unknown): Role[] {
 }
 
 export function UserManagement() {
+  const navigate = useNavigate();
   const { users, createUser, deleteUser, updateUserRole, isAdmin, hasPermission } = useAuth();
   const { addToast } = useToast();
 
@@ -441,7 +443,10 @@ export function UserManagement() {
   return (
     <>
       <Header
-        breadcrumbs={[{ label: 'Master' }, { label: 'User Management', active: true }]}
+        breadcrumbs={[
+          { label: 'Settings', onClick: () => navigate('/settings') },
+          { label: 'User Management', active: true },
+        ]}
         showSearch={false}
         actions={
           <>

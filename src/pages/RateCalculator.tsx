@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import Header from '../components/Header';
 import LoadingSpinner from '../components/LoadingSpinner';
@@ -17,6 +17,9 @@ import {
   chemicalUsageService,
   fabricService,
   mlrRecipeHistoryService,
+  labCardService,
+  processRouteService,
+  finishRouteService,
 } from '../services/api';
 import type {
   CustomerMaster,
@@ -28,9 +31,11 @@ import type {
   FabricMaster,
   RateCalculatorQueueRow,
   MlrRecipeHistory,
+  ProcessRoute,
+  FinishRoute,
 } from '../types/types';
-import { ENQUIRY_STATUS } from '../types/types';
-import { formatCurrency, formatNumber } from '../utils/utils';
+import { ENQUIRY_STATUS, LAB_CARD_LOCK_MESSAGE, labCardStatusBadgeClass } from '../types/types';
+import { formatCurrency, formatNumber, getApiErrorMessage } from '../utils/utils';
 import {
   buildStagesFromChemicalUsages,
   type StageData,
@@ -63,7 +68,8 @@ import {
   Download,
   Droplets,
   Users,
-  FlaskConical
+  FlaskConical,
+  ClipboardCheck,
 } from 'lucide-react';
 import { Select } from "../components/ui/select";
 
@@ -79,6 +85,7 @@ import RateCalculatorEnquiryDetail from '../components/RateCalculatorEnquiryDeta
 import ReadonlyFormValue from '../components/ReadonlyFormValue';
 import type { SelectOption } from '../components/SearchableItemSelect';
 import { exportMlrHistoryRowToPdf } from '../utils/mlrHistoryPdf';
+import { companyExcelHeaderRows, drawCompanyPdfHeader, getCompanyBranding } from '../utils/companyBranding';
 
 const QUEUE_PAGE_SIZE = 10;
 
@@ -100,14 +107,17 @@ const LOT_STATUS_ROW_OPTIONS = [
   { value: 'Lot Out', label: 'Lot Out' },
 ];
 
-export default function RateCalculator() {
+export default function RateCalculator({ embedded = false }: { embedded?: boolean } = {}) {
   const { addToast } = useToast();
   const { hasPermission } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   
   const canRead = hasPermission('RateCalculator', 'read');
   const canCalculate = hasPermission('RateCalculator', 'create') || hasPermission('RateCalculator', 'update');
   const canSave = hasPermission('RateCalculator', 'create');
   const canUpdate = hasPermission('RateCalculator', 'update');
+  const canCreateLabCard = hasPermission('Lab', 'create');
   const canChangeEnquiryStatus = hasPermission('Enquiry', 'change_status');
   const canUpdateEnquiry = hasPermission('Enquiry', 'update');
 
@@ -117,6 +127,8 @@ export default function RateCalculator() {
   const [fabrics, setFabrics] = useState<FabricMaster[]>([]);
   const [mlrs, setMlrs] = useState<MlrMaster[]>([]);
 
+  const [creatingLabCard, setCreatingLabCard] = useState(false);
+  const [lineRateSaved, setLineRateSaved] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const enquiryIdParam = searchParams.get('enquiryId');
   const enquiryItemIdParam = searchParams.get('enquiryItemId');
@@ -144,10 +156,16 @@ export default function RateCalculator() {
   const [queueMlrs, setQueueMlrs] = useState<MlrMaster[]>([]);
   const [contextLoading, setContextLoading] = useState(false);
   const [queueCompanyLabel, setQueueCompanyLabel] = useState<string | null>(null);
+  const [lineLockInfo, setLineLockInfo] = useState<{
+    locked: boolean;
+    message: string | null;
+  }>({ locked: false, message: null });
 
   const [contextFabricName, setContextFabricName] = useState<string | null>(null);
   const [contextProcessRouteIds, setContextProcessRouteIds] = useState<number[]>([]);
   const [contextFinishRouteIds, setContextFinishRouteIds] = useState<number[]>([]);
+  const [processRoutes, setProcessRoutes] = useState<ProcessRoute[]>([]);
+  const [finishRoutes, setFinishRoutes] = useState<FinishRoute[]>([]);
   const [selectedFabricId, setSelectedFabricId] = useState<number | null>(null);
 
   const [mlrHistoryRows, setMlrHistoryRows] = useState<MlrRecipeHistory[]>([]);
@@ -286,6 +304,28 @@ export default function RateCalculator() {
 
         setSelectedColorId(pickColor);
         setSelectedMlrId(null);
+        setLineRateSaved(false);
+
+        try {
+          const saved = await enquiryService.getSavedMlr(enquiryId, enquiryItemId);
+          const hasRecipe =
+            saved &&
+            (Array.isArray(saved.recipe)
+              ? saved.recipe.length > 0
+              : saved.recipe != null);
+          if (hasRecipe) {
+            setLineRateSaved(true);
+            if (saved!.mlrId) {
+              setSelectedMlrId(Number(saved!.mlrId));
+            }
+            if (Array.isArray(saved!.recipe) && saved!.recipe.length) {
+              setStages(saved!.recipe as StageData[]);
+              setHasCalculated(true);
+            }
+          }
+        } catch {
+          setLineRateSaved(false);
+        }
 
         for (const w of ctx.warnings) {
           addToast('warning', w);
@@ -294,20 +334,23 @@ export default function RateCalculator() {
         setMlrHistoryLockedMlrCode(null);
         setCalculatorSection('form');
       } catch (err: unknown) {
-        lastLoadedContextKeyRef.current = '';
+        const failKey = `${enquiryId}:${enquiryItemId}`;
+        lastLoadedContextKeyRef.current = failKey;
         addToast(
           'error',
-          err instanceof Error ? err.message : 'Failed to load queue context',
+          getApiErrorMessage(err, 'Failed to load calculator context'),
         );
-        setQueueMode(false);
-        setCalculatorSection('queue');
-        setPendingQueueRow(null);
-        setSearchParams({}, { replace: true });
+        if (!embedded) {
+          setQueueMode(false);
+          setCalculatorSection('queue');
+          setPendingQueueRow(null);
+          setSearchParams({}, { replace: true });
+        }
       } finally {
         setContextLoading(false);
       }
     },
-    [addToast, setSearchParams],
+    [addToast, setSearchParams, embedded],
   );
 
   /* Deep link: /rate-calculator?enquiryId=&enquiryItemId= */
@@ -323,6 +366,52 @@ export default function RateCalculator() {
     lastLoadedContextKeyRef.current = key;
     void loadQueueContext(Number(enquiryIdParam), Number(enquiryItemIdParam));
   }, [enquiryIdParam, enquiryItemIdParam, loadQueueContext]);
+
+  useEffect(() => {
+    if (!enquiryItemIdParam) {
+      setLineLockInfo({ locked: false, message: null });
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const info = await labCardService.getLineLock(Number(enquiryItemIdParam));
+        if (!cancelled) setLineLockInfo({ locked: info.locked, message: info.message });
+      } catch {
+        if (!cancelled) setLineLockInfo({ locked: false, message: null });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [enquiryItemIdParam, queueRows.length]);
+
+  useEffect(() => {
+    if (!enquiryIdParam || !enquiryItemIdParam || !selectedMlrId) {
+      if (!selectedMlrId) setLineRateSaved(false);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const saved = await enquiryService.getSavedMlr(
+          Number(enquiryIdParam),
+          Number(enquiryItemIdParam),
+        );
+        if (cancelled) return;
+        const ok =
+          saved &&
+          Number(saved.mlrId) === Number(selectedMlrId) &&
+          (Array.isArray(saved.recipe) ? saved.recipe.length > 0 : saved.recipe != null);
+        setLineRateSaved(!!ok);
+      } catch {
+        if (!cancelled) setLineRateSaved(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedMlrId, enquiryIdParam, enquiryItemIdParam]);
 
   /** Load MLR edit snapshot from MLR History (deep link). */
   useEffect(() => {
@@ -466,6 +555,67 @@ export default function RateCalculator() {
     setCalculatorSection('form');
   };
 
+  const handleGenerateLabCard = async () => {
+    if (creatingLabCard) return;
+    if (lineLockInfo.locked) {
+      addToast('warning', lineLockInfo.message ?? LAB_CARD_LOCK_MESSAGE);
+      return;
+    }
+    if (!enquiryIdParam || !enquiryItemIdParam) {
+      addToast('warning', 'Open an enquiry line from the queue to generate a Lab Card');
+      return;
+    }
+    if (!selectedMlrId) {
+      addToast('error', 'Select an MLR and calculate rates first');
+      return;
+    }
+    if (!hasCalculated) {
+      addToast('error', 'Run Calculate before saving or generating a Lab Card');
+      return;
+    }
+    if (!lineRateSaved) {
+      addToast('error', 'Click Save as Master Recipe before generating a Lab Card');
+      return;
+    }
+
+    const eid = Number(enquiryIdParam);
+    const iid = Number(enquiryItemIdParam);
+    const workflowMatch = location.pathname.match(/\/enquiry\/(\d+)\/items\/(\d+)/);
+
+    setCreatingLabCard(true);
+    try {
+      const saved = await enquiryService.getSavedMlr(eid, iid);
+      if (
+        !saved ||
+        !(Array.isArray(saved.recipe) ? saved.recipe.length > 0 : saved.recipe != null)
+      ) {
+        addToast('error', 'Save as Master Recipe before generating a Lab Card');
+        return;
+      }
+
+      const card = await labCardService.createFromContext({
+        enquiryId: eid,
+        enquiryItemId: iid,
+        mlrId: Number(selectedMlrId),
+      });
+      addToast('success', `Lab Card ${card.labCardNo} created`);
+
+      if (workflowMatch) {
+        navigate(`/enquiry/${eid}/items/${iid}?stage=lab-card`, { replace: true });
+        return;
+      }
+
+      navigate(
+        `/lab-cards?enquiryId=${eid}&enquiryItemId=${iid}&open=${card.id ?? ''}`,
+        { replace: true },
+      );
+    } catch (err: unknown) {
+      addToast('error', getApiErrorMessage(err, 'Failed to create lab card'));
+    } finally {
+      setCreatingLabCard(false);
+    }
+  };
+
   const patchQueueItemWorkflowStatus = async (
     enquiryId: number,
     enquiryItemId: number,
@@ -478,10 +628,7 @@ export default function RateCalculator() {
       addToast('success', 'Line status updated');
       void fetchQueueList();
     } catch (err: unknown) {
-      addToast(
-        'error',
-        err instanceof Error ? err.message : 'Failed to update status',
-      );
+      addToast('error', getApiErrorMessage(err, 'Failed to update status'));
       void fetchQueueList();
     }
   };
@@ -644,6 +791,8 @@ export default function RateCalculator() {
     chemicalService.getAll({ order: ['chemicalName ASC'], include: [{ relation: 'brand' }] }).then(data => setChemicals(data.filter(x => x.isActive !== false))).catch(() => { });
     dyeService.getAll({ order: ['dyeName ASC'], include: [{ relation: 'brand' }] }).then(data => setDyes(data.filter(x => x.isActive !== false))).catch(() => { });
     processStageService.getAll().then(data => setAllProcessStages(data.filter(x => x.isActive !== false))).catch(() => { });
+    processRouteService.getAll().then(setProcessRoutes).catch(() => { });
+    finishRouteService.getAll().then(setFinishRoutes).catch(() => { });
   }, []);
 
   /* Customer / fabric selection clears dependent picks (standalone mode). */
@@ -827,7 +976,24 @@ export default function RateCalculator() {
 
   const totalChemicalCost = computedStages.reduce((sum, s) => sum + s.stageChemicalCost, 0);
   const totalDyeCost = computedStages.reduce((sum, s) => sum + s.stageDyeCost, 0);
-  const grandTotal = totalChemicalCost + totalDyeCost;
+  const totalProcessRouteCost = useMemo(
+    () =>
+      contextProcessRouteIds.reduce((sum, id) => {
+        const r = processRoutes.find((x) => Number(x.routeId) === Number(id));
+        return sum + Number(r?.rate ?? 0);
+      }, 0),
+    [contextProcessRouteIds, processRoutes],
+  );
+  const totalFinishRouteCost = useMemo(
+    () =>
+      contextFinishRouteIds.reduce((sum, id) => {
+        const r = finishRoutes.find((x) => Number(x.routeId) === Number(id));
+        return sum + Number(r?.rate ?? 0);
+      }, 0),
+    [contextFinishRouteIds, finishRoutes],
+  );
+  const grandTotal =
+    totalChemicalCost + totalDyeCost + totalProcessRouteCost + totalFinishRouteCost;
 
   const getFabricName = () => {
     if (!selectedFabricId) return 'N/A';
@@ -850,6 +1016,10 @@ export default function RateCalculator() {
     passedStages?: StageData[],
     totals?: { grandTotal: number },
   ) => {
+    if (lineLockInfo.locked) {
+      addToast('warning', lineLockInfo.message ?? LAB_CARD_LOCK_MESSAGE);
+      return;
+    }
     if (!customerId) {
       addToast('error', 'Select a customer');
       return;
@@ -899,6 +1069,7 @@ export default function RateCalculator() {
           finishRouteIds: contextFinishRouteIds,
         });
       }
+      setLineRateSaved(true);
       addToast('success', 'Saved as Master Recipe (chemical usage updated)');
       lastMlrLoadedForUsagesRef.current = selectedMlrId;
       if (showMlrHistory) void refreshMlrHistoryList();
@@ -968,11 +1139,11 @@ export default function RateCalculator() {
     try {
       const wsData: any[][] = [];
 
-      // Company Header
-      wsData.push(["Ganapathy Process", "", "", "", "", ""]);
-      wsData.push(["123 Industrial Area, Tirupur - 641652", "", "", "", "", ""]);
-      wsData.push(["Email: contact@Ganapathyprocess.com", "", "", "", "", ""]);
-      wsData.push([]);
+      const branding = getCompanyBranding();
+      const headerRows = companyExcelHeaderRows(branding).map((row) =>
+        row.length === 1 ? [...row, '', '', '', '', ''] : row,
+      );
+      wsData.push(...headerRows);
       wsData.push(["Master Recipe — Rate Calculation", "", "", "", "", ""]);
       wsData.push(["Customer:", getCustomerName(), "", "Color:", getColorName(), "MLR No:", getMlrCode()]);
       wsData.push([]);
@@ -1001,6 +1172,8 @@ export default function RateCalculator() {
 
       wsData.push(["", "", "", "", "Chemical Total", Number(totalChemicalCost || 0)]);
       wsData.push(["", "", "", "", "Dye Total", Number(totalDyeCost || 0)]);
+      wsData.push(["", "", "", "", "Process Routes", Number(totalProcessRouteCost || 0)]);
+      wsData.push(["", "", "", "", "Finish Routes", Number(totalFinishRouteCost || 0)]);
       wsData.push(["", "", "", "", "Grand Total", Number(grandTotal || 0)]);
 
       const ws = XLSX.utils.aoa_to_sheet(wsData);
@@ -1033,7 +1206,7 @@ export default function RateCalculator() {
   };
 
   const exportToPdf = () => {
-    exportToPdfWithData({
+    void exportToPdfWithData({
       customerId: Number(customerId),
       colorMasterId: selectedColorId!,
       mlrId: selectedMlrId!,
@@ -1042,11 +1215,13 @@ export default function RateCalculator() {
       computedStages,
       totalChemicalCost,
       totalDyeCost,
+      totalProcessRouteCost,
+      totalFinishRouteCost,
       grandTotal,
     });
   };
 
-  const exportToPdfWithData = (data: {
+  const exportToPdfWithData = async (data: {
     customerId: number;
     colorMasterId: number;
     mlrId: number;
@@ -1055,6 +1230,8 @@ export default function RateCalculator() {
     computedStages: any[];
     totalChemicalCost: number;
     totalDyeCost: number;
+    totalProcessRouteCost: number;
+    totalFinishRouteCost: number;
     grandTotal: number;
   }) => {
     try {
@@ -1067,32 +1244,20 @@ export default function RateCalculator() {
         (mlrsPool.find((m) => m.id === data.mlrId) ?? mlrs.find((m) => m.id === data.mlrId))
           ?.mlrCode || '—';
 
-      // Company Header (Centered)
-      doc.setFontSize(16);
-      doc.setFont("helvetica", "bold");
-      doc.text("Ganapathy Process", pageWidth / 2, 15, { align: "center" });
-
-      doc.setFontSize(10);
-      doc.setFont("helvetica", "normal");
-      doc.text("123 Industrial Area, Tirupur - 641652", pageWidth / 2, 21, { align: "center" });
-      doc.text("Email: contact@Ganapathyprocess.com", pageWidth / 2, 26, { align: "center" });
-
-      // Divider
-      doc.setDrawColor(200, 200, 200);
-      doc.setLineWidth(0.5);
-      doc.line(14, 30, pageWidth - 14, 30);
+      const branding = getCompanyBranding();
+      const headerEndY = await drawCompanyPdfHeader(doc, branding);
 
       doc.setFontSize(12);
       doc.setFont("helvetica", "bold");
-      doc.text("Master Recipe — Rate Calculation", 14, 38);
+      doc.text("Master Recipe — Rate Calculation", 14, headerEndY + 2);
 
       doc.setFontSize(10);
       doc.setFont("helvetica", "normal");
-      doc.text(`Customer: ${custName}`, 14, 45);
-      doc.text(`Fabric: ${data.fabricName || '—'}`, 14, 50);
-      doc.text(`Color: ${colName}`, 14, 55);
-      doc.text(`MLR No: ${mlrCode}`, 14, 60);
-      doc.text(`Date: ${formatDateTime(data.createdAt)}`, pageWidth - 60, 45);
+      doc.text(`Customer: ${custName}`, 14, headerEndY + 9);
+      doc.text(`Fabric: ${data.fabricName || '—'}`, 14, headerEndY + 14);
+      doc.text(`Color: ${colName}`, 14, headerEndY + 19);
+      doc.text(`MLR No: ${mlrCode}`, 14, headerEndY + 24);
+      doc.text(`Date: ${formatDateTime(data.createdAt)}`, pageWidth - 60, headerEndY + 9);
 
       const tableColumn = ["Stage / Type", "Item Name", "Quantity (KG)", "Rate (Rs)", "Amount (Rs)"];
       const tableRows: any[][] = [];
@@ -1133,6 +1298,14 @@ export default function RateCalculator() {
         { content: formatExportNumber(data.totalDyeCost || 0), styles: { halign: 'right' } }
       ]);
       tableRows.push([
+        { content: 'Process Routes', colSpan: 4, styles: { halign: 'right' } },
+        { content: formatExportNumber(data.totalProcessRouteCost || 0), styles: { halign: 'right' } }
+      ]);
+      tableRows.push([
+        { content: 'Finish Routes', colSpan: 4, styles: { halign: 'right' } },
+        { content: formatExportNumber(data.totalFinishRouteCost || 0), styles: { halign: 'right' } }
+      ]);
+      tableRows.push([
         { content: 'Grand Total Cost', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold', fillColor: [254, 243, 199], textColor: [146, 64, 14] } },
         { content: formatExportNumber(data.grandTotal || 0), styles: { halign: 'right', fontStyle: 'bold', fillColor: [254, 243, 199], textColor: [146, 64, 14] } }
       ]);
@@ -1140,7 +1313,7 @@ export default function RateCalculator() {
       autoTable(doc, {
         head: [tableColumn],
         body: tableRows,
-        startY: 68,
+        startY: headerEndY + 32,
         theme: 'grid',
         styles: { fontSize: 9, cellPadding: 4 },
         headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255] },
@@ -1174,6 +1347,7 @@ export default function RateCalculator() {
 
   return (
     <>
+      {!embedded ? (
       <Header
         breadcrumbs={[
           { label: 'Calculator' },
@@ -1192,8 +1366,9 @@ export default function RateCalculator() {
           ) : undefined
         }
       />
-      <div className="page-content">
-        {calculatorSection === 'queue' && canRead ? (
+      ) : null}
+      <div className={embedded ? 'workflow-embedded-module' : 'page-content'}>
+        {!embedded && calculatorSection === 'queue' && canRead ? (
           <>
             <div className="table-header" style={{ marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
               <div>
@@ -1265,6 +1440,7 @@ export default function RateCalculator() {
                           <th>Lot status</th>
                           <th>Fabric</th>
                           <th>Color</th>
+                          <th>Lab Card</th>
                           <th>Assigned</th>
                           <th>Updated At</th>
                           <th>Created At</th>
@@ -1274,7 +1450,7 @@ export default function RateCalculator() {
                         {queueRows.length === 0 ? (
                           <tr>
                             <td
-                              colSpan={10}
+                              colSpan={11}
                               style={{ textAlign: 'center', padding: 48, color: '#64748b' }}
                             >
                               No queue lines. Forward an enquiry to rate calculation to see rows
@@ -1378,6 +1554,15 @@ export default function RateCalculator() {
                                   {r.colorName || '—'}
                                 </span>
                               </td>
+                              <td>
+                                {r.labCardStatus ? (
+                                  <span className={`badge ${labCardStatusBadgeClass(r.labCardStatus)}`}>
+                                    {r.labCardStatus}
+                                  </span>
+                                ) : (
+                                  '—'
+                                )}
+                              </td>
                               <td style={{ fontSize: 13 }}>{r.assigneeName || '—'}</td>
                               <td style={{ fontSize: 13 }}>{formatDateTime(r.rowUpdatedAt ?? undefined)}</td>
                               <td style={{ fontSize: 13 }}>{formatDateTime(r.rowCreatedAt ?? undefined)}</td>
@@ -1441,9 +1626,12 @@ export default function RateCalculator() {
               )}
             </div>
           </>
+        ) : embedded && !enquiryIdParam ? (
+          <LoadingSpinner />
         ) : (
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+              {!embedded ? (
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -1459,6 +1647,7 @@ export default function RateCalculator() {
               >
                 <ArrowLeft size={16} /> Back to queue
               </button>
+              ) : null}
 
               {queueMode && (queueCompanyLabel || contextLoading) && (
                 <div
@@ -1481,6 +1670,22 @@ export default function RateCalculator() {
                     : `Opened from queue · ${queueCompanyLabel ?? 'Enquiry'} · ${contextFabricName ? `${contextFabricName} · ` : ''}${getColorName()}`}
                 </div>
               )}
+
+              {lineLockInfo.locked ? (
+                <div
+                  style={{
+                    padding: '8px 16px',
+                    background: '#fef2f2',
+                    border: '1px solid #fecaca',
+                    borderRadius: 8,
+                    fontSize: 13,
+                    color: '#991b1b',
+                    flex: 1,
+                  }}
+                >
+                  {lineLockInfo.message ?? LAB_CARD_LOCK_MESSAGE}
+                </div>
+              ) : null}
             </div>
             <div className="page-grid-wide" style={{ gridTemplateColumns: '1fr 300px' }}>
           {/* ═══ LEFT: Parameters + Stages ═══ */}
@@ -1734,6 +1939,18 @@ export default function RateCalculator() {
                      <span style={{ color: '#64748b', fontSize: '13px', fontWeight: 500 }}>Dye Cost</span>
                      <span style={{ fontWeight: 700, color: '#1e293b' }}>{formatCurrency(totalDyeCost)}</span>
                   </div>
+                  {totalProcessRouteCost > 0 ? (
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#64748b', fontSize: '13px', fontWeight: 500 }}>Process Routes</span>
+                      <span style={{ fontWeight: 700, color: '#1e293b' }}>{formatCurrency(totalProcessRouteCost)}</span>
+                    </div>
+                  ) : null}
+                  {totalFinishRouteCost > 0 ? (
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#64748b', fontSize: '13px', fontWeight: 500 }}>Finish Routes</span>
+                      <span style={{ fontWeight: 700, color: '#1e293b' }}>{formatCurrency(totalFinishRouteCost)}</span>
+                    </div>
+                  ) : null}
                 </div>
               </div>
 
@@ -1745,10 +1962,49 @@ export default function RateCalculator() {
                     style={{ background: 'var(--color-success)', borderColor: 'var(--color-success)' }}
                     type="button"
                     onClick={() => void handleSaveAsMasterRecipe()}
-                    disabled={savingRecipe || !hasCalculated || stages.length === 0}
+                    disabled={savingRecipe || !hasCalculated || stages.length === 0 || lineLockInfo.locked}
+                    title={lineLockInfo.locked ? lineLockInfo.message ?? LAB_CARD_LOCK_MESSAGE : undefined}
                   >
                     <Save size={16} /> {savingRecipe ? 'Saving…' : 'Save as Master Recipe'}
                   </button>
+                )}
+                {canCreateLabCard && queueMode && enquiryIdParam && enquiryItemIdParam && (
+                  <>
+                    {!lineRateSaved ? (
+                      <p
+                        style={{
+                          fontSize: 11,
+                          color: '#b45309',
+                          margin: '0 0 8px',
+                          lineHeight: 1.4,
+                        }}
+                      >
+                        Run <strong>Calculate</strong>, then <strong>Save as Master Recipe</strong> before
+                        generating a Lab Card.
+                      </p>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-full"
+                      disabled={
+                        creatingLabCard ||
+                        lineLockInfo.locked ||
+                        !selectedMlrId ||
+                        !hasCalculated ||
+                        !lineRateSaved
+                      }
+                      onClick={() => void handleGenerateLabCard()}
+                      title={
+                        lineLockInfo.locked
+                          ? lineLockInfo.message ?? LAB_CARD_LOCK_MESSAGE
+                          : !lineRateSaved
+                            ? 'Save as Master Recipe first'
+                            : 'Create a new Lab Card trial for this enquiry sub ID'
+                      }
+                    >
+                      <ClipboardCheck size={16} /> {creatingLabCard ? 'Creating…' : 'Generate Lab Card'}
+                    </button>
+                  </>
                 )}
                 {customerId && (
                   <button

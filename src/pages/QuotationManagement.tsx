@@ -16,12 +16,13 @@ import {
   quotationQueueService,
 } from '../services/api';
 import type { ColorMaster, CustomerMaster, FinishRoute, Order, ProcessRoute, QuotationQueueRow } from '../types/types';
-import { ENQUIRY_STATUS } from '../types/types';
+import { ENQUIRY_STATUS, labCardStatusBadgeClass } from '../types/types';
 import {
   colorNamesForOrder,
   exportOrderQuotationToExcel,
   exportOrderQuotationToPdf,
 } from '../utils/orderQuotationExport';
+import { getApiErrorMessage } from '../utils/utils';
 import {
   Building2,
   ChevronLeft,
@@ -33,6 +34,7 @@ import {
   FileText,
   History,
   Printer,
+  PackageCheck,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -119,6 +121,7 @@ export default function QuotationManagement() {
   const canRead = hasPermission('Orders', 'read');
   const canChangeItemStatus = hasPermission('Enquiry', 'change_status');
   const canUpdateEnquiry = hasPermission('Enquiry', 'update');
+  const canUpdateOrders = hasPermission('Orders', 'update');
 
   const [tabStatus, setTabStatus] = useState<number>(5);
   const [rows, setRows] = useState<QuotationQueueRow[]>([]);
@@ -137,6 +140,7 @@ export default function QuotationManagement() {
   const [historyRow, setHistoryRow] = useState<QuotationQueueRow | null>(null);
   const [historyVersions, setHistoryVersions] = useState<Order[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [convertingItemId, setConvertingItemId] = useState<number | null>(null);
 
   useEffect(() => {
     customerService.getAll().then(setCustomers).catch(() => {});
@@ -220,7 +224,7 @@ export default function QuotationManagement() {
       return;
     }
     const ord = await loadOrderForQuotation(r.quotationOrderId);
-    if (ord) exportOrderQuotationToPdf(ord, customers, colors, addToast);
+    if (ord) void exportOrderQuotationToPdf(ord, customers, colors, addToast);
   };
 
   const exportExcelRow = async (r: QuotationQueueRow) => {
@@ -241,6 +245,30 @@ export default function QuotationManagement() {
     if (ord) {
       setPreviewOrder(ord);
       setTimeout(() => window.print(), 500);
+    }
+  };
+
+  const handleConvertToOrder = async (r: QuotationQueueRow) => {
+    if (r.productionOrderId) {
+      addToast('info', `Already converted to order ${r.productionOrderNo ?? ''}`.trim());
+      return;
+    }
+    if (!r.quotationOrderId) {
+      addToast('error', 'Save a quotation before converting to order');
+      return;
+    }
+    setConvertingItemId(r.enquiryItemId);
+    try {
+      const created = await orderService.convertFromQuotation(r.enquiryId, r.enquiryItemId);
+      addToast(
+        'success',
+        `Order ${created.orderNo} created (DC: ${created.custDcNo ?? '—'}, PO: ${created.purchaseOrderNumber ?? '—'})`,
+      );
+      void fetchList();
+    } catch (err: unknown) {
+      addToast('error', getApiErrorMessage(err, 'Failed to convert to order'));
+    } finally {
+      setConvertingItemId(null);
     }
   };
 
@@ -339,6 +367,7 @@ export default function QuotationManagement() {
                     <th style={{ width: 118 }}>Enquiry ID</th>
                     <th style={{ width: 200 }}>Company Name</th>
                     <th style={{ width: 210 }}>Status</th>
+                    <th style={{ width: 120 }}>Lab Card</th>
                     <th style={{ width: 130 }}>Lot Status</th>
                     <th style={{ width: 72 }}>Qty</th>
                     <th style={{ width: 160 }}>Fabric</th>
@@ -349,13 +378,13 @@ export default function QuotationManagement() {
                     <th style={{ width: 110 }}>Confirmed Rate</th>
                     <th style={{ width: 150 }}>Created At</th>
                     <th style={{ width: 150 }}>Updated At</th>
-                    <th style={{ width: 200 }}>Actions</th>
+                    <th style={{ width: tabStatus === 7 ? 260 : 200 }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.length === 0 ? (
                     <tr>
-                      <td colSpan={14} className="empty-state">
+                      <td colSpan={15} className="empty-state">
                         <p>No lines in this status.</p>
                       </td>
                     </tr>
@@ -383,8 +412,8 @@ export default function QuotationManagement() {
                                 });
                                 addToast('success', 'Line status updated');
                                 void fetchList();
-                              } catch {
-                                addToast('error', 'Failed to update status');
+                              } catch (err: unknown) {
+                                addToast('error', getApiErrorMessage(err, 'Failed to update status'));
                               }
                             }}
                             disabled={!canChangeItemStatus}
@@ -392,6 +421,15 @@ export default function QuotationManagement() {
                             options={statusOptions}
                             
                           />
+                        </td>
+                        <td style={cellNowrap}>
+                          {r.labCardStatus ? (
+                            <span className={`badge ${labCardStatusBadgeClass(r.labCardStatus)}`}>
+                              {r.labCardStatus}
+                            </span>
+                          ) : (
+                            '—'
+                          )}
                         </td>
                         <td style={{ ...cellNowrap, overflow: 'visible' }} onClick={(e) => e.stopPropagation()}>
                           <Select
@@ -505,6 +543,34 @@ export default function QuotationManagement() {
                             >
                               <History size={16} />
                             </button>
+                            {tabStatus === 7 ? (
+                              r.productionOrderId ? (
+                                <span
+                                  className="badge badge-success"
+                                  title={`Converted to ${r.productionOrderNo ?? 'order'}`}
+                                  style={{ fontSize: 10, padding: '4px 8px', whiteSpace: 'nowrap' }}
+                                >
+                                  {r.productionOrderNo ?? 'Converted'}
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="btn btn-primary"
+                                  title="Convert approved quotation to production order"
+                                  disabled={!canUpdateOrders || convertingItemId === r.enquiryItemId}
+                                  onClick={() => void handleConvertToOrder(r)}
+                                  style={{
+                                    height: 28,
+                                    fontSize: 10,
+                                    padding: '0 8px',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  <PackageCheck size={14} style={{ marginRight: 4 }} />
+                                  {convertingItemId === r.enquiryItemId ? '…' : 'Convert'}
+                                </button>
+                              )
+                            ) : null}
                           </div>
                         </td>
                       </tr>

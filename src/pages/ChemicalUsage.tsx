@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../components/Toast';
@@ -39,6 +40,7 @@ function numericFieldFromApi(v: unknown): number | '' {
 }
 
 export default function ChemicalUsage() {
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const { hasPermission } = useAuth();
 
@@ -535,7 +537,10 @@ export default function ChemicalUsage() {
   return (
     <>
       <Header
-        breadcrumbs={[{ label: 'Usage' }, { label: 'Process / MLR', active: true }]}
+        breadcrumbs={[
+          { label: 'Settings', onClick: () => navigate('/settings') },
+          { label: 'Process / MLR', active: true },
+        ]}
         showSearch={false}
       />
       <div className="page-content">

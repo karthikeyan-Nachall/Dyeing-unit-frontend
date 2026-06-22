@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { LogIn, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { useCompanySettings } from '@/contexts/CompanySettingsContext';
+import { companyCopyrightText, resolveCompanyAssetUrl } from '@/utils/companyBranding';
 
 export function Login() {
   const [username, setUsername] = useState('');
@@ -13,6 +15,8 @@ export function Login() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const { login } = useAuth();
+  const { settings } = useCompanySettings();
+  const logoSrc = resolveCompanyAssetUrl(settings.logoUrl);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -56,14 +60,18 @@ export function Login() {
         <div className="bg-white rounded-2xl shadow-xl p-8 border border-gray-100" style={{ padding: '20px' }}>
           {/* Header */}
           <div className="text-center mb-8">
-            <div className="mx-auto w-14 h-14 bg-blue-600 rounded-full shadow-md flex items-center justify-center mb-5">
-              <LogIn className="w-7 h-7 text-white" />
+            <div className="mx-auto w-14 h-14 bg-blue-600 rounded-full shadow-md flex items-center justify-center mb-5 overflow-hidden">
+              {logoSrc ? (
+                <img src={logoSrc} alt="" className="w-full h-full object-contain p-1 bg-white" />
+              ) : (
+                <LogIn className="w-7 h-7 text-white" />
+              )}
             </div>
             <h1 className="text-2xl font-bold text-gray-900 mb-1">
-              Ganapathy Process
+              {settings.companyName}
             </h1>
             <p className="text-gray-500 text-sm">
-              Sign in to access
+              {settings.tagline ? `Sign in to ${settings.tagline}` : 'Sign in to access'}
             </p>
           </div>
 
@@ -145,7 +153,7 @@ export function Login() {
 
         {/* Footer */}
         <p className="text-center text-sm text-gray-500 mt-8 font-medium">
-          © 2024 Ganapathy Process. All rights reserved.
+          {companyCopyrightText(settings)}
         </p>
       </div>
     </div>

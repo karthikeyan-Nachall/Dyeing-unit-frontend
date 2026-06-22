@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import api, {
   batchRouteProgressService,
   batchService,
@@ -91,6 +91,10 @@ function isRouteStepUnlocked(list: BatchRouteProgress[], stepSequence: number): 
 export default function BatchDetails() {
   const { batchId } = useParams<{ batchId: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const from = searchParams.get('from');
+  const returnEnquiryId = searchParams.get('enquiryId');
+  const returnItemId = searchParams.get('itemId');
   const { addToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<BatchDetailedResponse | null>(null);
@@ -197,7 +201,7 @@ export default function BatchDetails() {
     );
   }
 
-  const { enquiry, enquiryItem, quotation, lotDetails, mlrRecipe } = data;
+  const { enquiry, enquiryItem, quotation, lotDetails, mlrRecipe, machineMaster, productionOrder } = data;
   const processRouteIds = parseRouteIds(enquiryItem?.processRouteIds);
   const finishRouteIds = parseRouteIds(enquiryItem?.finishRouteIds);
 
@@ -243,15 +247,46 @@ export default function BatchDetails() {
     .filter(Boolean)
     .join('\n');
 
+  const machineCapacity =
+    machineMaster?.minCapacity != null && machineMaster?.maxCapacity != null
+      ? `${machineMaster.minCapacity}–${machineMaster.maxCapacity} kg`
+      : machineMaster?.minCapacity != null
+        ? `min ${machineMaster.minCapacity} kg`
+        : machineMaster?.maxCapacity != null
+          ? `max ${machineMaster.maxCapacity} kg`
+          : null;
+  const machineLine = machineMaster
+    ? [machineMaster.machineCode, machineMaster.machineName, machineCapacity, machineMaster.fabricType]
+        .filter(Boolean)
+        .join(' · ')
+    : null;
+
   return (
     <div className="flex flex-col min-h-screen bg-[#eef2f6] font-sans batch-detail-erp">
       <div className="no-print">
         <Header
-          breadcrumbs={[
-            { label: 'Production' },
-            { label: 'Job Section', onClick: () => navigate('/job-section') },
-            { label: 'Batch detail', active: true },
-          ]}
+          breadcrumbs={(() => {
+            const crumbs: Array<{ label: string; onClick?: () => void; active?: boolean }> = [];
+            if (from === 'delivery') {
+              crumbs.push({ label: 'Delivery', onClick: () => navigate('/delivery') });
+            } else if (returnEnquiryId && returnItemId) {
+              crumbs.push({ label: 'Enquiry', onClick: () => navigate('/enquiry') });
+              crumbs.push({
+                label: `ENQ${10000 + Number(returnEnquiryId)}-${data?.enquiryItem?.lineNo ?? '—'}`,
+                onClick: () =>
+                  navigate(`/enquiry/${returnEnquiryId}/items/${returnItemId}?stage=production`),
+              });
+              crumbs.push({
+                label: 'Production',
+                onClick: () =>
+                  navigate(`/enquiry/${returnEnquiryId}/items/${returnItemId}?stage=production`),
+              });
+            } else {
+              crumbs.push({ label: 'Enquiry', onClick: () => navigate('/enquiry') });
+            }
+            crumbs.push({ label: data?.batchId ?? 'Batch detail', active: true });
+            return crumbs;
+          })()}
           showSearch={false}
           actions={
             <div className="flex items-center gap-2 flex-wrap">
@@ -340,6 +375,22 @@ export default function BatchDetails() {
               <div>
                 <div className="batch-job-card-sheet__field-label">Quotation</div>
                 <div className="batch-job-card-sheet__field-value">{quotation?.orderNo || '—'}</div>
+              </div>
+              <div>
+                <div className="batch-job-card-sheet__field-label">Production order</div>
+                <div className="batch-job-card-sheet__field-value">{productionOrder?.orderNo || '—'}</div>
+              </div>
+              <div>
+                <div className="batch-job-card-sheet__field-label">PO number</div>
+                <div className="batch-job-card-sheet__field-value">{productionOrder?.purchaseOrderNumber || '—'}</div>
+              </div>
+              <div>
+                <div className="batch-job-card-sheet__field-label">Delivery DC</div>
+                <div className="batch-job-card-sheet__field-value">{data.deliveryChallanNo || '—'}</div>
+              </div>
+              <div>
+                <div className="batch-job-card-sheet__field-label">Machine</div>
+                <div className="batch-job-card-sheet__field-value">{machineLine || '—'}</div>
               </div>
             </div>
             {routesPrintSummary ? (

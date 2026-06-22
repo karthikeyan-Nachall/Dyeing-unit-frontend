@@ -1,840 +1,544 @@
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import Header from '../components/Header';
-import Modal from '../components/Modal';
 import LoadingSpinner from '../components/LoadingSpinner';
-import { useToast } from '../components/Toast';
-import { customerService, colorService, mlrService, orderService, fabricService, processRouteService, finishRouteService } from '../services/api';
-import type { CustomerMaster, ColorMaster, MlrMaster, Order, FabricMaster, ProcessRoute, FinishRoute } from '../types/types';
-import { Eye, Plus, Trash2, Pencil, ClipboardList, Banknote, Clock, X, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
-import { Select } from "../components/ui/select";
 import QuotationRecipePreviewModal from '../components/QuotationRecipePreviewModal';
+import LotInwardModal from '../components/LotInwardModal';
+import EnquiryLineFilterBar from '../components/EnquiryLineFilterBar';
+import { useToast } from '../components/Toast';
+import { Select } from '../components/ui/select';
+import {
+  colorService,
+  customerService,
+  enquiryService,
+  finishRouteService,
+  labCardService,
+  orderService,
+  processRouteService,
+} from '../services/api';
+import type {
+  ColorMaster,
+  CustomerMaster,
+  Enquiry,
+  FinishRoute,
+  LabCard,
+  Order,
+  ProcessRoute,
+} from '../types/types';
+import { labCardStatusBadgeClass } from '../types/types';
 import {
   colorNamesForOrder,
   exportOrderQuotationToExcel,
   exportOrderQuotationToPdf,
-  orderColorIds,
 } from '../utils/orderQuotationExport';
+import { getApiErrorMessage } from '../utils/utils';
+import {
+  Building2,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  Eye,
+  FileSpreadsheet,
+  FileText,
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 
-type ModalMode = 'closed' | 'create' | 'view' | 'edit';
+const PAGE_SIZE = 12;
 
-function numFromApi(v: unknown): number {
-  if (v === null || v === undefined || v === '') return 0;
-  if (typeof v === 'number' && !Number.isNaN(v)) return v;
-  const n = Number(v);
-  return Number.isNaN(n) ? 0 : n;
+const ORDER_INCLUDE = [
+  { relation: 'customer' },
+  { relation: 'mlrMaster', scope: { include: [{ relation: 'colorMaster' }] } },
+  {
+    relation: 'enquiryItem',
+    scope: { include: [{ relation: 'fabric' }, { relation: 'color' }] },
+  },
+] as const;
+
+const LOT_ROW_OPTIONS = [
+  { value: 'Lot Not Received', label: 'Lot Not Received' },
+  { value: 'Lot In', label: 'Lot In' },
+  { value: 'Lot Out', label: 'Lot Out' },
+];
+
+function formatCurrency(amount?: number | null): string {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+  }).format(Number(amount) || 0);
+}
+
+function formatDateTime(dateVal?: string | null): string {
+  if (!dateVal) return '—';
+  try {
+    const d = new Date(dateVal);
+    if (isNaN(d.getTime())) return '—';
+    const corrected = new Date(d.getTime() + 5.5 * 60 * 60 * 1000);
+    return corrected.toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: 'Asia/Kolkata',
+    });
+  } catch {
+    return '—';
+  }
+}
+
+function getLotStatusBadgeClass(status?: string) {
+  switch (status) {
+    case 'Lot In':
+      return 'badge-success';
+    case 'Lot Out':
+      return 'badge-warning';
+    case 'Lot Not Received':
+      return 'badge-error';
+    default:
+      return 'badge-info';
+  }
+}
+
+function routeLine(ids: number[] | undefined, routes: Array<ProcessRoute | FinishRoute>): string {
+  if (!ids?.length) return '—';
+  const names = ids
+    .map((id) => routes.find((x) => Number(x.routeId) === Number(id))?.routeName ?? null)
+    .filter(Boolean) as string[];
+  return names.length ? names.join(' → ') : '—';
+}
+
+function companyNameForOrder(order: Order, customers: CustomerMaster[]): string {
+  if (order.customer?.customerName) return order.customer.customerName;
+  const c = customers.find((x) => x.customerId === order.customerId);
+  return c?.customerName ?? '—';
 }
 
 export default function OrderManagement() {
   const { addToast } = useToast();
+  const { hasPermission } = useAuth();
+  const canRead = hasPermission('Orders', 'read');
+  const canUpdateEnquiry = hasPermission('Enquiry', 'update');
+
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(0);
+  const [searchApplied, setSearchApplied] = useState('');
+  const [loading, setLoading] = useState(false);
+
   const [customers, setCustomers] = useState<CustomerMaster[]>([]);
   const [colors, setColors] = useState<ColorMaster[]>([]);
-  const [mlrs, setMlrs] = useState<MlrMaster[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [fabrics, setFabrics] = useState<FabricMaster[]>([]);
   const [processRoutes, setProcessRoutes] = useState<ProcessRoute[]>([]);
   const [finishRoutes, setFinishRoutes] = useState<FinishRoute[]>([]);
-  
-  const [page, setPage] = useState(0);
-  const [totalCount, setTotalCount] = useState(0);
-  const PAGE_SIZE = 8;
+  const [labCardsById, setLabCardsById] = useState<Record<number, LabCard>>({});
 
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [modalMode, setModalMode] = useState<ModalMode>('closed');
-  const [editingOrderId, setEditingOrderId] = useState<number | undefined>();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedColorIds, setSelectedColorIds] = useState<number[]>([]);
-  const { hasPermission } = useAuth();
-  
-  const canCreate = hasPermission('Orders', 'create');
-  const canUpdate = hasPermission('Orders', 'update');
-  const canDelete = hasPermission('Orders', 'delete');
-  const canRead = hasPermission('Orders', 'read');
-  
-  // Quotation Modal Logic
-  const [quoModalOpen, setQuoModalOpen] = useState(false);
-  const [quoCustomerId, setQuoCustomerId] = useState<number | null>(null);
-  const [previewingQuo, setPreviewingQuo] = useState<Order | null>(null);
-  const [quotations, setQuotations] = useState<Order[]>([]);
+  const [previewOrder, setPreviewOrder] = useState<Order | null>(null);
+  const [lotInPending, setLotInPending] = useState<{ enquiryId: number; itemId: number } | null>(
+    null,
+  );
+  const [lotInSaving, setLotInSaving] = useState(false);
 
-  const [form, setForm] = useState<Partial<Order>>({
-    customerId: undefined,
-    orderNo: '',
-    mlrId: undefined,
-    fabricType: '',
-    custDcNo: '',
-    quantity: 0,
-    weight: 0,
-  });
+  const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
+  const [loadingEnquiries, setLoadingEnquiries] = useState(true);
+  const [filterEnquiryId, setFilterEnquiryId] = useState(0);
 
-  const mlrsMatchingColors = useMemo(() => {
-    if (selectedColorIds.length === 0) return [];
-    return mlrs.filter(
-      (m) =>
-        m.colorMasterId != null && selectedColorIds.includes(Number(m.colorMasterId)),
-    );
-  }, [mlrs, selectedColorIds]);
-  
-  useEffect(() => {
-    if (quoCustomerId) {
-      orderService.getAll({
-        where: { customerId: quoCustomerId, orderType: 'QUOTATION' },
-        include: [
-          { relation: 'customer' },
-          { relation: 'mlrMaster', scope: { include: [{ relation: 'colorMaster' }] } }
-        ],
-        order: ['createdAt DESC']
-      }).then(setQuotations).catch(console.error);
-    } else {
-      setQuotations([]);
-    }
-  }, [quoCustomerId]);
-
-  const formatCurrency = (amount?: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-    }).format(amount || 0);
-  };
-
-  const formatDateTime = (dateVal?: string | Date | number) => {
-    if (!dateVal) return '—';
-    
+  const submitLotInward = async (inwardDcNumber: string, inwardWeight: number) => {
+    if (!lotInPending) return;
+    setLotInSaving(true);
     try {
-      const d = new Date(dateVal);
-      if (isNaN(d.getTime())) return '—';
-
-      // FIX: The pg driver reads TIMESTAMP WITHOUT TIMEZONE as local IST time,
-      // subtracting 5:30h when converting to UTC. Add 5:30h to recover real UTC,
-      // then toLocaleString converts real UTC → IST.
-      const corrected = new Date(d.getTime() + (5.5 * 60 * 60 * 1000));
-
-      return corrected.toLocaleString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-        timeZone: 'Asia/Kolkata'
+      await enquiryService.patchItemLotStatus(lotInPending.enquiryId, lotInPending.itemId, {
+        lotStatus: 'Lot In',
+        inwardDcNumber,
+        inwardWeight,
       });
-    } catch (e) {
-      return '—';
+      addToast('success', 'Lot In recorded with inward DC');
+      setLotInPending(null);
+      void fetchOrders();
+    } catch (err: unknown) {
+      addToast('error', getApiErrorMessage(err, 'Failed to save lot inward details'));
+    } finally {
+      setLotInSaving(false);
     }
   };
 
-  const formatDate = (dateStr?: string) => {
-    if (!dateStr) return '—';
-    return new Date(dateStr).toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric'
-    });
-  };
-
-
-  const clearFormFields = () => {
-    setForm({
-      customerId: undefined,
-      orderNo: '',
-      fabricType: '',
-      custDcNo: '',
-      quantity: 0,
-      weight: 0,
-    });
-    setSelectedColorIds([]);
-    setEditingOrderId(undefined);
-  };
-
-  const closeModal = () => {
-    setModalMode('closed');
-    clearFormFields();
-  };
-
-  const getNextOrderNo = () => {
-    if (orders.length === 0) return 'ORD10001';
-
-    const ordNums = orders
-      .map((o) => {
-        const match = o.orderNo?.match(/ORD(\d+)/);
-        return match ? parseInt(match[1], 10) : null;
-      })
-      .filter((n): n is number => n !== null);
-
-    if (ordNums.length === 0) return 'ORD10001';
-
-    const maxNum = Math.max(...ordNums);
-    return `ORD${(maxNum + 1).toString().padStart(5, '0')}`;
-  };
-
-  const getNextDcNo = () => {
-    if (orders.length === 0) return 'DC10001';
-
-    const dcNums = orders
-      .map((o) => {
-        const match = o.custDcNo?.match(/DC(\d+)/);
-        return match ? parseInt(match[1], 10) : null;
-      })
-      .filter((n): n is number => n !== null);
-
-    if (dcNums.length === 0) return 'DC10001';
-
-    const maxNum = Math.max(...dcNums);
-    return `DC${(maxNum + 1).toString().padStart(5, '0')}`;
-  };
-
-  const handleOpenCreateModal = () => {
-    clearFormFields();
-    setForm((prev) => ({
-      ...prev,
-      orderNo: getNextOrderNo(),
-      custDcNo: getNextDcNo(),
-    }));
-    setModalMode('create');
-  };
-
-  const populateFormFromOrder = (order: Order) => {
-    setForm({
-      customerId: order.customerId,
-      orderNo: order.orderNo,
-      fabricType: order.fabricType,
-      custDcNo: order.custDcNo,
-      quantity: numFromApi(order.quantity),
-      weight: numFromApi(order.weight),
-    });
-    setSelectedColorIds(orderColorIds(order));
-  };
-
-  const handleViewOrder = (order: Order) => {
-    populateFormFromOrder(order);
-    setEditingOrderId(undefined);
-    setModalMode('view');
-  };
-
-  const handleEditOrder = (order: Order) => {
-    populateFormFromOrder(order);
-    setEditingOrderId(order.id);
-    setModalMode('edit');
-  };
-
-  const toggleColorSelection = (colorMasterId: number) => {
-    setSelectedColorIds((prev) =>
-      prev.includes(colorMasterId)
-        ? prev.filter((id) => id !== colorMasterId)
-        : [...prev, colorMasterId],
-    );
-  };
-
-  const loadData = () => {
-    Promise.all([
-      customerService.getAll(),
-      colorService.getAll(),
-      mlrService.getAll(),
-      fabricService.getAll(),
-      processRouteService.getAll(),
-      finishRouteService.getAll(),
-    ])
-      .then(([custs, cols, ms, fabs, prs, frs]) => {
-        setCustomers(custs.filter((c) => c.customerId != null));
-        setColors(cols.filter((c) => c.colorMasterId != null));
-        setMlrs(ms);
-        setFabrics(fabs);
-        setProcessRoutes(prs);
-        setFinishRoutes(frs);
-      })
-      .catch((err) => {
-        console.error('Error loading static data:', err);
-        addToast('error', 'Failed to load data from server');
+  const handleLotStatusChange = async (o: Order, newStatus: string) => {
+    if (!o.enquiryId || !o.enquiryItem?.id) return;
+    if (newStatus === 'Lot In') {
+      setLotInPending({ enquiryId: o.enquiryId, itemId: o.enquiryItem.id });
+      return;
+    }
+    try {
+      await enquiryService.patchItemLotStatus(o.enquiryId, o.enquiryItem.id, {
+        lotStatus: newStatus,
       });
+      addToast('success', 'Lot status updated');
+      void fetchOrders();
+    } catch (err: unknown) {
+      addToast('error', getApiErrorMessage(err, 'Failed to update lot status'));
+    }
   };
+
+  useEffect(() => {
+    void enquiryService
+      .getAll({
+        order: ['id DESC'],
+        limit: 200,
+        include: [{ relation: 'items', scope: { include: [{ relation: 'fabric' }] } }],
+      })
+      .then((data) => setEnquiries(Array.isArray(data) ? data : []))
+      .catch(() => addToast('error', 'Failed to load enquiries'))
+      .finally(() => setLoadingEnquiries(false));
+
+    customerService.getAll().then(setCustomers).catch(() => {});
+    colorService.getAll().then(setColors).catch(() => {});
+    processRouteService.getAll().then(setProcessRoutes).catch(() => {});
+    finishRouteService.getAll().then(setFinishRoutes).catch(() => {});
+  }, []);
 
   const fetchOrders = useCallback(async () => {
+    if (!canRead) return;
     setLoading(true);
     try {
-      const whereClause: any = { orderType: { neq: 'QUOTATION' } };
-      
-      if (searchQuery) {
-        whereClause.orderNo = { ilike: `%${searchQuery}%` };
-      }
-
-      const filter = {
-        where: whereClause,
-        limit: PAGE_SIZE,
-        skip: page * PAGE_SIZE,
-        include: [
-          { relation: 'customer' },
-          {
-            relation: 'mlrMaster',
-            scope: { include: [{ relation: 'colorMaster' }] },
-          },
+      const where: Record<string, unknown> = {
+        and: [
+          { orderType: { neq: 'QUOTATION' } },
+          { enquiryItemId: { neq: null } },
         ],
-        order: ['createdAt DESC'],
       };
 
+      if (filterEnquiryId) {
+        (where.and as object[]).push({ enquiryId: filterEnquiryId });
+      }
+
+      if (searchApplied.trim()) {
+        const q = searchApplied.trim();
+        where.and = [
+          ...(where.and as object[]),
+          {
+            or: [
+              { orderNo: { ilike: `%${q}%` } },
+              { custDcNo: { ilike: `%${q}%` } },
+              { purchaseOrderNumber: { ilike: `%${q}%` } },
+              { fabricType: { ilike: `%${q}%` } },
+            ],
+          },
+        ];
+      }
+
       const [data, count] = await Promise.all([
-        orderService.getAll(filter),
-        orderService.count(whereClause),
+        orderService.getAll({
+          where,
+          include: [...ORDER_INCLUDE],
+          order: ['createdAt DESC'],
+          limit: PAGE_SIZE,
+          skip: page * PAGE_SIZE,
+        }),
+        orderService.count(where),
       ]);
+
       setOrders(data);
       setTotalCount(count);
-    } catch (err) {
-      console.error('Error fetching orders:', err);
-      addToast('error', 'Failed to fetch orders');
+
+      const labIds = [...new Set(data.map((o) => o.labCardId).filter(Boolean))] as number[];
+      if (labIds.length) {
+        const cards = await Promise.all(
+          labIds.map((id) => labCardService.getById(id).catch(() => null)),
+        );
+        const map: Record<number, LabCard> = {};
+        cards.forEach((c) => {
+          if (c?.id != null) map[c.id] = c;
+        });
+        setLabCardsById(map);
+      } else {
+        setLabCardsById({});
+      }
+    } catch (err: unknown) {
+      addToast('error', getApiErrorMessage(err, 'Failed to load orders'));
     } finally {
       setLoading(false);
     }
-  }, [page, searchQuery, addToast]);
+  }, [addToast, canRead, page, searchApplied, filterEnquiryId]);
 
   useEffect(() => {
-    loadData();
-  }, []);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchOrders();
-    }, 300);
-    return () => clearTimeout(timer);
+    void fetchOrders();
   }, [fetchOrders]);
 
   useEffect(() => {
     setPage(0);
-  }, [searchQuery]);
+  }, [searchApplied, filterEnquiryId]);
 
-  const validateOrderForm = (): boolean => {
-    if (!form.customerId || !form.quantity || !form.orderNo) {
-      addToast('error', 'Please fill in all required fields');
-      return false;
-    }
-    if (selectedColorIds.length === 0) {
-      addToast('error', 'Select at least one color');
-      return false;
-    }
-    return true;
+  if (!canRead) {
+    return (
+      <div className="page-content center-flex">
+        <ClipboardList size={40} className="text-muted mb-3" />
+        <p>You do not have permission to view orders.</p>
+      </div>
+    );
+  }
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const cellNowrap: CSSProperties = {
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    maxWidth: 220,
+    verticalAlign: 'middle',
   };
-
-  const handleCreateOrder = async () => {
-    if (!validateOrderForm()) return;
-
-    try {
-      setSaving(true);
-      
-      // Destructure to EXPLICITLY remove mlrId if it somehow snuck into form
-      const { mlrId, ...cleanForm } = form as any;
-      
-      await orderService.create({
-        ...cleanForm,
-        colorMasterIds: selectedColorIds,
-      } as Order);
-      addToast('success', 'Order created successfully');
-      closeModal();
-      fetchOrders();
-    } catch (err) {
-      console.error('Error creating order:', err);
-      addToast('error', 'Failed to create order');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSaveEdit = async () => {
-    if (!editingOrderId) return;
-    if (!validateOrderForm()) return;
-
-    try {
-      setSaving(true);
-      await orderService.patch(editingOrderId, {
-        customerId: form.customerId,
-        fabricType: form.fabricType,
-        quantity: form.quantity,
-        weight: form.weight,
-        colorMasterIds: selectedColorIds,
-      });
-      addToast('success', 'Order updated successfully');
-      closeModal();
-      fetchOrders();
-    } catch (err) {
-      console.error('Error updating order:', err);
-      addToast('error', 'Failed to update order');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDeleteOrder = async (id: number) => {
-    if (!window.confirm('Are you sure you want to delete this order?')) return;
-    try {
-      setLoading(true);
-      await orderService.delete(id);
-      addToast('success', 'Order deleted');
-      fetchOrders();
-    } catch (err) {
-      addToast('error', 'Failed to delete order');
-      setLoading(false);
-    }
-  };
-
-  const exportOrderToExcel = (order: Order) =>
-    exportOrderQuotationToExcel(order, customers, colors, addToast);
-
-  const exportOrderToPdf = (order: Order) =>
-    exportOrderQuotationToPdf(order, customers, colors, addToast);
-
-
-  const selectedCustomer = customers.find((c) => c.customerId === form.customerId);
-  const selectedMlr = mlrs.find((m) => m.id === form.mlrId);
-  const isReadOnly = modalMode === 'view';
-
-  const modalTitle =
-    modalMode === 'view'
-      ? 'Order Details'
-      : modalMode === 'edit'
-        ? 'Edit Order'
-        : 'Initialize New Order';
 
   return (
     <>
       <Header
-        breadcrumbs={[{ label: 'Orders' }, { label: 'Order Management', active: true }]}
-        searchPlaceholder="Filter orders..."
-        onSearch={setSearchQuery}
+        breadcrumbs={[{ label: 'Orders', active: true }]}
+        searchPlaceholder="Search order, DC, PO, fabric…"
+        onSearch={(q) => {
+          setSearchApplied(q);
+          setPage(0);
+        }}
         actions={
-          <>
-            <span className="badge badge-processing" style={{ padding: '8px 16px', fontSize: '13px' }}>
-              <ClipboardList size={14} /> {orders.length} Orders
+          <span className="badge badge-processing" style={{ padding: '8px 14px', fontSize: '12px' }}>
+            <ClipboardList size={14} /> {totalCount} orders
             </span>
-            {canCreate && (
-              <button type="button" className="btn btn-primary" onClick={handleOpenCreateModal}>
-                <Plus size={18} /> Create New Order
-              </button>
-            )}
-          </>
         }
       />
-      <div className="page-content">
-        <div className={modalMode !== 'closed' ? "page-grid" : ""} style={modalMode !== 'closed' ? { gridTemplateColumns: '1fr 450px' } : {}}>
+
+      <div className="page-content job-section-erp">
+        <EnquiryLineFilterBar
+          mode="enquiry-only"
+          enquiries={enquiries}
+          loading={loadingEnquiries}
+          selectedEnquiryId={filterEnquiryId}
+          selectedItemId={0}
+          onEnquiryChange={setFilterEnquiryId}
+          onItemChange={() => undefined}
+          onClear={() => setFilterEnquiryId(0)}
+        />
+
           <div className="table-container">
               <div className="table-header">
                 <div>
-                  <h3 style={{ fontSize: '18px', fontWeight: 700, margin: 0 }}>
-                    Active Production Queue
-                  </h3>
+              <h3 style={{ fontSize: '18px', fontWeight: 700, margin: 0 }}>Production orders</h3>
                   <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-                    {searchQuery
-                      ? `Showing ${orders.length} results`
-                      : `Total ${totalCount} orders found`}
+                Select an enquiry to view its orders
                   </span>
                 </div>
               </div>
 
-              {loading && orders.length === 0 ? (
+              {!filterEnquiryId ? (
+                <div className="workflow-info-banner" style={{ margin: 12 }}>
+                  Select an enquiry ID above to load orders for that enquiry.
+                </div>
+              ) : loading && orders.length === 0 ? (
                 <LoadingSpinner />
               ) : (
-                <table className="data-table">
+            <div className="erp-table-shell">
+              <div className="erp-table-scroll">
+              <table
+                className="data-table erp-data-table"
+                style={{
+                  width: '100%',
+                  minWidth: 2280,
+                  marginBottom: 0,
+                  tableLayout: 'fixed',
+                  borderCollapse: 'separate',
+                  borderSpacing: 0,
+                }}
+              >
                   <thead>
                     <tr>
-                      <th>Order No</th>
-                      <th>Type</th>
-                      <th>Customer</th>
-                      <th>Color</th>
-                      <th>Quantity (KG)</th>
-                      <th>Fabric</th>
-                      <th>Actions</th>
+                    <th style={{ width: 100 }}>Order No</th>
+                    <th style={{ width: 118 }}>Enquiry ID</th>
+                    <th style={{ width: 90 }}>DC No</th>
+                    <th style={{ width: 90 }}>PO No</th>
+                    <th style={{ width: 110 }}>Inward DC</th>
+                    <th style={{ width: 200 }}>Company Name</th>
+                    <th style={{ width: 120 }}>Lab Card</th>
+                    <th style={{ width: 130 }}>Lot Status</th>
+                    <th style={{ width: 72 }}>Qty</th>
+                    <th style={{ width: 160 }}>Fabric</th>
+                    <th style={{ width: 140 }}>Color</th>
+                    <th style={{ width: 220 }}>Process Route</th>
+                    <th style={{ width: 200 }}>Finish Route</th>
+                    <th style={{ width: 100 }}>Rate</th>
+                    <th style={{ width: 110 }}>Confirmed Rate</th>
+                    <th style={{ width: 150 }}>Created At</th>
+                    <th style={{ width: 150 }}>Updated At</th>
+                    <th style={{ width: 140 }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {orders.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="empty-state">
-                          <p>
-                            {searchQuery
-                              ? 'No orders match your search.'
-                              : 'No orders found. Create your first order above.'}
-                          </p>
+                      <td colSpan={18} className="empty-state">
+                        <p>No orders yet. Use &quot;Convert to order&quot; on an approved quotation.</p>
                         </td>
                       </tr>
                     ) : (
-                      orders.map((o) => (
-                        <tr key={o.id} className={editingOrderId === o.id || (modalMode === 'view' && form.orderNo === o.orderNo) ? "active-row" : ""}>
-                          <td style={{ fontWeight: 600 }}>
-                            <div style={{ display: 'flex', flexDirection: 'column' }}>
-                              <span>{o.orderNo}</span>
-                              <span style={{ fontSize: '10px', color: 'var(--color-text-muted)', fontWeight: 400 }}>
-                                {formatDateTime(o.createdAt)}
-                              </span>
-                            </div>
+                    orders.map((o) => {
+                      const item = o.enquiryItem;
+                      const labStatus =
+                        o.labCardId != null ? labCardsById[o.labCardId]?.status : null;
+                      const enquiryRef =
+                        o.enquiryId != null
+                          ? `ENQ${10000 + o.enquiryId}-${item?.lineNo ?? '—'}`
+                          : '—';
+
+                      return (
+                        <tr key={o.id}>
+                          <td style={{ ...cellNowrap, fontWeight: 700, color: 'var(--color-primary)' }}>
+                            {o.orderNo}
                           </td>
-                          <td>
-                            <span className={`badge ${o.orderType === 'QUOTATION' ? 'badge-warning' : 'badge-success'}`}>
-                              {o.orderType === 'QUOTATION' ? 'Quotation' : 'Order'}
+                          <td style={{ ...cellNowrap, fontWeight: 700 }}>{enquiryRef}</td>
+                          <td style={cellNowrap}>{o.custDcNo || '—'}</td>
+                          <td style={cellNowrap}>{o.purchaseOrderNumber || '—'}</td>
+                          <td style={{ ...cellNowrap, fontWeight: 600 }}>
+                            {o.inwardDcNumber || '—'}
+                          </td>
+                          <td style={cellNowrap} title={companyNameForOrder(o, customers)}>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                              <Building2 size={14} className="text-slate-400" style={{ flexShrink: 0 }} />
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {companyNameForOrder(o, customers)}
+                              </span>
                             </span>
                           </td>
-                          <td>{o.customer?.customerName}</td>
-                          <td>
-                            <div style={{ fontWeight: 600 }}>
-                              {colorNamesForOrder(o, colors)}
+                          <td style={cellNowrap}>
+                            {labStatus ? (
+                              <span className={`badge ${labCardStatusBadgeClass(labStatus)}`}>
+                                {labStatus}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td
+                            style={{ ...cellNowrap, overflow: 'visible' }}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {o.enquiryId != null && item?.id != null ? (
+                              <Select
+                                value={item.lotStatus || 'Lot Not Received'}
+                                onValueChange={(v) => void handleLotStatusChange(o, v)}
+                                disabled={!canUpdateEnquiry}
+                                className={`lot-status-select ${getLotStatusBadgeClass(item.lotStatus || 'Lot Not Received')}`}
+                                options={LOT_ROW_OPTIONS}
+                              />
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td style={{ ...cellNowrap, textAlign: 'right', fontWeight: 600 }}>
+                            {o.quantity ?? o.weight ?? '—'}
+                          </td>
+                          <td style={cellNowrap} title={item?.fabric?.fabricName ?? o.fabricType ?? undefined}>
+                            {item?.fabric?.fabricName ?? o.fabricType ?? '—'}
+                          </td>
+                          <td style={cellNowrap} title={item?.color?.colorName ?? colorNamesForOrder(o, colors)}>
+                            {item?.color?.colorName ?? colorNamesForOrder(o, colors)}
+                          </td>
+                          <td
+                            style={cellNowrap}
+                            title={routeLine(o.processRouteIds, processRoutes)}
+                          >
+                            {routeLine(o.processRouteIds, processRoutes)}
+                          </td>
+                          <td
+                            style={cellNowrap}
+                            title={routeLine(o.finishRouteIds, finishRoutes)}
+                          >
+                            {routeLine(o.finishRouteIds, finishRoutes)}
+                          </td>
+                          <td style={{ ...cellNowrap, fontWeight: 700 }}>
+                            {formatCurrency(o.calculatedRate ?? o.totalCost)}
+                          </td>
+                          <td style={{ ...cellNowrap, fontWeight: 700, color: 'var(--color-success)' }}>
+                            {formatCurrency(o.confirmedRate ?? o.calculatedRate ?? o.totalCost)}
+                          </td>
+                          <td style={cellNowrap}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <Clock size={14} color="var(--color-primary)" />
+                              {formatDateTime(o.createdAt)}
                             </div>
                           </td>
-                          <td style={{ fontWeight: 700 }}>{numFromApi(o.quantity)} kg</td>
-                          <td>{o.fabricType}</td>
-                          <td>
-                            <div className="action-btns">
-                              {canRead && (
+                          <td style={cellNowrap}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <Clock size={14} color="var(--color-primary)" />
+                              {formatDateTime(o.updatedAt)}
+                            </div>
+                          </td>
+                          <td style={{ ...cellNowrap, overflow: 'visible' }}>
+                            <div className="action-btns" style={{ flexWrap: 'nowrap' }}>
                                 <button
+                                type="button"
                                   className="action-btn"
-                                  style={{ color: 'var(--color-warning)' }}
-                                  title="Customer Quotations"
-                                  onClick={() => {
-                                    setQuoCustomerId(o.customerId);
-                                    setQuoModalOpen(true);
-                                  }}
-                                >
-                                  <Banknote color="#16a34a" size={24} /> 
-                                </button>
-                              )}
-                              {canRead && (
-                                <button
-                                  className="action-btn"
-                                  title="View details"
-                                  onClick={() => handleViewOrder(o)}
+                                title="Preview order"
+                                onClick={() => setPreviewOrder(o)}
                                 >
                                   <Eye size={16} />
                                 </button>
-                              )}
-                              {canUpdate && (
                                 <button
+                                type="button"
                                   className="action-btn"
-                                  title="Edit"
-                                  onClick={() => handleEditOrder(o)}
-                                >
-                                  <Pencil size={16} />
+                                title="Export PDF"
+                                onClick={() =>
+                                  void exportOrderQuotationToPdf(o, customers, colors, addToast)
+                                }
+                              >
+                                <FileText size={16} />
                                 </button>
-                              )}
-                              {canDelete && (
                                 <button
-                                  className="action-btn danger"
-                                  title="Delete"
-                                  onClick={() => o.id && handleDeleteOrder(o.id)}
-                                >
-                                  <Trash2 size={16} />
+                                type="button"
+                                className="action-btn"
+                                title="Export Excel"
+                                onClick={() =>
+                                  void exportOrderQuotationToExcel(o, customers, colors, addToast)
+                                }
+                              >
+                                <FileSpreadsheet size={16} />
                                 </button>
-                              )}
                             </div>
                           </td>
                         </tr>
-                      ))
+                      );
+                    })
                     )}
                   </tbody>
                 </table>
+              </div>
+            </div>
               )}
 
-              {Math.ceil(totalCount / PAGE_SIZE) > 1 && (
+          {totalPages > 1 && (
                 <div className="table-pagination">
                   <span className="table-pagination-info">
-                    Page {page + 1} of {Math.ceil(totalCount / PAGE_SIZE)}
+                Page {page + 1} of {totalPages}
                   </span>
                   <div className="table-pagination-btns">
-                    <button disabled={page === 0} onClick={() => setPage(page - 1)}>
+                <button type="button" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
                       <ChevronLeft size={14} />
                     </button>
-                    <button disabled={page >= Math.ceil(totalCount / PAGE_SIZE) - 1} onClick={() => setPage(page + 1)}>
+                <button
+                  type="button"
+                  disabled={page >= totalPages - 1}
+                  onClick={() => setPage((p) => p + 1)}
+                >
                       <ChevronRight size={14} />
-                    </button>
-                  </div>
-                </div>
-              )}
-          </div>
-          
-          {/* Create/Edit/View Panel */}
-          {modalMode !== 'closed' && (
-            <div className="card" style={{ position: 'sticky', top: '24px', maxHeight: 'calc(100vh - 48px)', overflowY: 'auto', padding: '24px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-                <div>
-                  <h3 style={{ fontSize: '20px', fontWeight: 800 }}>
-                    {modalTitle}
-                  </h3>
-                  <span className="text-muted" style={{ fontSize: '12px' }}>
-                    Production Parameters
-                  </span>
-                </div>
-                <button className="action-btn" onClick={closeModal}><X size={20} /></button>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div className="form-row">
-                  <div className="form-group">
-                    <label className="form-label">Customer</label>
-                    <Select
-                      value={form.customerId ? String(form.customerId) : ""}
-                      onValueChange={(val) => setForm({ ...form, customerId: Number(val) })}
-                      disabled={isReadOnly}
-                      placeholder="Select Customer"
-                      options={customers.map((c) => ({ value: String(c.customerId), label: c.customerName }))}
-                    />
-
-
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Order Number</label>
-                    <input
-                      className="form-input"
-                      placeholder="ORD10001"
-                      value={form.orderNo}
-                      readOnly
-                      title="Auto-generated"
-                      style={{ backgroundColor: '#f8fafc', cursor: 'not-allowed' }}
-                    />
-                  </div>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Colors (select one or more)</label>
-                  <div
-                    style={{
-                      border: '1px solid var(--color-border)',
-                      borderRadius: '8px',
-                      padding: '10px 12px',
-                      maxHeight: '160px',
-                      overflowY: 'auto',
-                      background: 'var(--color-bg-white)',
-                    }}
-                  >
-                    {colors.length === 0 ? (
-                      <span style={{ color: 'var(--color-text-muted)', fontSize: '13px' }}>
-                        No colors loaded
-                      </span>
-                    ) : (
-                      colors.map((c) => (
-                        <label
-                          key={c.colorMasterId}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            padding: '6px 0',
-                            cursor: isReadOnly ? 'default' : 'pointer',
-                            fontSize: '14px',
-                          }}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={
-                              c.colorMasterId != null &&
-                              selectedColorIds.includes(Number(c.colorMasterId))
-                            }
-                            onChange={() =>
-                              c.colorMasterId != null &&
-                              toggleColorSelection(Number(c.colorMasterId))
-                            }
-                            disabled={isReadOnly}
-                          />
-                          <span>{c.colorName}</span>
-                        </label>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                <div className="form-row">
-                  <div className="form-group">
-                    <label className="form-label">Order Qty</label>
-                    <div style={{ display: 'flex', alignItems: 'center' }}>
-                      <input
-                        className="form-input"
-                        type="number"
-                        placeholder="0.00"
-                        style={{ borderRadius: '8px 0 0 8px' }}
-                        value={form.quantity || ''}
-                        onChange={(e) =>
-                          setForm({ ...form, quantity: Number(e.target.value) })
-                        }
-                        disabled={isReadOnly}
-                      />
-                      <span style={{ padding: '10px', background: 'var(--color-border)', borderRadius: '0 8px 8px 0', fontSize: '13px', fontWeight: 600, color: 'var(--color-text-muted)' }}>
-                        KG
-                      </span>
-                    </div>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Loading Wt</label>
-                    <div style={{ display: 'flex', alignItems: 'center' }}>
-                      <input
-                        className="form-input"
-                        type="number"
-                        placeholder="0.00"
-                        style={{ borderRadius: '8px 0 0 8px' }}
-                        value={form.weight || ''}
-                        onChange={(e) =>
-                          setForm({ ...form, weight: Number(e.target.value) })
-                        }
-                        disabled={isReadOnly}
-                      />
-                      <span style={{ padding: '10px', background: 'var(--color-border)', borderRadius: '0 8px 8px 0', fontSize: '13px', fontWeight: 600, color: 'var(--color-text-muted)' }}>
-                        KG
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="form-row">
-                  <div className="form-group">
-                    <label className="form-label">Fabric Type</label>
-                    <Select
-                      value={form.fabricType || ""}
-                      onValueChange={(val) => setForm({ ...form, fabricType: String(val) })}
-
-                      disabled={isReadOnly}
-                      placeholder="Select Fabric"
-                      options={fabrics.map((f) => ({ value: f.fabricName, label: f.fabricName }))}
-                    />
-
-
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Customer DC No.</label>
-                    <input
-                      className="form-input"
-                      placeholder="DC10001"
-                      value={form.custDcNo}
-                      readOnly
-                      title="Auto-generated"
-                      style={{ backgroundColor: '#f8fafc', cursor: 'not-allowed' }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Summary Preview built right into the side panel */}
-              <div className="rc-cost-summary" style={{ marginTop: '24px', background: 'var(--color-bg-white)', border: '1px solid var(--color-border)' }}>
-                <div className="rc-cost-header">
-                  <h3 style={{ fontSize: '14px', fontWeight: 700 }}>Summary Preview</h3>
-                </div>
-                <div className="rc-cost-body" style={{ fontSize: '13px' }}>
-                  <div className="rc-cost-row">
-                    <span className="rc-cost-label">Customer</span>
-                    <strong>{selectedCustomer?.customerName || '—'}</strong>
-                  </div>
-                  <div className="rc-cost-row">
-                    <span className="rc-cost-label">Order No</span>
-                    <strong>{form.orderNo || '—'}</strong>
-                  </div>
-                  <div className="rc-cost-row">
-                    <span className="rc-cost-label">Fabric</span>
-                    <strong>{form.fabricType || '—'}</strong>
-                  </div>
-                  <div className="rc-cost-row">
-                    <span className="rc-cost-label">Colors</span>
-                    <div style={{ textAlign: 'right' }}>
-                      <strong>
-                        {selectedColorIds.length
-                          ? selectedColorIds
-                              .map((id) => colors.find((c) => c.colorMasterId === id)?.colorName)
-                              .filter(Boolean)
-                              .join(', ')
-                          : '—'}
-                      </strong>
-                    </div>
-                  </div>
-                  <div className="rc-cost-row">
-                    <span className="rc-cost-label">DC No</span>
-                    <strong>{form.custDcNo || '—'}</strong>
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '12px', marginTop: '32px', paddingTop: '24px', borderTop: '1px solid #e2e8f0' }}>
-                <button className="btn btn-secondary btn-full" onClick={closeModal}>
-                  {modalMode === 'view' ? 'Close' : 'Cancel'}
                 </button>
-                {modalMode === 'create' && (
-                  <button className="btn btn-primary btn-full" onClick={handleCreateOrder} disabled={saving}>
-                    Confirm Order
-                  </button>
-                )}
-                {modalMode === 'edit' && (
-                  <button className="btn btn-primary btn-full" onClick={handleSaveEdit} disabled={saving}>
-                    Save Changes
-                  </button>
-                )}
               </div>
             </div>
           )}
         </div>
       </div>
 
-
-      
-      {/* Customer Quotation Modal */}
-      <Modal
-        isOpen={quoModalOpen}
-        onClose={() => {
-          setQuoModalOpen(false);
-          setQuoCustomerId(null);
-        }}
-        title={`Quotations: ${customers.find(c => c.customerId === quoCustomerId)?.customerName || 'Customer'}`}
-        width="800px"
-      >
-        <div className="table-container" style={{ maxHeight: '450px', overflowY: 'auto' }}>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Quo No</th>
-                <th>Date</th>
-                <th>RC No</th>
-                <th>Colors</th>
-                <th>Quoted Price</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {quotations.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="empty-state">No quotations found.</td>
-                </tr>
-              ) : (
-                quotations.map((q) => (
-                  <tr key={q.id}>
-                    <td style={{ fontWeight: 700, color: 'var(--color-primary)' }}>{q.orderNo || '—'}</td>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <Clock size={14} color="var(--color-primary)" />
-                        {formatDate(q.createdAt)}
-                      </div>
-                    </td>
-                    <td style={{ fontWeight: 600 }}>{q.mlrMaster?.mlrCode || 'RC-??'}</td>
-                    <td>{colorNamesForOrder(q, colors)}</td>
-                    <td style={{ fontWeight: 800, color: 'var(--color-success)' }}>
-                      {formatCurrency(q.totalCost)}
-                    </td>
-                    <td>
-                      <div className="action-btns">
-                        <button
-                          className="action-btn"
-                          title="Preview Recipe"
-                          onClick={() => setPreviewingQuo(q)}
-                        >
-                          <Eye size={16} />
-                        </button>
-
-                        <button
-                          className="action-btn danger"
-                          onClick={() => q.id && handleDeleteOrder(q.id)}
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Modal>
+      <LotInwardModal
+        open={!!lotInPending}
+        onClose={() => setLotInPending(null)}
+        onSubmit={(dc, wt) => void submitLotInward(dc, wt)}
+        saving={lotInSaving}
+      />
 
       <QuotationRecipePreviewModal
-        order={previewingQuo}
-        onClose={() => setPreviewingQuo(null)}
+        order={previewOrder}
+        onClose={() => setPreviewOrder(null)}
         customers={customers}
         colors={colors}
         processRoutes={processRoutes}

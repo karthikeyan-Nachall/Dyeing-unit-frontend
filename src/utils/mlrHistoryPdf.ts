@@ -5,6 +5,7 @@ import {
   lineAmountFromRecipeItem,
   chemicalDyeTotalsFromRecipe,
 } from './quotationRecipeTotals';
+import { drawCompanyPdfHeader, getCompanyBranding } from './companyBranding';
 
 export type QuotationExportToast = (type: 'success' | 'error', message: string) => void;
 
@@ -57,7 +58,7 @@ export function buildMlrHistoryPdfStages(row: MlrRecipeHistory): {
 
 export function exportMlrHistoryRowToPdf(row: MlrRecipeHistory, addToast: QuotationExportToast): void {
   const { computedStages, totalChemicalCost, totalDyeCost, grandTotal } = buildMlrHistoryPdfStages(row);
-  exportMlrHistoryToPdf(row, computedStages, { totalChemicalCost, totalDyeCost, grandTotal }, addToast);
+  void exportMlrHistoryToPdf(row, computedStages, { totalChemicalCost, totalDyeCost, grandTotal }, addToast);
 }
 
 function formatExportNumber(num: number): string {
@@ -87,36 +88,24 @@ function formatDateDisplay(dateStr?: string): string {
 }
 
 /** PDF export for MLR / master recipe history (same layout engine as order quotation recipe exports). */
-export function exportMlrHistoryToPdf(
+export async function exportMlrHistoryToPdf(
   row: MlrRecipeHistory,
   computedStages: MlrHistoryPdfStage[],
   totals: { totalChemicalCost: number; totalDyeCost: number; grandTotal: number },
   addToast: QuotationExportToast,
-): void {
+): Promise<void> {
   try {
     const doc = new jsPDF();
-    const pageWidth = doc.internal.pageSize.width;
-
-    doc.setFontSize(16);
-    doc.setFont('helvetica', 'bold');
-    doc.text('Ganapathy Process', pageWidth / 2, 15, { align: 'center' });
-
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.text('123 Industrial Area, Tirupur - 641652', pageWidth / 2, 21, { align: 'center' });
-    doc.text('Email: contact@Ganapathyprocess.com', pageWidth / 2, 26, { align: 'center' });
-
-    doc.setDrawColor(200, 200, 200);
-    doc.setLineWidth(0.5);
-    doc.line(14, 30, pageWidth - 14, 30);
+    const branding = getCompanyBranding();
+    const headerEndY = await drawCompanyPdfHeader(doc, branding);
 
     doc.setFontSize(12);
     doc.setFont('helvetica', 'bold');
-    doc.text('Master Recipe (MLR) Record', 14, 38);
+    doc.text('Master Recipe (MLR) Record', 14, headerEndY + 2);
 
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
-    let y = 45;
+    let y = headerEndY + 9;
     doc.text(`Company: ${row.companyName || '—'}`, 14, y);
     y += 5;
     doc.text(`Fabric: ${row.fabricName || '—'}`, 14, y);

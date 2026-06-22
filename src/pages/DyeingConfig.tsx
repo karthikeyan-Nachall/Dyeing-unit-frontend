@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react"
+import { useNavigate } from "react-router-dom"
 import { Plus, Trash2, Loader2, MessageSquare, Send, Calendar, PieChart, Edit } from "lucide-react"
 import {
   fetchAllConfig,
@@ -18,6 +19,7 @@ import { Select } from "@/components/ui/select";
 
 
 export function Config() {
+  const navigate = useNavigate()
   const [config, setConfig] = useState<Record<string, ConfigOption[]>>({})
   const [loading, setLoading] = useState(true)
   const [sendingReport, setSendingReport] = useState(false)
@@ -201,7 +203,10 @@ export function Config() {
   return (
     <div className="w-full pb-10">
       <Header
-        breadcrumbs={[{ label: 'Dyeing' }, { label: 'Configuration', active: true }]}
+        breadcrumbs={[
+          { label: 'Settings', onClick: () => navigate('/settings') },
+          { label: 'Configuration', active: true },
+        ]}
         showSearch={false}
       />
       <div className="page-content">

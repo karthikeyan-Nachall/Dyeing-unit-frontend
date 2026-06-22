@@ -51,7 +51,7 @@ import StatCard from "@/components/StatCard"
 import LoadingSpinner from "@/components/LoadingSpinner"
 import Header from "@/components/Header"
 import DyeingDashboardChartAssistant from "@/components/dashboard/DyeingDashboardChartAssistant"
-import { enquiryService } from "@/services/api"
+import { enquiryService, labCardService } from "@/services/api"
 
 // Color palette for charts
 const getPieColorForIndex = (index: number): string => {
@@ -112,7 +112,8 @@ export function Dashboard() {
     proceeding: 0,
     pending: 0,
     onHold: 0,
-    cancelled: 0
+    cancelled: 0,
+    labCardSelected: 0,
   })
 
   const [yesterdayData, setYesterdayData] = useState<any>(null)
@@ -243,13 +244,17 @@ export function Dashboard() {
 
   const loadEnquiryStats = async () => {
     try {
-      const { counts } = await enquiryService.getItemStatusCounts()
+      const [{ counts }, labSelected] = await Promise.all([
+        enquiryService.getItemStatusCounts(),
+        labCardService.count({ status: 'Selected' }),
+      ])
       const n = (code: number) => Number(counts[String(code)] ?? 0)
       setEnquiryStats({
         proceeding: n(0),
         pending: n(1),
         onHold: n(2),
         cancelled: n(3) + n(4),
+        labCardSelected: labSelected,
       })
     } catch (err) {
       console.error('Failed to load enquiry stats:', err)
@@ -371,7 +376,6 @@ export function Dashboard() {
   return (
     <div className="w-full pb-6">
       <Header
-        title="Ganapathy Process"
         breadcrumbs={[{ label: 'Dyeing' }, { label: 'Dashboard', active: true }]}
         showSearch={false}
         actions={
@@ -474,6 +478,11 @@ export function Dashboard() {
               label="In rate calculation"
               value={enquiryStats.cancelled}
               icon={<FlaskConical size={24} className="text-indigo-500" />}
+            />
+            <StatCard
+              label="Lab cards selected"
+              value={enquiryStats.labCardSelected}
+              icon={<CheckCircle size={24} className="text-green-600" />}
             />
           </div>
 

@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useToast } from '../components/Toast';
@@ -10,6 +11,7 @@ import { useAuth } from '../contexts/AuthContext';
 const lightColors = ['#fbc02d', '#f57f17', '#e65100', '#7b1fa2', '#1565c0', '#2e7d32', '#c62828'];
 
 export default function LightSourceMaster() {
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const [lightSources, setLightSources] = useState<LightSourceType[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -129,7 +131,10 @@ export default function LightSourceMaster() {
   return (
     <>
       <Header
-        breadcrumbs={[{ label: 'Master' }, { label: 'Light Source Master', active: true }]}
+        breadcrumbs={[
+          { label: 'Settings', onClick: () => navigate('/settings') },
+          { label: 'Light Source Master', active: true },
+        ]}
         searchPlaceholder="Filter light sources..."
         onSearch={setSearchQuery}
         actions={
@@ -175,9 +180,11 @@ export default function LightSourceMaster() {
                   <tr><td colSpan={4} className="empty-state"><p>{searchQuery ? 'No light sources match your search.' : 'No light sources found. Add your first light source.'}</p></td></tr>
                 ) : lightSources.map((ls, i) => (
                   <tr key={ls.lightSourceId} className={editing?.lightSourceId === ls.lightSourceId ? "active-row" : ""}>
-                    <td style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: lightColors[i % lightColors.length], flexShrink: 0 }} />
-                      <span style={{ fontWeight: 600 }}>{ls.lightSourceName}</span>
+                    <td className="master-name-cell">
+                      <span className="master-name-inner">
+                        <span className="master-name-dot" style={{ background: lightColors[i % lightColors.length] }} />
+                        <span style={{ fontWeight: 600 }}>{ls.lightSourceName}</span>
+                      </span>
                     </td>
                     <td>{ls.description || '-'}</td>
                     <td>

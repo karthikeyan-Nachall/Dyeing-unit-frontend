@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import StatCard from '../components/StatCard';
 import LoadingSpinner from '../components/LoadingSpinner';
@@ -20,6 +21,7 @@ const categoryColors: Record<string, string> = {
 };
 
 export default function ColorMaster() {
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const [colors, setColors] = useState<ColorType[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -139,7 +141,10 @@ export default function ColorMaster() {
   return (
     <>
       <Header
-        breadcrumbs={[{ label: 'Master' }, { label: 'Color Master', active: true }]}
+        breadcrumbs={[
+          { label: 'Settings', onClick: () => navigate('/settings') },
+          { label: 'Color Master', active: true },
+        ]}
         searchPlaceholder="Filter colors..."
         onSearch={setSearchQuery}
         actions={

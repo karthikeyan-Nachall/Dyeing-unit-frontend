@@ -3,7 +3,7 @@
  * Separated from Rate Calculator — MLR/chemical usage lives only on /rate-calculator.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Header from '../components/Header';
 import LoadingSpinner from '../components/LoadingSpinner';
 import RecipeEditor from '../components/RecipeEditor';
@@ -37,7 +37,7 @@ import type {
   ChemicalMaster,
   DyeMaster,
 } from '../types/types';
-import { formatCurrency } from '../utils/utils';
+import { formatCurrency, getApiErrorMessage } from '../utils/utils';
 import type { StageData as EditorStageData } from '../components/RecipeEditor';
 import {
   buildStagesFromChemicalUsages,
@@ -52,6 +52,7 @@ import {
   Layers,
   Save,
   Users,
+  ArrowRightCircle,
 } from 'lucide-react';
 
 const ORDER_INCLUDE = [
@@ -103,16 +104,38 @@ function buildRouteRateInitial(
 
 
 
-export default function QuotationWorkflow() {
+export default function QuotationWorkflow({
+  embedded = false,
+  onGoToConvertOrder,
+  enquiryId: enquiryIdProp,
+  enquiryItemId: enquiryItemIdProp,
+  quotationOrderId: quotationOrderIdProp,
+  forceNewVersionOnSave = false,
+  onSaved,
+}: {
+  embedded?: boolean;
+  onGoToConvertOrder?: () => void;
+  enquiryId?: number;
+  enquiryItemId?: number;
+  quotationOrderId?: number;
+  forceNewVersionOnSave?: boolean;
+  onSaved?: () => void;
+} = {}) {
   const { addToast } = useToast();
   const { hasPermission } = useAuth();
   const canRead = hasPermission('Orders', 'read');
   const canUpdateOrders = hasPermission('Orders', 'update');
 
   const [searchParams] = useSearchParams();
-  const enquiryIdParam = searchParams.get('enquiryId');
-  const enquiryItemIdParam = searchParams.get('enquiryItemId');
-  const quotationOrderIdParam = searchParams.get('quotationOrderId');
+  const navigate = useNavigate();
+  const enquiryIdParam =
+    enquiryIdProp != null ? String(enquiryIdProp) : searchParams.get('enquiryId');
+  const enquiryItemIdParam =
+    enquiryItemIdProp != null ? String(enquiryItemIdProp) : searchParams.get('enquiryItemId');
+  const quotationOrderIdParam =
+    quotationOrderIdProp != null
+      ? String(quotationOrderIdProp)
+      : searchParams.get('quotationOrderId');
 
   const [customers, setCustomers] = useState<CustomerMaster[]>([]);
   const [colors, setColors] = useState<ColorMaster[]>([]);
@@ -147,6 +170,7 @@ export default function QuotationWorkflow() {
 
   const [workflowQuotationOrderId, setWorkflowQuotationOrderId] = useState<number | null>(null);
   const [confirmedRateWorkflow, setConfirmedRateWorkflow] = useState('');
+  const [linkedLabCardId, setLinkedLabCardId] = useState<number | null>(null);
   const [recipeQuotationPreview, setRecipeQuotationPreview] = useState<Order | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -438,6 +462,7 @@ export default function QuotationWorkflow() {
 
           const conf = activeOrder.confirmedRate ?? activeOrder.calculatedRate ?? activeOrder.totalCost;
           setConfirmedRateWorkflow(conf != null ? String(conf) : '');
+          setLinkedLabCardId(activeOrder.labCardId ?? null);
           setRouteConfirmedByKey(
             buildRouteRateInitial(
               procOrd,
@@ -592,6 +617,7 @@ export default function QuotationWorkflow() {
         processRouteIds: routeIds.process.length ? routeIds.process : undefined,
         finishRouteIds: routeIds.finish.length ? routeIds.finish : undefined,
         quotationRouteConfirmedRates: qRates,
+        labCardId: linkedLabCardId ?? undefined,
       };
 
       let orderId: number;
@@ -607,6 +633,7 @@ export default function QuotationWorkflow() {
           colorMasterIds: selectedColorId ? [selectedColorId] : [],
           processRouteIds: routeIds.process.length ? routeIds.process : undefined,
           finishRouteIds: routeIds.finish.length ? routeIds.finish : undefined,
+          forceNewVersion: forceNewVersionOnSave || undefined,
         });
         orderId = updated.id!;
         if (updated.id !== workflowQuotationOrderId) {
@@ -621,9 +648,11 @@ export default function QuotationWorkflow() {
 
       const full = await orderService.getById(orderId, { include: [...ORDER_INCLUDE] });
       setRecipeQuotationPreview(full);
+      setEnquiryItemStatus((prev) => (prev != null && prev >= 6 ? prev : 6));
       addToast('success', 'Quotation saved');
+      onSaved?.();
     } catch (e: unknown) {
-      addToast('error', e instanceof Error ? e.message : 'Failed to save quotation');
+      addToast('error', getApiErrorMessage(e, 'Failed to save quotation'));
     } finally {
       setSaving(false);
     }
@@ -640,6 +669,7 @@ export default function QuotationWorkflow() {
 
   return (
     <>
+      {!embedded ? (
       <Header
         breadcrumbs={[
           { label: 'Orders' },
@@ -648,11 +678,14 @@ export default function QuotationWorkflow() {
         ]}
         showSearch={false}
       />
-      <div className="page-content">
+      ) : null}
+      <div className={embedded ? 'workflow-embedded-module' : 'page-content'}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+          {!embedded ? (
           <Link to="/quotation-queue" className="btn btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             <ArrowLeft size={16} /> Back to queue
           </Link>
+          ) : null}
           {queueCompanyLabel && (
             <div
               style={{
@@ -939,7 +972,7 @@ export default function QuotationWorkflow() {
                   ) : (
                     <div className="form-group" style={{ marginBottom: 0 }}>
                       <label className="form-label" style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', color: '#64748b' }}>
-                        Confirmed rate
+                        Confirmed rate {linkedLabCardId ? '(from selected lab card)' : ''}
                       </label>
                       <input
                         className="form-input"
@@ -947,12 +980,24 @@ export default function QuotationWorkflow() {
                         step="0.01"
                         value={confirmedRateWorkflow}
                         onChange={(e) => setConfirmedRateWorkflow(e.target.value)}
-                        disabled={!canUpdateOrders || enquiryItemStatus === 6 || enquiryItemStatus === 7}
+                        disabled={
+                          !canUpdateOrders ||
+                          enquiryItemStatus === 6 ||
+                          enquiryItemStatus === 7 ||
+                          !!linkedLabCardId
+                        }
+                        readOnly={!!linkedLabCardId}
                       />
                     </div>
                   )}
                 </div>
               </div>
+
+              {linkedLabCardId ? (
+                <p style={{ fontSize: 12, color: '#64748b', margin: '8px 0 0' }}>
+                  Rates are auto-filled from the selected lab card&apos;s rate calculation.
+                </p>
+              ) : null}
 
               {canUpdateOrders && enquiryItemStatus !== 6 && enquiryItemStatus !== 7 && (
                 <button
@@ -965,6 +1010,26 @@ export default function QuotationWorkflow() {
                   <Save size={16} /> {saving ? 'Saving…' : 'Save quotation'}
                 </button>
               )}
+
+              {workflowQuotationOrderId && canUpdateOrders ? (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-full"
+                  onClick={() => {
+                    if (embedded && onGoToConvertOrder) {
+                      onGoToConvertOrder();
+                      return;
+                    }
+                    if (enquiryIdParam && enquiryItemIdParam) {
+                      navigate(
+                        `/enquiry/${enquiryIdParam}/items/${enquiryItemIdParam}?stage=convert-order`,
+                      );
+                    }
+                  }}
+                >
+                  <ArrowRightCircle size={16} /> Convert to order
+                </button>
+              ) : null}
             </div>
           </div>
         )}

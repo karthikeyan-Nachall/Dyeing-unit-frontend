@@ -28,6 +28,21 @@ export interface FabricMaster {
   updatedAt?: string;
 }
 
+/* ───────────────────────── Machine Master ───────────────────────── */
+export interface MachineMaster {
+  machineMasterId?: number;
+  machineCode?: string;
+  machineName: string;
+  minCapacity?: number;
+  maxCapacity?: number;
+  fabricType?: string;
+  handledBy?: number;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  handler?: { id?: number; username?: string };
+}
+
 /* ───────────────────────── Light Source Master ───────────────────────── */
 export interface LightSourceMaster {
   lightSourceId?: number;
@@ -205,6 +220,10 @@ export interface Order {
     confirmedRate?: number | null;
   }>;
   quotationUpdatedBy?: number;
+  purchaseOrderNumber?: string;
+  inwardDcNumber?: string;
+  inwardWeight?: number;
+  labCardId?: number;
 
   // Relations
   customer?: CustomerMaster;
@@ -275,6 +294,9 @@ export interface EnquiryItem {
   pantoneCode?: string;
   weight?: number;
   lotStatus?: string;
+  selectedLabCardId?: number;
+  /** Populated from lab card status API for list displays */
+  labCardStatus?: string | null;
   assignedTo?: number;
   createdAt?: string;
   updatedAt?: string;
@@ -380,6 +402,7 @@ export interface RateCalculatorQueueRow {
   assigneeName: string | null;
   rowUpdatedAt: string | null;
   rowCreatedAt: string | null;
+  labCardStatus?: string | null;
 }
 
 export interface RateCalculatorQueueListPayload {
@@ -400,6 +423,14 @@ export interface QuotationQueueRow {
   colorName: string | null;
   quotationOrderId: number | null;
   quotationOrderNo: string | null;
+  purchaseOrderNumber?: string | null;
+  productionOrderId?: number | null;
+  productionOrderNo?: string | null;
+  custDcNo?: string | null;
+  inwardDcNumber?: string | null;
+  inwardWeight?: number | null;
+  usedLot?: number | null;
+  remainingLot?: number | null;
   calculatedRate: number | null;
   confirmedRate: number | null;
   quotationVersion: number | null;
@@ -407,6 +438,7 @@ export interface QuotationQueueRow {
   finishRouteIds?: number[];
   lineCreatedAt?: string | null;
   lineUpdatedAt?: string | null;
+  labCardStatus?: string | null;
 }
 
 export interface QuotationQueueListPayload {
@@ -496,12 +528,14 @@ export interface Lot {
   enquiryItemId?: number;
   customerId?: number;
   quotationId?: number;
+  productionOrderId?: number;
   mlrId?: number;
   lotStatus: string;
   lotFrom: string;
   remarks?: string;
   inwardDcNumber?: string;
   inwardWeight?: number;
+  usedLot?: number;
   handledBy?: string;
   assignedTo?: number;
   createdBy?: number;
@@ -540,9 +574,15 @@ export interface Batch {
   id?: number;
   batchId: string;
   enquiryItemId: number;
+  enquiryId?: number;
   quantity: number;
   status?: string;
   remarks?: string;
+  machineMasterId?: number;
+  deliveryChallanNo?: string;
+  orderId?: number;
+  lotId?: number;
+  inwardDcNumber?: string;
   createdAt?: string;
   updatedAt?: string;
 
@@ -603,4 +643,75 @@ export interface BatchDetailedResponse extends Batch {
   lotDetails?: Lot;
   processRoutesData?: ProcessRoute[];
   finishRoutesData?: FinishRoute[];
+  machineMaster?: MachineMaster;
+  productionOrder?: Order;
 }
+
+/* ───────────────────────── Lab Card ───────────────────────── */
+export type LabCardStatus =
+  | 'Draft'
+  | 'Under Review'
+  | 'Selected'
+  | 'Rejected'
+  | 'Hold';
+
+export interface LabCard {
+  id?: number;
+  labCardNo: string;
+  enquiryId: number;
+  enquiryItemId: number;
+  enquirySubRef: string;
+  mlrId?: number;
+  mlrCode?: string;
+  customerName?: string;
+  customerAddress?: string;
+  poNo?: string;
+  dcNo?: string;
+  dcDate?: string;
+  fabric?: string;
+  color?: string;
+  sampleImageUrl?: string;
+  observation?: string;
+  approvedBy?: string;
+  approvalDate?: string;
+  selectedBy?: string;
+  selectedAt?: string;
+  signatureImageUrl?: string;
+  status?: LabCardStatus;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export const LAB_CARD_STATUS_OPTIONS: LabCardStatus[] = [
+  'Draft',
+  'Under Review',
+  'Selected',
+  'Rejected',
+  'Hold',
+];
+
+export const LAB_CARD_LOCK_MESSAGE =
+  'This Enquiry Sub ID has an approved Lab Card and is locked for further Rate Calculations.';
+
+export function labCardStatusBadgeClass(status?: string | null): string {
+  switch (status) {
+    case 'Selected':
+      return 'badge-success';
+    case 'Under Review':
+      return 'badge-warning';
+    case 'Rejected':
+      return 'badge-error';
+    case 'Hold':
+      return 'badge-pending';
+    case 'Draft':
+    default:
+      return 'badge-info';
+  }
+}
+
+export const LAB_CARD_APPROVED_BY_OPTIONS = [
+  'Admin',
+  'Lab Manager',
+  'Production Manager',
+] as const;
+

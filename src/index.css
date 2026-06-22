@@ -1113,6 +1113,69 @@ img {
 .data-table {
   width: 100%;
   border-collapse: collapse;
+  table-layout: fixed;
+}
+
+/* Excel-style tables app-wide (exclude editable spreadsheet grids) */
+.data-table:not(.spreadsheet-table),
+.erp-data-table,
+.wf-xls-table {
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.data-table:not(.spreadsheet-table) thead th,
+.erp-data-table thead th,
+.wf-xls-table thead th {
+  background: #e2e8f0;
+  border: 1px solid #94a3b8;
+  padding: 5px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #334155;
+  text-align: left;
+  white-space: nowrap;
+  height: auto;
+  line-height: 1.3;
+}
+
+.data-table:not(.spreadsheet-table) tbody td,
+.erp-data-table tbody td,
+.wf-xls-table tbody td {
+  border: 1px solid #cbd5e1;
+  padding: 4px 8px;
+  height: auto;
+  font-size: 12px;
+  color: var(--color-text-primary);
+  vertical-align: middle;
+  line-height: 1.35;
+}
+
+.data-table:not(.spreadsheet-table) tbody tr,
+.erp-data-table tbody tr,
+.wf-xls-table tbody tr {
+  height: auto;
+  transition: background 0.1s ease;
+}
+
+.data-table:not(.spreadsheet-table) tbody tr:nth-child(even) td,
+.erp-data-table tbody tr:nth-child(even) td,
+.wf-xls-table tbody tr:nth-child(even) td {
+  background: #f8fafc;
+}
+
+.data-table:not(.spreadsheet-table) tbody tr:hover td,
+.erp-data-table tbody tr:hover td,
+.wf-xls-table tbody tr:hover td {
+  background: #eff6ff;
+}
+
+.data-table:not(.spreadsheet-table) tbody tr.active-row td,
+.erp-data-table tbody tr.active-row td,
+.wf-xls-table tbody tr.active-row td {
+  background: #dbeafe;
 }
 
 .data-table thead th,
@@ -1127,26 +1190,23 @@ img {
 }
 
 .data-table thead th {
-  padding: 8px 12px;
+  padding: 5px 8px;
   font-weight: var(--font-bold);
   white-space: nowrap;
-  height: 50px;
+  height: auto;
 }
 
 .data-table tbody td {
-  padding: 0 8px;
-  /* Vertical padding handled by row height */
-  height: 50px;
-  /* Standardized height for both static and editing rows */
+  padding: 4px 8px;
+  height: auto;
   font-size: var(--font-size-sm);
   color: var(--color-text-primary);
-  border: 1px solid #e2e8f0;
+  border: 1px solid #cbd5e1;
   vertical-align: middle;
 }
 
 .data-table tbody tr {
-  height: 50px;
-  /* Ensure absolute row consistency */
+  height: auto;
   transition: background var(--transition-fast);
 }
 
@@ -4420,17 +4480,18 @@ img {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-sm);
-  padding: var(--space-md) var(--space-xl);
+  gap: 6px;
+  padding: 6px 12px;
   font-family: var(--font-family);
-  font-size: var(--font-size-base);
-  font-weight: var(--font-semibold);
-  border-radius: var(--radius-md);
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
   border: 1px solid transparent;
   cursor: pointer;
   transition: transform var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), filter var(--transition-fast);
   white-space: nowrap;
   text-decoration: none;
+  line-height: 1.2;
 }
 
 .btn:disabled {
@@ -4439,8 +4500,25 @@ img {
 }
 
 .btn svg {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
+}
+
+.btn-sm {
+  padding: 4px 10px;
+  font-size: 11px;
+  border-radius: 5px;
+  gap: 4px;
+}
+
+.btn-sm svg {
+  width: 13px;
+  height: 13px;
+}
+
+.btn-md {
+  padding: 6px 14px;
+  font-size: 12px;
 }
 
 .btn-primary {
@@ -5750,17 +5828,18 @@ input[type='date'].form-input:focus,
 }
 
 .action-btn {
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-white);
-  border-radius: var(--radius-sm);
+  width: 26px;
+  height: 26px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  border-radius: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   color: var(--color-text-secondary);
   transition: all var(--transition-fast);
+  padding: 0;
 }
 
 .action-btn:hover {
@@ -5776,8 +5855,8 @@ input[type='date'].form-input:focus,
 }
 
 .action-btn svg {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
 }
 
 /* Live badge */
@@ -7600,4 +7679,1000 @@ select.excel-cell-input {
   --color-text-secondary: #93e4c1;
   --color-text-muted: #3baea0;
   --color-text-white: #ffffff;
+}
+
+/* ── Workflow pipeline UI ── */
+.workflow-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.workflow-page__title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.workflow-page__title-row h2 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.workflow-page__title-row p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.workflow-clickable-row {
+  cursor: pointer;
+}
+
+.workflow-clickable-row:hover td {
+  background: #f8fafc;
+}
+
+.workflow-pipeline-header {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 16px 20px;
+}
+
+.workflow-pipeline-header__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px 20px;
+}
+
+.workflow-pipeline-header__label {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.workflow-pipeline-header__bar {
+  margin-top: 14px;
+  height: 8px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.workflow-pipeline-header__bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #2563eb, #059669);
+  border-radius: 999px;
+}
+
+.workflow-customer-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 16px 20px;
+}
+
+.workflow-customer-card__title {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.workflow-customer-card__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.workflow-customer-card__grid span {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  color: #64748b;
+  font-weight: 700;
+}
+
+.workflow-customer-card__grid strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+.workflow-stepper-section {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 20px 12px 8px;
+  overflow-x: auto;
+}
+
+.workflow-stepper-shell {
+  min-width: 920px;
+}
+
+.workflow-step-badge {
+  font-size: 9px !important;
+  padding: 2px 6px !important;
+}
+
+.workflow-step-active-label {
+  color: #2563eb;
+  font-weight: 800;
+}
+
+.workflow-stage-content {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.workflow-stage-panel {
+  padding: 20px;
+}
+
+.workflow-stage-panel__intro h4 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.workflow-stage-panel__intro p {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.workflow-embedded-module {
+  padding: 0;
+}
+
+.workflow-embedded-module .page-content {
+  padding: 0;
+}
+
+.workflow-embedded-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px 0;
+  flex-wrap: wrap;
+}
+
+.workflow-info-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  margin-bottom: 16px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+}
+
+.workflow-info-banner--warn {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.workflow-info-banner--success {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+.workflow-muted {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.workflow-convert-card,
+.workflow-lot-registration,
+.workflow-production-actions {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.workflow-convert-card__head,
+.workflow-lot-registration__head,
+.workflow-production-actions__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.workflow-convert-card__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.workflow-convert-card__grid dt {
+  font-size: 10px;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.workflow-convert-actions {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.workflow-convert-table-wrap {
+  margin-top: 8px;
+}
+
+.workflow-convert-table {
+  min-width: 1200px;
+}
+
+.workflow-convert-table__pending-row td {
+  background: #fffbeb;
+}
+
+.batch-production-table-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.batch-production-table-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+  min-height: 36px;
+}
+
+.batch-production-table {
+  min-width: 960px;
+  table-layout: fixed;
+}
+
+.batch-production-table th,
+.batch-production-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.batch-production-table__batch-id {
+  font-weight: 600;
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+
+.batch-production-table__machine {
+  max-width: 140px;
+  line-height: 1.35;
+}
+
+.batch-production-table__machine-name {
+  display: block;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-production-table__actions-head,
+.batch-production-table__actions {
+  width: 52px;
+  min-width: 52px;
+  max-width: 52px;
+  text-align: center;
+  padding-left: 4px;
+  padding-right: 4px;
+  overflow: visible;
+}
+
+.batch-production-table__actions .action-btn {
+  margin: 0 auto;
+}
+
+.workflow-lot-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.workflow-production-actions--disabled {
+  opacity: 0.72;
+}
+
+.workflow-delivery-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.workflow-delivery-card {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.workflow-delivery-card__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.workflow-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.workflow-timeline__row {
+  display: flex;
+  gap: 12px;
+}
+
+.workflow-timeline__marker {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #2563eb;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.workflow-timeline__body {
+  flex: 1;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.workflow-timeline__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.workflow-timeline__date {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.workflow-hub-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.workflow-hub-cards--grid {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+.workflow-hub-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: white;
+  text-align: left;
+  cursor: pointer;
+}
+
+.workflow-hub-card:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.08);
+}
+
+.workflow-hub-card strong {
+  font-size: 14px;
+}
+
+.workflow-hub-card span {
+  font-size: 12px;
+  color: #64748b;
+}
+
+@media (max-width: 900px) {
+  .workflow-stepper-shell {
+    min-width: 720px;
+  }
+}
+
+/* ── Premium pipeline layout ── */
+.workflow-page--pipeline {
+  gap: 8px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.workflow-page--pipeline .workflow-stage-content {
+  border-radius: 0;
+  border-color: #cbd5e1;
+}
+
+.workflow-page--pipeline .workflow-stage-panel {
+  padding: 12px 14px;
+}
+
+.workflow-page--embedded-reports {
+  gap: 10px;
+  padding: 0;
+}
+
+.wf-stage-intro--compact h4 {
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.wf-stage-intro--compact p {
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+
+/* Context strip — enquiry + customer in one row */
+.wf-context-strip {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid #cbd5e1;
+  border-left: 3px solid #2563eb;
+  padding: 0;
+  overflow: hidden;
+}
+
+.wf-context-strip__main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #fff;
+}
+
+.wf-context-strip__identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wf-context-strip__enq {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: 0.02em;
+}
+
+.wf-context-strip__sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: #2563eb;
+  padding: 2px 8px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+}
+
+.wf-context-strip__status {
+  font-size: 10px !important;
+  padding: 2px 8px !important;
+}
+
+.wf-context-strip__progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 160px;
+}
+
+.wf-context-strip__progress-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.wf-context-strip__progress-bar {
+  flex: 1;
+  height: 6px;
+  background: #e2e8f0;
+  min-width: 80px;
+}
+
+.wf-context-strip__progress-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #2563eb, #059669);
+}
+
+.wf-context-strip__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.wf-context-strip__cell {
+  padding: 6px 10px;
+  border-right: 1px solid #e2e8f0;
+  border-bottom: none;
+  min-width: 0;
+}
+
+.wf-context-strip__cell:last-child {
+  border-right: none;
+}
+
+.wf-context-strip__cell span {
+  display: block;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.wf-context-strip__cell strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Locked line info in embedded reports */
+.wf-line-lock {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  margin-bottom: 10px;
+}
+
+.wf-line-lock__cell {
+  padding: 6px 10px;
+  border-right: 1px solid #e2e8f0;
+}
+
+.wf-line-lock__cell:last-child {
+  border-right: none;
+}
+
+.wf-line-lock__cell span {
+  display: block;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  font-weight: 700;
+}
+
+.wf-line-lock__cell strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.wf-line-ref {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.wf-reports-filters {
+  margin-bottom: 10px;
+  max-width: 720px;
+}
+
+.wf-reports-machine {
+  margin-top: 12px;
+}
+
+.wf-reports-machine h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.wf-history-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+/* Excel-style tables for pipeline */
+.wf-xls-table-wrap {
+  border: 1px solid #94a3b8;
+  background: #fff;
+  overflow: hidden;
+}
+
+.wf-xls-table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.wf-xls-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+}
+
+.wf-xls-table thead th {
+  background: #e2e8f0;
+  border: 1px solid #94a3b8;
+  border-top: none;
+  padding: 5px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #334155;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.wf-xls-table thead th:first-child {
+  border-left: none;
+}
+
+.wf-xls-table thead th:last-child {
+  border-right: none;
+}
+
+.wf-xls-table tbody td {
+  border: 1px solid #cbd5e1;
+  padding: 4px 8px;
+  vertical-align: middle;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+.wf-xls-table tbody tr:nth-child(even) td {
+  background: #f8fafc;
+}
+
+.wf-xls-table tbody tr:hover td {
+  background: #eff6ff;
+}
+
+.wf-xls-table tbody tr.active-row td {
+  background: #dbeafe;
+}
+
+.wf-xls-table__primary {
+  font-weight: 700;
+  color: #2563eb;
+}
+
+.wf-xls-table--quotation {
+  min-width: 1100px;
+}
+
+.wf-xls-actions {
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+
+.workflow-page--pipeline .workflow-stepper-section {
+  border-radius: 0;
+  padding: 10px 8px 4px;
+  border-color: #cbd5e1;
+}
+
+.workflow-page--pipeline .workflow-info-banner {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 0;
+  font-size: 12px;
+}
+
+.workflow-page--pipeline .batch-production-table-wrap .erp-table-shell {
+  border-radius: 0;
+  border-color: #94a3b8;
+}
+
+.workflow-page--pipeline .batch-production-table th,
+.workflow-page--pipeline .batch-production-table td {
+  border: 1px solid #cbd5e1;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.workflow-page--pipeline .batch-production-table thead th {
+  background: #e2e8f0;
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.enquiry-main-table-wrap {
+  overflow: hidden;
+}
+
+.enquiry-main-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.enquiry-main-cell--company {
+  max-width: 220px;
+  overflow: hidden;
+}
+
+.enquiry-main-company,
+.enquiry-main-email {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.enquiry-main-company {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.enquiry-main-email {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.enquiry-main-badge {
+  font-size: 9px;
+  padding: 2px 4px;
+  flex-shrink: 0;
+}
+
+.enquiry-expanded-cell {
+  padding: 6px 10px 8px;
+  vertical-align: top;
+  overflow: hidden;
+  max-width: 0;
+}
+
+.enquiry-expand-panel--bounded {
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.enquiry-nested-items-table {
+  width: 100%;
+  min-width: 860px;
+  table-layout: fixed;
+}
+
+.enquiry-nested-cell--id {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.enquiry-nested-empty {
+  padding: 16px;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.enquiry-nested-items-table tbody tr:hover td {
+  background: #f1f5f9;
+}
+
+.wf-context-strip--full .wf-context-strip__grid--wide {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.wf-context-strip__stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 10px;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.wf-context-strip__stage-chip {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #64748b;
+}
+
+.wf-context-strip__stage-chip--completed {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+.wf-context-strip__stage-chip--in_progress {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+/* Master / settings tables — neutral hover, no green tint on names */
+.table-container .data-table tbody tr:hover td,
+.table-container .erp-data-table tbody tr:hover td {
+  background: #f1f5f9;
+}
+
+.table-container .data-table tbody td,
+.table-container .erp-data-table tbody td {
+  color: #0f172a;
+}
+
+.table-container .data-table tbody td div[style*="font-weight: 600"],
+.table-container .data-table tbody td strong {
+  color: #0f172a;
+}
+
+.table-container .data-table tbody tr:hover td div[style*="font-weight: 600"] {
+  color: #0f172a;
+}
+
+/* Master tables — keep name cells vertically centered (no flex on td) */
+.table-container td.master-name-cell {
+  vertical-align: middle;
+}
+
+.master-name-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.35;
+  min-height: 20px;
+}
+
+.master-name-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.workflow-hub-card {
+  border-radius: 0;
+  border-color: #cbd5e1;
+}
+
+.workflow-hub-card:hover {
+  border-color: #64748b;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  background: #f8fafc;
+}
+
+.workflow-hub-card:hover strong {
+  color: #0f172a;
+}
+
+.workflow-hub-card strong {
+  color: #0f172a;
+}
+
+@media (max-width: 1200px) {
+  .wf-context-strip--full .wf-context-strip__grid--wide {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1100px) {
+  .wf-context-strip__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .wf-context-strip__cell:nth-child(4) {
+    border-right: none;
+  }
+
+  .wf-line-lock {
+    grid-template-columns: 1fr;
+  }
+
+  .wf-line-lock__cell {
+    border-right: none;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  .wf-line-lock__cell:last-child {
+    border-bottom: none;
+  }
+
+  .wf-filter-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Shared enquiry/sub filters */
+.wf-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr) auto auto;
+  gap: 10px;
+  align-items: end;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+}
+
+.wf-filter-bar__field {
+  min-width: 0;
+}
+
+.wf-filter-bar__field .form-label {
+  margin-bottom: 4px;
+  font-size: 9px;
+}
+
+.wf-filter-bar__order {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+  min-width: 120px;
+}
+
+.wf-filter-bar__order span {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  font-weight: 700;
+}
+
+.wf-filter-bar__order strong {
+  font-size: 12px;
+  color: #2563eb;
+}
+
+.wf-filter-bar__clear {
+  align-self: end;
+  margin-bottom: 2px;
+}
+
+/* Excel shell for list pages */
+.job-section-erp .erp-table-shell,
+.table-container .erp-table-shell {
+  border-radius: 0;
+  border-color: #94a3b8;
+  box-shadow: none;
 }

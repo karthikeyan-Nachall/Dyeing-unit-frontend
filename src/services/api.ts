@@ -12,9 +12,9 @@ import type {
   ChemicalUsage,
   RateCalculatorRequest,
   RateCalculatorResponse,
-  CountResponse,
   Order,
   FabricMaster,
+  MachineMaster,
   LightSourceMaster,
   Enquiry,
   EnquiryItem,
@@ -29,12 +29,13 @@ import type {
   CalculatorQueueContext,
   QuotationQueueListPayload,
   Lot,
+  LabCard,
 } from '../types/types';
 
 /* ───────────── Axios Instance ───────────── */
 const api = axios.create({
   // baseURL: `${window.location.origin}`,
-  baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:3001",
+  baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:3000",
   headers: { 'Content-Type': 'application/json' },
   timeout: 15000,
 });
@@ -60,13 +61,30 @@ api.interceptors.response.use(
   }
 );
 
+/* ───────────── Response normalizers ───────────── */
+function normalizeListPayload<T>(payload: unknown): T[] {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== 'object') return [];
+  const p = payload as { success?: boolean; data?: unknown };
+  if (Array.isArray(p.data)) return p.data as T[];
+  console.warn(`[api] Unexpected list response shape:`, payload);
+  return [];
+}
+
+function normalizeCountPayload(payload: unknown): number {
+  if (typeof payload === 'number') return payload;
+  if (!payload || typeof payload !== 'object') return 0;
+  const p = payload as { count?: number };
+  return typeof p.count === 'number' ? p.count : 0;
+}
+
 /* ───────────── Generic CRUD Factory ───────────── */
 function createCrudService<T, Id extends string | number = number>(basePath: string) {
   return {
     getAll: async (filter?: object): Promise<T[]> => {
       const params = filter ? { filter: JSON.stringify(filter) } : {};
-      const { data } = await api.get<T[]>(basePath, { params });
-      return data;
+      const { data } = await api.get<unknown>(basePath, { params });
+      return normalizeListPayload<T>(data);
     },
 
     getById: async (id: Id, filter?: object): Promise<T> => {
@@ -77,8 +95,8 @@ function createCrudService<T, Id extends string | number = number>(basePath: str
 
     count: async (where?: object): Promise<number> => {
       const params = where ? { where: JSON.stringify(where) } : {};
-      const { data } = await api.get<CountResponse>(`${basePath}/count`, { params });
-      return data.count;
+      const { data } = await api.get<unknown>(`${basePath}/count`, { params });
+      return normalizeCountPayload(data);
     },
 
     create: async (body: Partial<T>): Promise<T> => {
@@ -109,11 +127,21 @@ export const colorService = createCrudService<ColorMaster>('/api/color-masters')
 export const mlrService = createCrudService<MlrMaster>('/api/mlr-masters');
 export const processStageService = createCrudService<ProcessStageMaster>('/api/process-stage-masters');
 export const fabricService = createCrudService<FabricMaster>('/api/fabric-masters');
+export const machineService = createCrudService<MachineMaster>('/api/machine-masters');
 export const lightSourceService = createCrudService<LightSourceMaster>('/api/light-source-masters');
 export const chemicalUsageService = createCrudService<ChemicalUsage>('/api/chemical-usages');
 export const processRouteService = createCrudService<ProcessRoute>('/api/process-routes');
 export const finishRouteService = createCrudService<FinishRoute>('/api/finish-routes');
-export const lotService = createCrudService<Lot>('/api/lots');
+export const lotService = {
+  ...createCrudService<Lot>('/api/lots'),
+  mapProductionOrder: async (
+    lotId: number,
+    body: { productionOrderId: number; enquiryId?: number; enquiryItemId?: number },
+  ): Promise<Lot> => {
+    const { data } = await api.patch<Lot>(`/api/lots/${lotId}/map-production-order`, body);
+    return data;
+  },
+};
 export const enquiryItemService = createCrudService<EnquiryItem>('/api/enquiry-items');
 
 export const mlrRecipeHistoryService = {
@@ -164,8 +192,21 @@ export const orderService = {
       routeId: number;
       confirmedRate?: number | null;
     }>;
+    purchaseOrderNumber?: string;
+    labCardId?: number;
   }): Promise<Order> => {
     const { data } = await api.post<Order>('/api/orders/create-quotation', payload);
+    return data;
+  },
+
+  convertFromQuotation: async (
+    enquiryId: number,
+    enquiryItemId: number,
+  ): Promise<Order> => {
+    const { data } = await api.post<Order>('/api/orders/convert-from-quotation', {
+      enquiryId,
+      enquiryItemId,
+    });
     return data;
   },
 
@@ -186,6 +227,9 @@ export const orderService = {
       totalCost?: number;
       calculatedRate?: number;
       colorMasterIds?: number[];
+      purchaseOrderNumber?: string;
+      labCardId?: number;
+      forceNewVersion?: boolean;
     },
   ): Promise<Order> => {
     const { data } = await api.patch<Order>(`/api/orders/${orderId}/quotation-fields`, body);
@@ -210,6 +254,8 @@ export const quotationQueueService = {
     /** 5 = Forwarded to Quotation, 6 = Sent, 7 = Approved */
     itemStatus: number;
     sortOrder?: 'ASC' | 'DESC';
+    enquiryId?: number;
+    enquiryItemId?: number;
   }): Promise<QuotationQueueListPayload> => {
     const { data } = await api.get<{ success: boolean; data: QuotationQueueListPayload }>(
       '/api/quotation-queue',
@@ -305,7 +351,7 @@ export const enquiryService = {
   patchItemLotStatus: async (
     enquiryId: number,
     itemId: number,
-    body: { lotStatus: string },
+    body: { lotStatus: string; inwardDcNumber?: string; inwardWeight?: number },
   ): Promise<void> => {
     await api.patch(`/api/enquiries/${enquiryId}/items/${itemId}/lot-status`, body);
   },
@@ -385,7 +431,12 @@ export const batchService = {
     });
     return data;
   },
-  create: async (body: { enquiryItemId: number; quantity: number; remarks?: string }) => {
+  create: async (body: {
+    enquiryItemId: number;
+    quantity: number;
+    remarks?: string;
+    machineMasterId?: number;
+  }) => {
     const { data } = await api.post(`/api/batches`, body);
     return data;
   },
@@ -395,10 +446,33 @@ export const batchService = {
   delete: async (id: number) => {
     await api.delete(`/api/batches/${id}`);
   },
+  getMachineLoad: async (
+    machineMasterId: number,
+    fabricName?: string | null,
+  ): Promise<{ loadKg: number }> => {
+    const { data } = await api.get<{ loadKg: number }>('/api/batches/machine-load', {
+      params: { machineMasterId, fabricName: fabricName ?? undefined },
+    });
+    return data;
+  },
   listByBatchId: async (batchId: string) => {
     const { data } = await api.get(`/api/batches`, {
       params: { filter: JSON.stringify({ where: { batchId } }) }
     });
+    return data;
+  },
+  listSummaries: async (enquiryItemId: number) => {
+    const { data } = await api.get<{ success: boolean; data: unknown[] }>(
+      `/api/batches/summary/line/${enquiryItemId}`,
+    );
+    return data.data ?? [];
+  },
+  moveToDelivery: async (batchInternalId: number) => {
+    const { data } = await api.post(`/api/batches/${batchInternalId}/move-to-delivery`, {});
+    return data;
+  },
+  markDelivered: async (batchInternalId: number) => {
+    const { data } = await api.post(`/api/batches/${batchInternalId}/mark-delivered`, {});
     return data;
   },
   getComprehensiveDetails: async (batchId: string) => {
@@ -417,22 +491,41 @@ export const batchService = {
     // 3. Get Enquiry
     const enquiry = await enquiryService.getById(enquiryItem.enquiryId);
 
-    // 4. Get Quotation (Order)
+    // 4. Get orders (quotation + production)
     const { data: orders } = await api.get('/api/orders', {
-      params: { filter: JSON.stringify({ where: { enquiryItemId: batch.enquiryItemId } }) }
+      params: {
+        filter: JSON.stringify({
+          where: { enquiryItemId: batch.enquiryItemId },
+          order: ['id DESC'],
+        }),
+      },
     });
-    const quotation = orders.length > 0 ? orders[0] : null;
+    const orderList = Array.isArray(orders) ? orders : [];
+    const quotation =
+      orderList.find((o: { orderType?: string }) => o.orderType === 'QUOTATION') ?? null;
+    const productionOrder =
+      orderList.find((o: { orderType?: string }) => o.orderType === 'ORDER') ?? null;
 
-    // 5. Get Lot details
+    // 5. Machine assigned to batch
+    let machineMaster = null;
+    if (batch.machineMasterId) {
+      try {
+        machineMaster = await machineService.getById(batch.machineMasterId);
+      } catch {
+        machineMaster = null;
+      }
+    }
+
+    // 6. Get Lot details
     const { data: lots } = await api.get('/api/lots', {
       params: { filter: JSON.stringify({ where: { enquiryItemId: batch.enquiryItemId } }) }
     });
     const lotDetails = lots.length > 0 ? lots[0] : null;
 
-    // 6. Get Saved MLR (Recipe)
+    // 7. Get Saved MLR (Recipe)
     const mlrRecipe = await enquiryService.getSavedMlr(enquiryItem.enquiryId, batch.enquiryItemId);
 
-    // 7. Get Routes
+    // 8. Get Routes
     const [allProcess, allFinish] = await Promise.all([
       processRouteService.getAll(),
       finishRouteService.getAll()
@@ -443,6 +536,8 @@ export const batchService = {
       enquiryItem,
       enquiry,
       quotation,
+      productionOrder,
+      machineMaster,
       lotDetails,
       mlrRecipe,
       processRoutesData: allProcess,
@@ -484,6 +579,119 @@ export const dashboardSavedSmartTablesService = {
   /** Persist a manual rearrangement: backend assigns sequential displayOrder by array index. */
   reorder: async (orderedIds: string[]): Promise<void> => {
     await api.post('/api/dashboard-saved-smart-tables/reorder', { orderedIds });
+  },
+};
+
+export const labCardService = {
+  ...createCrudService<LabCard>('/api/lab-cards'),
+
+  createFromContext: async (body: {
+    enquiryId: number;
+    enquiryItemId: number;
+    mlrId?: number;
+  }): Promise<LabCard> => {
+    const { data } = await api.post<LabCard>('/api/lab-cards/create-from-context', body);
+    return data;
+  },
+
+  uploadImage: async (body: {
+    dataUrl: string;
+    kind: 'sample' | 'signature';
+    labCardId?: number;
+  }): Promise<{ url: string }> => {
+    const { data } = await api.post<{ url: string }>('/api/lab-cards/upload-image', body);
+    return data;
+  },
+
+  approveForLine: async (
+    id: number,
+    body?: { approvedBy?: string; approvalDate?: string; selectedBy?: string },
+  ): Promise<LabCard> => {
+    const { data } = await api.post<LabCard>(`/api/lab-cards/${id}/approve-for-line`, body ?? {});
+    return data;
+  },
+
+  selectForLine: async (id: number, body?: { selectedBy?: string }): Promise<LabCard> => {
+    const { data } = await api.post<LabCard>(`/api/lab-cards/${id}/select`, body ?? {});
+    return data;
+  },
+
+  deselectForLine: async (id: number): Promise<LabCard> => {
+    const { data } = await api.post<LabCard>(`/api/lab-cards/${id}/deselect`, {});
+    return data;
+  },
+
+  moveToQuotation: async (
+    id: number,
+  ): Promise<{ order: Order; enquiryId: number; enquiryItemId: number }> => {
+    const { data } = await api.post<{ order: Order; enquiryId: number; enquiryItemId: number }>(
+      `/api/lab-cards/${id}/move-to-quotation`,
+      {},
+    );
+    return data;
+  },
+
+  getLineLock: async (
+    enquiryItemId: number,
+  ): Promise<{
+    locked: boolean;
+    selectedLabCardId: number | null;
+    labCardStatus: string | null;
+    message: string | null;
+  }> => {
+    const { data } = await api.get(`/api/lab-cards/line-lock/${enquiryItemId}`);
+    return data;
+  },
+
+  getStatusMap: async (enquiryItemIds: number[]): Promise<Record<number, string | null>> => {
+    const { data } = await api.post<Record<number, string | null>>('/api/lab-cards/status-map', {
+      enquiryItemIds,
+    });
+    return data;
+  },
+};
+
+export const deliveryService = {
+  getContext: async (enquiryId: number, enquiryItemId: number) => {
+    const { data } = await api.get<{ success: boolean; data: import('../utils/deliveryInvoiceExport').DeliveryContext }>(
+      '/api/delivery/context',
+      { params: { enquiryId, enquiryItemId } },
+    );
+    return data.data;
+  },
+  listBatches: async (enquiryId?: number, enquiryItemId?: number) => {
+    const { data } = await api.get<{ success: boolean; data: unknown[] }>('/api/delivery/batches', {
+      params: { enquiryId, enquiryItemId },
+    });
+    return data.data ?? [];
+  },
+  generateInvoice: async (enquiryId: number, enquiryItemId: number) => {
+    const { data } = await api.post<{
+      success: boolean;
+      data: { invoiceNo?: string; id?: number; createdAt?: string };
+      context: import('../utils/deliveryInvoiceExport').DeliveryContext;
+    }>('/api/delivery/invoices', { enquiryId, enquiryItemId });
+    return data;
+  },
+};
+
+export const reportsWorkflowService = {
+  getMachineUsage: async () => {
+    const { data } = await api.get<{ success: boolean; data: Array<{
+      machineMasterId: number;
+      machineCode: string;
+      machineName: string;
+      batchCount: number;
+      totalHours: number;
+      totalKg: number;
+    }> }>('/api/reports/machine-usage');
+    return data.data ?? [];
+  },
+  getLineBundle: async (enquiryId: number, enquiryItemId: number) => {
+    const { data } = await api.get<{ success: boolean; data: unknown }>(
+      `/api/reports/line/${enquiryId}/${enquiryItemId}`,
+    );
+    return data.data;
   },
 };
 

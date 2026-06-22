@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useToast } from '../components/Toast';
@@ -10,6 +11,7 @@ import { useAuth } from '../contexts/AuthContext';
 const fabricColors = ['#1565c0', '#2e7d32', '#e65100', '#7b1fa2', '#c62828', '#00838f', '#4e342e'];
 
 export default function FabricMaster() {
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const [fabrics, setFabrics] = useState<FabricType[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -129,7 +131,10 @@ export default function FabricMaster() {
   return (
     <>
       <Header
-        breadcrumbs={[{ label: 'Master' }, { label: 'Fabric Master', active: true }]}
+        breadcrumbs={[
+          { label: 'Settings', onClick: () => navigate('/settings') },
+          { label: 'Fabric Master', active: true },
+        ]}
         searchPlaceholder="Filter fabrics..."
         onSearch={setSearchQuery}
         actions={
@@ -175,9 +180,11 @@ export default function FabricMaster() {
                   <tr><td colSpan={4} className="empty-state"><p>{searchQuery ? 'No fabrics match your search.' : 'No fabrics found. Add your first fabric.'}</p></td></tr>
                 ) : fabrics.map((f, i) => (
                   <tr key={f.fabricId} className={editing?.fabricId === f.fabricId ? "active-row" : ""}>
-                    <td style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: fabricColors[i % fabricColors.length], flexShrink: 0 }} />
-                      <span style={{ fontWeight: 600 }}>{f.fabricName}</span>
+                    <td className="master-name-cell">
+                      <span className="master-name-inner">
+                        <span className="master-name-dot" style={{ background: fabricColors[i % fabricColors.length] }} />
+                        <span style={{ fontWeight: 600 }}>{f.fabricName}</span>
+                      </span>
                     </td>
                     <td>{f.description || '-'}</td>
                     <td>

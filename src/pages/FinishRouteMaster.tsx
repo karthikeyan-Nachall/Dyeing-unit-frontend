@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useToast } from '../components/Toast';
@@ -10,6 +11,7 @@ import { useAuth } from '../contexts/AuthContext';
 const routeColors = ['#1a3a6b', '#2c5aa0', '#1565c0', '#0277bd', '#00838f', '#00695c'];
 
 export default function FinishRouteMaster() {
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const [routes, setRoutes] = useState<FinishRoute[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -135,8 +137,10 @@ export default function FinishRouteMaster() {
   return (
     <>
       <Header
-        title="Ganapathy Process"
-        breadcrumbs={[{ label: 'Master' }, { label: 'Finish Route Master', active: true }]}
+        breadcrumbs={[
+          { label: 'Settings', onClick: () => navigate('/settings') },
+          { label: 'Finish Route Master', active: true },
+        ]}
         searchPlaceholder="Filter routes..."
         onSearch={setSearchQuery}
         actions={
@@ -184,9 +188,11 @@ export default function FinishRouteMaster() {
                   <tr><td colSpan={5} className="empty-state"><p>{searchQuery ? 'No routes match your search.' : 'No routes found. Add your first finish route.'}</p></td></tr>
                 ) : routes.map((r, i) => (
                   <tr key={r.routeId} className={editing?.routeId === r.routeId ? "active-row" : ""}>
-                    <td style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: routeColors[i % routeColors.length], flexShrink: 0 }} />
-                      <span style={{ fontWeight: 600 }}>{r.routeName}</span>
+                    <td className="master-name-cell">
+                      <span className="master-name-inner">
+                        <span className="master-name-dot" style={{ background: routeColors[i % routeColors.length] }} />
+                        <span style={{ fontWeight: 600 }}>{r.routeName}</span>
+                      </span>
                     </td>
                     <td>{r.description || '—'}</td>
                     <td style={{ fontWeight: 600, color: 'var(--color-primary)' }}>₹{Number(r.rate || 0).toFixed(2)}</td>

@@ -2,6 +2,11 @@ import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { ColorMaster, CustomerMaster, Order } from '../types/types';
+import {
+  companyExcelHeaderRows,
+  drawCompanyPdfHeader,
+  getCompanyBranding,
+} from './companyBranding';
 
 export function formatDateForQuotationExport(dateStr?: string): string {
   if (!dateStr) return '—';
@@ -58,12 +63,10 @@ export function exportOrderQuotationToExcel(
       'N/A';
     const colorName = order.mlrMaster?.colorMaster?.colorName || colorNamesForOrder(order, colors);
     const mlrCode = order.mlrMaster?.mlrCode || 'N/A';
+    const branding = getCompanyBranding();
 
     const wsData: (string | number)[][] = [
-      ['Ganapathy Process'],
-      ['123 Industrial Area, Tirupur - 641652'],
-      ['Email: contact@Ganapathyprocess.com'],
-      [],
+      ...companyExcelHeaderRows(branding),
       ['MLR Calculation Recipe'],
       [`Customer: ${customerName}`],
       [`Fabric: ${order.fabricType || '—'}`],
@@ -110,15 +113,15 @@ export function exportOrderQuotationToExcel(
   }
 }
 
-export function exportOrderQuotationToPdf(
+export async function exportOrderQuotationToPdf(
   order: Order,
   customers: CustomerMaster[],
   colors: ColorMaster[],
   addToast: QuotationExportToast,
-): void {
+): Promise<void> {
   try {
     const doc = new jsPDF();
-    const pageWidth = doc.internal.pageSize.width;
+    const branding = getCompanyBranding();
     const customerName =
       order.customer?.customerName ||
       customers.find((c) => c.customerId === order.customerId)?.customerName ||
@@ -126,31 +129,21 @@ export function exportOrderQuotationToPdf(
     const colorName = order.mlrMaster?.colorMaster?.colorName || colorNamesForOrder(order, colors);
     const mlrCode = order.mlrMaster?.mlrCode || 'N/A';
 
-    doc.setFontSize(16);
-    doc.setFont('helvetica', 'bold');
-    doc.text('Ganapathy Process', pageWidth / 2, 15, { align: 'center' });
-
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.text('123 Industrial Area, Tirupur - 641652', pageWidth / 2, 21, { align: 'center' });
-    doc.text('Email: contact@Ganapathyprocess.com', pageWidth / 2, 26, { align: 'center' });
-
-    doc.setDrawColor(200, 200, 200);
-    doc.setLineWidth(0.5);
-    doc.line(14, 30, pageWidth - 14, 30);
+    const headerEndY = await drawCompanyPdfHeader(doc, branding);
+    const pageWidth = doc.internal.pageSize.width;
 
     doc.setFontSize(12);
     doc.setFont('helvetica', 'bold');
-    doc.text('MLR Calculation Recipe', 14, 38);
+    doc.text('MLR Calculation Recipe', 14, headerEndY + 2);
 
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
-    doc.text(`Customer: ${customerName}`, 14, 45);
-    doc.text(`Fabric: ${order.fabricType || '—'}`, 14, 50);
-    doc.text(`Color: ${colorName}`, 14, 55);
-    doc.text(`MLR No: ${mlrCode}`, 14, 60);
-    doc.text(`Quo No: ${order.orderNo || '—'}`, pageWidth - 60, 45);
-    doc.text(`Date: ${formatDateForQuotationExport(order.createdAt)}`, pageWidth - 60, 50);
+    doc.text(`Customer: ${customerName}`, 14, headerEndY + 9);
+    doc.text(`Fabric: ${order.fabricType || '—'}`, 14, headerEndY + 14);
+    doc.text(`Color: ${colorName}`, 14, headerEndY + 19);
+    doc.text(`MLR No: ${mlrCode}`, 14, headerEndY + 24);
+    doc.text(`Quo No: ${order.orderNo || '—'}`, pageWidth - 60, headerEndY + 9);
+    doc.text(`Date: ${formatDateForQuotationExport(order.createdAt)}`, pageWidth - 60, headerEndY + 14);
 
     const tableColumn = ['Stage / Type', 'Item Name', 'Quantity (KG)', 'Rate (Rs)', 'Amount (Rs)'];
     const tableRows: unknown[][] = [];
@@ -225,7 +218,7 @@ export function exportOrderQuotationToPdf(
     autoTable(doc, {
       head: [tableColumn],
       body: tableRows as never[][],
-      startY: 70,
+      startY: headerEndY + 32,
       theme: 'grid',
       styles: { fontSize: 9, cellPadding: 4 },
       headStyles: { fillColor: [26, 58, 107], textColor: [255, 255, 255] },

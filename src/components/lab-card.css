@@ -1,0 +1,234 @@
+/* Lab Card — physical card layout (A4 printable) */
+
+.lab-card-sheet {
+  --lc-gold: #c9a227;
+  --lc-gold-light: #e8d48a;
+  --lc-blue: #1a3a6b;
+  --lc-cream: #faf8f2;
+  --lc-border: #1a1a1a;
+
+  width: 100%;
+  max-width: 210mm;
+  margin: 0 auto;
+  background: var(--lc-cream);
+  color: #111;
+  font-family: 'Times New Roman', Georgia, 'Palatino Linotype', serif;
+  box-sizing: border-box;
+}
+
+.lab-card-sheet--print {
+  max-width: none;
+}
+
+.lab-card-frame {
+  border: 3px double var(--lc-gold);
+  outline: 1px solid var(--lc-gold-light);
+  outline-offset: 4px;
+  padding: 12px 16px 16px;
+  background: var(--lc-cream);
+  position: relative;
+}
+
+.lab-card-frame::before,
+.lab-card-frame::after {
+  content: '';
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--lc-gold);
+  pointer-events: none;
+}
+
+.lab-card-frame::before {
+  top: 6px;
+  left: 6px;
+  border-right: none;
+  border-bottom: none;
+}
+
+.lab-card-frame::after {
+  bottom: 6px;
+  right: 6px;
+  border-left: none;
+  border-top: none;
+}
+
+.lab-card-header {
+  text-align: center;
+  padding: 8px 0 12px;
+  border-bottom: 2px solid var(--lc-border);
+  margin-bottom: 0;
+}
+
+.lab-card-header__company {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--lc-blue);
+  margin: 0;
+  line-height: 1.15;
+}
+
+.lab-card-header__title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.35em;
+  margin: 6px 0 0;
+  color: #111;
+}
+
+.lab-card-grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.lab-card-grid td {
+  border: 1px solid var(--lc-border);
+  padding: 7px 10px;
+  vertical-align: top;
+  line-height: 1.35;
+}
+
+.lab-card-grid__label {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lab-card-grid__value {
+  font-weight: 400;
+}
+
+.lab-card-body-row td {
+  padding: 0;
+  vertical-align: top;
+}
+
+.lab-card-sample {
+  width: 55%;
+  min-height: 200px;
+  border-right: 1px solid var(--lc-border);
+  display: flex;
+  flex-direction: column;
+}
+
+.lab-card-sample__label {
+  text-align: center;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  padding: 8px;
+  border-bottom: 1px solid var(--lc-border);
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.lab-card-sample__image-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  min-height: 180px;
+  background: #fff;
+}
+
+.lab-card-sample__image {
+  max-width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  border: 1px dashed #ccc;
+}
+
+.lab-card-sample__placeholder {
+  color: #888;
+  font-size: 13px;
+  font-style: italic;
+  text-align: center;
+}
+
+.lab-card-observation {
+  width: 45%;
+  display: flex;
+  flex-direction: column;
+}
+
+.lab-card-observation__label {
+  text-align: center;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  padding: 8px;
+  border-bottom: 1px solid var(--lc-border);
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.lab-card-observation__text {
+  flex: 1;
+  padding: 12px 14px;
+  font-size: 13px;
+  white-space: pre-wrap;
+  min-height: 180px;
+}
+
+.lab-card-approval {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.lab-card-approval td {
+  border: 1px solid var(--lc-border);
+  padding: 10px 12px;
+  vertical-align: middle;
+  width: 50%;
+}
+
+.lab-card-approval__label {
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  margin-bottom: 6px;
+}
+
+.lab-card-approval__signature {
+  max-height: 56px;
+  max-width: 180px;
+  object-fit: contain;
+}
+
+.lab-card-terms {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--lc-border);
+  font-size: 10px;
+  line-height: 1.45;
+  color: #333;
+}
+
+.lab-card-terms__title {
+  font-weight: 700;
+  font-size: 11px;
+  margin-bottom: 4px;
+  letter-spacing: 0.06em;
+}
+
+.lab-card-terms ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.lab-card-terms li {
+  margin-bottom: 2px;
+}
+
+@media print {
+  .lab-card-sheet {
+    max-width: none;
+    box-shadow: none;
+  }
+
+  .lab-card-frame {
+    outline: none;
+    outline-offset: 0;
+  }
+}

@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useToast } from '../components/Toast';
@@ -10,6 +11,7 @@ import { useAuth } from '../contexts/AuthContext';
 const brandColors = ['#1565c0', '#2e7d32', '#e65100', '#7b1fa2', '#c62828', '#00838f', '#4e342e'];
 
 export default function BrandMaster() {
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const [brands, setBrands] = useState<BrandType[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -129,7 +131,10 @@ export default function BrandMaster() {
   return (
     <>
       <Header
-        breadcrumbs={[{ label: 'Master' }, { label: 'Brand Master', active: true }]}
+        breadcrumbs={[
+          { label: 'Settings', onClick: () => navigate('/settings') },
+          { label: 'Brand Master', active: true },
+        ]}
         searchPlaceholder="Filter brands..."
         onSearch={setSearchQuery}
         actions={
@@ -164,9 +169,11 @@ export default function BrandMaster() {
                   <tr><td colSpan={4} className="empty-state"><p>{searchQuery ? 'No brands match your search.' : 'No brands found. Add your first brand.'}</p></td></tr>
                 ) : brands.map((b, i) => (
                   <tr key={b.brandId} className={editing?.brandId === b.brandId ? 'active-row' : ''}>
-                    <td style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: brandColors[i % brandColors.length], flexShrink: 0 }} />
-                      <span style={{ fontWeight: 600 }}>{b.brandName}</span>
+                    <td className="master-name-cell">
+                      <span className="master-name-inner">
+                        <span className="master-name-dot" style={{ background: brandColors[i % brandColors.length] }} />
+                        <span style={{ fontWeight: 600 }}>{b.brandName}</span>
+                      </span>
                     </td>
                     <td>{b.brandCode || '-'}</td>
                     <td>

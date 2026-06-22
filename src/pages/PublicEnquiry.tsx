@@ -6,6 +6,8 @@ import {
   colorService, 
   processRouteService 
 } from '../services/api';
+import { useCompanySettings } from '../contexts/CompanySettingsContext';
+import { companyCopyrightText, resolveCompanyAssetUrl } from '../utils/companyBranding';
 import {
   FabricMaster,
   LightSourceMaster,
@@ -24,6 +26,8 @@ import { Select } from '../components/ui/select';
 
 
 export default function PublicEnquiry() {
+  const { settings } = useCompanySettings();
+  const logoSrc = resolveCompanyAssetUrl(settings.logoUrl);
   const [fabrics, setFabrics] = useState<FabricMaster[]>([]);
   const [lightSources, setLightSources] = useState<LightSourceMaster[]>([]);
   const [colors, setColors] = useState<ColorMaster[]>([]);
@@ -155,7 +159,7 @@ export default function PublicEnquiry() {
             <CheckCircle2 size={32} />
           </div>
           <h1 style={{ fontSize: '24px', fontWeight: 800, color: '#111827', marginBottom: '12px' }}>Request Received!</h1>
-          <p style={{ color: '#64748b', marginBottom: '32px', lineHeight: 1.6 }}>Thank you for your interest in <strong>Ganapathy Process</strong>. Our technical team will review your enquiry and get back to you shortly.</p>
+          <p style={{ color: '#64748b', marginBottom: '32px', lineHeight: 1.6 }}>Thank you for your interest in <strong>{settings.companyName}</strong>. Our technical team will review your enquiry and get back to you shortly.</p>
           <button 
             className="btn btn-primary" 
             style={{ width: '100%', height: '48px' }}
@@ -321,21 +325,30 @@ export default function PublicEnquiry() {
       {/* Right Sidebar: Fixed Height Info */}
       <div style={{ width: '340px', background: '#1f6f78', color: 'white', display: 'flex', flexDirection: 'column' }}>
         <div style={{ padding: '30px' }}>
-          <h2 style={{ fontSize: '18px', fontWeight: 800, marginBottom: '20px' }}>Ganapathy Process</h2>
+          {logoSrc ? (
+            <img src={logoSrc} alt="" style={{ maxHeight: 40, marginBottom: 12, objectFit: 'contain' }} />
+          ) : null}
+          <h2 style={{ fontSize: '18px', fontWeight: 800, marginBottom: '20px' }}>{settings.companyName}</h2>
           
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', gap: '12px' }}>
-              <MapPin size={16} className="text-primary" style={{ flexShrink: 0 }} />
-              <p style={{ fontSize: '12px', color: '#94a3b8', lineHeight: 1.5 }}>ap nagar 1st streat, Nochipalayam Rd, Tiruppur 641605</p>
-            </div>
-            <div style={{ display: 'flex', gap: '12px' }}>
-              <Mail size={16} className="text-primary" style={{ flexShrink: 0 }} />
-              <p style={{ fontSize: '12px', color: '#94a3b8' }}>info@ganapathyprocess.com</p>
-            </div>
-            <div style={{ display: 'flex', gap: '12px' }}>
-              <Phone size={16} className="text-primary" style={{ flexShrink: 0 }} />
-              <p style={{ fontSize: '12px', color: '#94a3b8' }}>+91 98765 43210</p>
-            </div>
+            {settings.address ? (
+              <div style={{ display: 'flex', gap: '12px' }}>
+                <MapPin size={16} className="text-primary" style={{ flexShrink: 0 }} />
+                <p style={{ fontSize: '12px', color: '#94a3b8', lineHeight: 1.5 }}>{settings.address}</p>
+              </div>
+            ) : null}
+            {settings.email ? (
+              <div style={{ display: 'flex', gap: '12px' }}>
+                <Mail size={16} className="text-primary" style={{ flexShrink: 0 }} />
+                <p style={{ fontSize: '12px', color: '#94a3b8' }}>{settings.email}</p>
+              </div>
+            ) : null}
+            {settings.phone ? (
+              <div style={{ display: 'flex', gap: '12px' }}>
+                <Phone size={16} className="text-primary" style={{ flexShrink: 0 }} />
+                <p style={{ fontSize: '12px', color: '#94a3b8' }}>{settings.phone}</p>
+              </div>
+            ) : null}
           </div>
         </div>
 
@@ -356,7 +369,7 @@ export default function PublicEnquiry() {
             ))}
           </div>
           <p style={{ fontSize: '10px', color: '#475569', marginTop: '16px', textAlign: 'center' }}>
-            © 2026 Ganapathy Process Unit
+            {companyCopyrightText(settings)}
           </p>
         </div>
       </div>

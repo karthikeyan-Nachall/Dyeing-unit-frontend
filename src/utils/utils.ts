@@ -58,3 +58,15 @@ export function isValidEmail(email: string): boolean {
 export function isPositiveNumber(value: number): boolean {
   return !isNaN(value) && value > 0;
 }
+
+/** Extract a human-readable message from axios / API errors */
+export function getApiErrorMessage(err: unknown, fallback = 'Request failed'): string {
+  if (err && typeof err === 'object' && 'response' in err) {
+    const data = (err as { response?: { data?: { error?: { message?: string }; message?: string } } })
+      .response?.data;
+    if (data?.error?.message) return data.error.message;
+    if (typeof data?.message === 'string') return data.message;
+  }
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+}
